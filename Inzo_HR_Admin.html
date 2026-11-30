@@ -1635,6 +1635,8 @@ body.no-confidential .confidential-col{display:none!important}
         <option value="appointment">Appointment / Joining Letter</option>
         <option value="nda">NDA / Confidentiality Agreement</option>
         <option value="warning">Warning Letter</option>
+        <option value="showcause">Show Cause Notice</option>
+        <option value="termination">Termination Letter</option>
         <option value="promotion">Promotion Letter</option>
         <option value="revision">Salary Revision Letter</option>
         <option value="pfceiling">PF Ceiling — Revised Structure Letter</option>
@@ -1664,6 +1666,22 @@ body.no-confidential .confidential-col{display:none!important}
     </div>
     <div id="relieveFieldsWrap" class="hidden"><label class="lbl">Last Working Day</label><input id="relLWD" type="date" class="inp"></div>
     <div id="warnFieldsWrap" class="hidden"><label class="lbl">Warning Reason</label><input id="warnReason" class="inp" style="min-width:260px" placeholder="Repeated late coming / misconduct…"></div>
+    <div id="scFieldsWrap" class="hidden items-end gap-3 flex-wrap">
+      <div><label class="lbl">Incident Date</label><input id="scDate" type="date" class="inp"></div>
+      <div style="flex:1 1 320px"><label class="lbl">Allegation — what exactly happened</label><input id="scAllegation" class="inp" style="width:100%" placeholder="Absent from duty without approval from 12 to 18 November 2026"></div>
+      <div><label class="lbl">Reply Within (days)</label><input id="scDays" type="number" class="inp" value="3" min="1" max="30" style="width:120px"></div>
+    </div>
+    <div id="termFieldsWrap" class="hidden items-end gap-3 flex-wrap">
+      <div style="flex:1 1 300px"><label class="lbl">Ground for Termination</label><input id="termGround" class="inp" style="width:100%" placeholder="Continued unauthorised absence despite a written warning"></div>
+      <div><label class="lbl">Last Working Day</label><input id="termDate" type="date" class="inp"></div>
+      <div><label class="lbl">Show Cause Notice Dated</label><input id="termScnDate" type="date" class="inp" title="Optional. Leave blank if no show cause notice was issued."></div>
+      <div><label class="lbl">Notice Period</label>
+        <select id="termNotice" class="inp" style="min-width:210px">
+          <option value="lieu">Salary in lieu of notice</option>
+          <option value="serve">Notice served up to the last working day</option>
+          <option value="none">Not applicable</option>
+        </select></div>
+    </div>
     <div id="eomFieldsWrap" class="hidden flex items-end gap-3">
       <div><label class="lbl">For Month</label><input id="eomMonth" type="month" class="inp"></div>
       <div><label class="lbl">Achievement (one line)</label><input id="eomNote" class="inp" style="min-width:260px" placeholder="Outstanding productivity on Line 2"></div>
@@ -11394,6 +11412,10 @@ $('letterType').addEventListener('change', () => {
   $('letterEmpWrap').classList.toggle('hidden', t === 'offer');
   $('relieveFieldsWrap').classList.toggle('hidden', t !== 'relieving' && t !== 'experience');
   $('warnFieldsWrap').classList.toggle('hidden', t !== 'warning');
+  $('scFieldsWrap').classList.toggle('hidden', t !== 'showcause');
+  $('scFieldsWrap').classList.toggle('flex', t === 'showcause');
+  $('termFieldsWrap').classList.toggle('hidden', t !== 'termination');
+  $('termFieldsWrap').classList.toggle('flex', t === 'termination');
   $('eomFieldsWrap').classList.toggle('hidden', t !== 'eom');
   $('eomFieldsWrap').classList.toggle('flex', t === 'eom');
   $('internFieldsWrap').classList.toggle('hidden', t !== 'intern');
@@ -11679,6 +11701,8 @@ function letterShell(title, refNo, body, opts){
   const _signed = !!(opts && opts.signed);
   const _apprBy = (opts && opts.approvedBy) || '';
   const _apprOn = (opts && opts.approvedOn) || '';
+  /* Show cause / termination par employee kuch "agree" nahi karta, sirf receive karta hai */
+  const _ack = (opts && opts.ack) || '';
   const _signBlock = _signed
     ? `<img src="${NX_SIGN_URL}" alt="" style="display:block;height:${C ? '34px' : '46px'};margin:${C ? '2px' : '4px'} 0 -2px">`
     : `<div style="height:${hGap}"></div>`;
@@ -11701,8 +11725,8 @@ function letterShell(title, refNo, body, opts){
         ${_signBlock}<p style="margin:0;border-top:1px solid #94a3b8;padding-top:5px;display:inline-block"><b>${esc(S.hr || 'Authorised Signatory')}</b><br><span style="font-size:11px;color:#64748b">${esc(S.hrDesig || '')}</span>${_signed ? `<br><span style="font-size:9.5px;color:#94a3b8">Digitally approved${_apprBy ? ' by ' + esc(_apprBy) : ''}${_apprOn ? ' on ' + esc(_apprOn) : ''}</span>` : ''}</p>
       </div>
       <div style="text-align:right">
-        <p style="margin:${gFor}">Accepted &amp; Agreed</p>
-        <p style="margin:0;border-top:1px solid #94a3b8;padding-top:5px;display:inline-block;font-size:11px;color:#64748b">Signature of Candidate / Employee</p>
+        <p style="margin:${gFor}">${_ack ? esc(_ack) : 'Accepted &amp; Agreed'}</p>
+        <p style="margin:0;border-top:1px solid #94a3b8;padding-top:5px;display:inline-block;font-size:11px;color:#64748b">${_ack ? 'Signature of Employee &nbsp;&bull;&nbsp; Date' : 'Signature of Candidate / Employee'}</p>
       </div>
     </div>
   </div>`;
@@ -11838,6 +11862,45 @@ $('letterGenBtn').addEventListener('click', async () => {
         <p>Such conduct is against the discipline and policies of <b>${esc(S.name)}</b> and cannot be accepted. You are hereby warned to immediately correct this behaviour.</p>
         <p>Please note that repetition of such conduct will invite strict disciplinary action, which may include suspension or termination of your services without further notice.</p>
         <p>You may submit a written explanation to the HR department within 48 hours of receipt of this letter. This warning will be placed in your personal file.</p>`);
+    }
+    if(t === 'showcause'){
+      const alg = $('scAllegation').value.trim();
+      const inc = $('scDate').value;
+      const days = Math.max(1, Number($('scDays').value) || 3);
+      if(!alg) return notify('Please describe the allegation \u2014 what exactly happened', 'error');
+      html = letterShell('SHOW CAUSE NOTICE', `${(S.name||'CO').split(' ')[0].toUpperCase()}/HR/SCN/${yr}/${esc(code)}`,
+        `<p>Dear <b>${esc(e.Name)}</b> (${esc(code)}, ${esc(e.DESIGNATION || '\u2014')}, ${esc(e.DEPARTMENT || '\u2014')}),</p>
+        <p>It has been reported to the management that${inc ? ' on <b>' + fmtDate(inc) + '</b>' : ''} the following took place:</p>
+        <p style="margin:12px 0;padding:8px 14px;border-left:3px solid #94a3b8;background:#f8fafc"><b>${esc(alg)}</b></p>
+        <p>If established, the above conduct amounts to a breach of the service rules and of the standards of discipline expected of every employee of <b>${esc(S.name)}</b>, and is liable to attract disciplinary action.</p>
+        <p>You are hereby called upon to submit a written explanation to the HR department within <b>${days} day${days > 1 ? 's' : ''}</b> of receipt of this notice, stating why disciplinary action should not be taken against you.</p>
+        <p>If no explanation is received within the stated period, or if the explanation received is found unsatisfactory, the management will be constrained to proceed with disciplinary action on the basis of the material on record, without any further reference to you.</p>
+        <p>Please treat this notice as serious. A copy of this notice is being placed in your personal file.</p>`,
+        { ack: 'Received by' });
+    }
+    if(t === 'termination'){
+      const gnd = $('termGround').value.trim();
+      const lwd = $('termDate').value;
+      const scn = $('termScnDate').value;
+      const np  = $('termNotice').value;
+      if(!gnd) return notify('Please enter the ground for termination', 'error');
+      if(!lwd) return notify('Please select the last working day', 'error');
+      const noticeLine = np === 'lieu'
+        ? '<p>You will be paid salary in lieu of the notice period, as per the terms of your appointment.</p>'
+        : np === 'serve'
+          ? '<p>You are required to serve the notice period up to the last working day stated above, as per the terms of your appointment.</p>'
+          : '';
+      html = letterShell('TERMINATION OF EMPLOYMENT', `${(S.name||'CO').split(' ')[0].toUpperCase()}/HR/TRM/${yr}/${esc(code)}`,
+        `<p>Dear <b>${esc(e.Name)}</b> (${esc(code)}, ${esc(e.DESIGNATION || '\u2014')}, ${esc(e.DEPARTMENT || '\u2014')}),</p>
+        ${scn ? `<p>This is with reference to the show cause notice issued to you on <b>${fmtDate(scn)}</b> and the response, if any, received from you thereafter.</p>` : ''}
+        <p>After considering the facts and the material on record, the management has found the following ground to be established:</p>
+        <p style="margin:12px 0;padding:8px 14px;border-left:3px solid #94a3b8;background:#f8fafc"><b>${esc(gnd)}</b></p>
+        <p>Accordingly, your services with <b>${esc(S.name)}</b> stand terminated with effect from the close of business hours on <b>${fmtDate(lwd)}</b>.</p>
+        ${noticeLine}
+        <p>Your full and final settlement, including all dues lawfully payable to you, will be processed as per company policy and applicable law. This is subject to the return of all company property, assets, documents and your identity card, and to the completion of the exit clearance formalities.</p>
+        <p>You are required to hand over charge of all pending work and company property to your reporting manager on or before the last working day stated above.</p>
+        <p>You may collect your relieving and settlement documents from the HR department once the clearance process is complete.</p>`,
+        { ack: 'Received by' });
     }
     if(t === 'promotion'){
       const nd = $('promoDesig').value.trim(), ng = Number($('promoGross').value), eff = $('promoDate').value;
