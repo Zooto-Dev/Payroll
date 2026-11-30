@@ -259,7 +259,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
       <img src="nexus-logo.png" alt="Nexus" style="height:44px;width:auto;margin:0 auto 4px" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
       <h1 class="m-0" style="display:none;font-family:'Syncopate',sans-serif;font-weight:700;font-size:22px;letter-spacing:.22em;color:#16225a">N<span style="color:#1f4b9b">E</span>X<span style="color:#1f4b9b">U</span>S</h1>
       <p class="text-xs mt-2 mb-0" style="color:var(--muted);letter-spacing:.12em;text-transform:uppercase">Employee Portal</p>
-      <p class="text-[10px] mt-1 mb-0" style="color:#cbd5e1">Build <b>B88</b> — 27 Nov</p>
+      <p class="text-[10px] mt-1 mb-0" style="color:#cbd5e1">Build <b>B89</b> — 30 Nov</p>
       <button id="pwaInstallBtn" class="chip chip-blue hidden mt-2" style="border:none;cursor:pointer"><i class="fa-solid fa-download"></i> Install App</button>
       <p class="text-[10px] mt-1" style="color:var(--muted)">Attendance • Leaves • Payslips • Profile</p>
     </div>
@@ -286,7 +286,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
           <h2 class="display font-bold m-0" style="font-size:16px" id="hName">—</h2>
           <p class="text-[11px] m-0" style="color:var(--muted)" id="hMeta">—</p>
           <p class="text-[11px] m-0 mt-1" style="color:var(--brand);font-weight:600" id="hGreet">—</p>
-          <p class="text-[8px] m-0" style="color:#cbd5e1">Build B88</p>
+          <p class="text-[8px] m-0" style="color:#cbd5e1">Build B89</p>
         </div>
       </div>
       <button id="logoutBtn" class="chip chip-gray" style="border:none;cursor:pointer"><i class="fa-solid fa-power-off"></i> Sign out</button>
@@ -789,6 +789,26 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
       <span class="chip chip-warn" id="teamApprCnt">0</span>
     </div>
     <div id="teamApprBox"></div>
+  </div>
+
+  <div class="card hidden" id="artEssCard">
+    <div class="tm-ch">
+      <h3><i class="fa-solid fa-user-pen" style="color:#b45309"></i> Attendance Correction (ART)</h3>
+      <span class="chip chip-warn" id="artEssCnt">0</span>
+    </div>
+    <p class="tm-note">Aapki team ke wo din jinme <b>IN to hai par OUT nahi</b>. Sahi time bhar ke ek saath bhej do — approve hone ke baad hi attendance me lagega.<br>
+      Jis din subah ka punch chhoot gaya ho aur jo time dikh raha hai wo asal me <b>OUT</b> ho, to <i class="fa-solid fa-right-left"></i> dabao — wo time OUT me chala jayega aur IN khali ho jayega.</p>
+    <div class="grid gap-2 mb-2" style="grid-template-columns:1fr 1fr">
+      <div><label class="lbl">From</label><input type="date" id="artEssFrom" class="inp m-0"></div>
+      <div><label class="lbl">To</label><input type="date" id="artEssTo" class="inp m-0"></div>
+    </div>
+    <button class="btn btn-ghost w-full justify-center mb-2" onclick="essArtLoad()" style="font-size:12px;padding:8px">
+      <i class="fa-solid fa-magnifying-glass"></i> Dekho
+    </button>
+    <div id="artEssBox"><p class="tm-empty">Loading…</p></div>
+    <button class="btn btn-primary w-full hidden" id="artEssSend" onclick="essArtSubmit()" style="background:#b45309;border-color:#b45309">
+      <i class="fa-solid fa-paper-plane"></i> Bhari hui rows approval me bhejo
+    </button>
   </div>
 
   <div class="card hidden" id="teamTodayCard">
@@ -1364,6 +1384,7 @@ async function loadTeamApprovals(){
       card.classList.remove('hidden');
       const wpc = $('wpCard'); if(wpc){ wpc.classList.remove('hidden'); wpEssLoad(); }
       const tmc = $('teamMonthCard'); if(tmc){ tmc.classList.remove('hidden'); if(!$('tmMonth').value){ $('tmMonth').value = new Date().toISOString().slice(0,7); } loadTeamMonth(); }
+      const arc = $('artEssCard'); if(arc){ arc.classList.remove('hidden'); essArtInit(); }
     }
     $('teamApprCnt').innerText = reqs.length;
     $('teamApprBox').innerHTML = reqs.length ? reqs.map(r => {
@@ -2470,6 +2491,100 @@ async function loadMyNotices(){
     }
   }catch(e){}
 }
+/* ===== ART — team ki attendance correction (sirf manager ko) =====
+   Team kaun hai ye server tay karta hai (ess_art_missing / ess_art_submit).
+   Yahan se sirf dikhana aur bharna hai. */
+let _artEssRows = [];
+function _artEssDay(d){ return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function essArtInit(){
+  if($('artEssFrom') && !$('artEssFrom').value){
+    const t = new Date(), a = new Date(t.getTime() - 6*86400000);
+    $('artEssFrom').value = _artEssDay(a); $('artEssTo').value = _artEssDay(t);
+  }
+  essArtLoad();
+}
+async function essArtLoad(){
+  const box = $('artEssBox'); if(!box) return;
+  box.innerHTML = '<p class="tm-empty"><i class="fa-solid fa-spinner"></i>Loading…</p>';
+  $('artEssSend').classList.add('hidden');
+  try{
+    const { data, error } = await sb.rpc('ess_art_missing', {
+      p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE,
+      p_from: $('artEssFrom').value, p_to: $('artEssTo').value });
+    if(error) throw error;
+    if(data && data.error){ box.innerHTML = '<p class="tm-empty">' + esc(data.error) + '</p>'; return; }
+    if(!data || !data.is_manager){ $('artEssCard').classList.add('hidden'); return; }
+    _artEssRows = data.rows || [];
+    $('artEssCnt').innerText = _artEssRows.length;
+    if(!_artEssRows.length){
+      box.innerHTML = '<p class="tm-empty">Sab theek hai — in dino me koi OUT punch missing nahi ✓</p>';
+      return;
+    }
+    box.innerHTML = _artEssRows.map(r => {
+      const key = r.code + '|' + r.date;
+      if(r.held){
+        return `<div class="ep-card mb-2"><div class="ep-row"><div>
+            <div class="ep-title">${esc(r.name)} <span style="color:var(--muted);font-weight:400">${esc(r.code)}</span></div>
+            <div class="ep-sub">${fmtDate(r.date)} · Punch ${esc(r.in_time||'')}${r.section ? ' · ' + esc(r.section) : ''}</div>
+          </div><span class="chip ${r.held === 'PENDING' ? 'chip-warn' : 'chip-gray'}" style="font-size:9px">${
+            r.held === 'PENDING' ? 'approval me' : esc(r.held) + ' pehle se'}</span></div></div>`;
+      }
+      return `<div class="ep-card mb-2" data-key="${esc(key)}">
+        <div class="ep-title">${esc(r.name)} <span style="color:var(--muted);font-weight:400">${esc(r.code)}</span></div>
+        <div class="ep-sub mb-2">${fmtDate(r.date)} · Punch ${esc(r.in_time||'')}${r.section ? ' · ' + esc(r.section) : ''}</div>
+        <div class="flex gap-2 items-center">
+          <input type="time" class="inp m-0 art-in" data-key="${esc(key)}" data-orig="${esc(r.in_time||'')}" value="${esc(r.in_time||'')}" style="flex:1">
+          <input type="time" class="inp m-0 art-out" data-key="${esc(key)}" style="flex:1">
+          <button type="button" class="btn btn-ghost art-swap" data-key="${esc(key)}" title="Ye time asal me OUT hai" style="padding:8px 10px"><i class="fa-solid fa-right-left"></i></button>
+        </div></div>`;
+    }).join('');
+    if(box.querySelector('.art-out')) $('artEssSend').classList.remove('hidden');
+  }catch(e){
+    _dbg('art-ERROR', e);
+    box.innerHTML = '<p class="tm-empty">Load nahi hua: ' + esc(e.message || e) + '</p>';
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.art-swap'); if(!b) return;
+  const k = b.dataset.key;
+  const i = document.querySelector('.art-in[data-key="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+  const o = document.querySelector('.art-out[data-key="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+  if(!i || !o) return;
+  const t = i.value || i.dataset.orig || ''; if(!t) return;
+  o.value = t; i.value = ''; i.focus();
+});
+async function essArtSubmit(){
+  const rows = [];
+  for(const o of Array.from(document.querySelectorAll('#artEssBox .art-out'))){
+    const k = o.dataset.key;
+    const i = document.querySelector('.art-in[data-key="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+    const outV = String(o.value || '').substring(0,5), inV = String((i && i.value) || '').substring(0,5);
+    const orig = String((i && i.dataset.orig) || '').substring(0,5);
+    if(!outV && inV === orig) continue;                       // is row me kuch nahi bhara
+    const who = k.split('|')[0] + ' — ' + fmtDate(k.split('|')[1]);
+    if(!inV)  return notify(who + ': IN time bhi bharo');
+    if(!outV) return notify(who + ': OUT time bharo');
+    if(outV === '00:00' || inV === '00:00') return notify(who + ': 00:00 nahi chalega — asli time daalo');
+    rows.push({ code: k.split('|')[0], date: k.split('|')[1], in: inV + ':00', out: outV + ':00',
+                replace_in: inV !== orig });
+  }
+  if(!rows.length) return notify('Pehle kisi row me time bharo');
+  const btn = $('artEssSend'), html = btn.innerHTML;
+  btn.innerHTML = '<i class="fa-solid fa-spinner"></i> Bhej rahe hain…'; btn.disabled = true;
+  try{
+    const { data, error } = await sb.rpc('ess_art_submit', {
+      p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE, p_rows: rows });
+    if(error) throw error;
+    if(data && data.error) return notify(data.error);
+    const skipped = (data && data.skipped) || [];
+    notify((data.sent || 0) + ' request approval me bheji ✓'
+           + (skipped.length ? ' · ' + skipped.length + ' chhoot gayi' : ''));
+    if(skipped.length) _dbg('art-skipped', skipped);
+    essArtLoad();
+  }catch(e){ notify(e.message || 'Nahi bheja ja saka'); }
+  finally{ btn.innerHTML = html; btn.disabled = false; }
+}
+
 async function loadTeamMonth(){
   const mon = $('tmMonth').value; if(!mon) return;
   const box = $('tmBox'); box.innerHTML = '<p class="text-xs m-0" style="color:var(--muted)">Loading…</p>';
