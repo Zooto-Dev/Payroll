@@ -222,6 +222,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 .art-sw{width:100%;margin-top:9px;font-size:12px;padding:9px;border-radius:10px;
         border:1px dashed #fbbf24;background:#fffbeb;color:#92400e;font-weight:600;cursor:pointer}
 .art-sw:active{background:#fef3c7}
+.art-pf{margin-top:10px}
+.art-pf input[type=file]{width:100%;font-size:11.5px;padding:7px 9px;border:1px dashed var(--line);
+        border-radius:10px;background:#fff;color:var(--muted)}
+.art-pf.art-need input[type=file]{border-color:var(--bad);background:#fef2f2}
 .tm-empty i{display:block;font-size:26px;opacity:.3;margin-bottom:8px}
 @media(max-width:430px){.tm-stats{grid-template-columns:repeat(2,1fr)}}
 /* reporting structure (kaun kiske under) */
@@ -2548,7 +2552,8 @@ async function essArtLoad(){
             r.held === 'PENDING' ? 'Pehle se approval me hai' : esc(r.held) + ' pehle se padi hai'}</span></div></div>`;
       }
       return `<div class="art-r" data-key="${esc(key)}">${head}
-        <div class="art-p">Machine par sirf <b>${esc(r.in_time||'')}</b> ka ek punch hai — dusra punch nahi hua</div>
+        <div class="art-p">Machine par sirf <b>${esc(r.in_time||'')}</b> ka ek punch hai — dusra punch nahi hua.<br>
+          System ise <b>aane ka</b> time maan raha hai.</div>
         <div class="art-f">
           <div><label class="lbl">Aane ka time (IN)</label>
             <input type="time" class="inp m-0 art-in" data-key="${esc(key)}" data-orig="${esc(r.in_time||'')}" value="${esc(r.in_time||'')}"></div>
@@ -2556,7 +2561,9 @@ async function essArtLoad(){
             <input type="time" class="inp m-0 art-out" data-key="${esc(key)}"></div>
         </div>
         <button type="button" class="art-sw art-swap" data-key="${esc(key)}">
-          <i class="fa-solid fa-right-left"></i> Ye ${esc(r.in_time||'')} asal me jaane ka time tha</button>
+          <i class="fa-solid fa-right-left"></i> Agar ye ${esc(r.in_time||'')} jaane ka punch tha, to yahan dabao</button>
+        <div class="art-pf"><label class="lbl">Proof — gate register ya photo (zaroori hai)</label>
+          <input type="file" accept="image/*,.pdf" class="art-proof" data-key="${esc(key)}"></div>
       </div>`;
     }).join('');
     if(box.querySelector('.art-out')) $('artEssSend').classList.remove('hidden');
@@ -2577,22 +2584,24 @@ document.addEventListener('click', e => {
   if(b.dataset.swapped === '1'){                    // wapas pehle jaisa
     i.value = orig; o.value = '';
     b.dataset.swapped = '';
-    b.innerHTML = '<i class="fa-solid fa-right-left"></i> Ye ' + esc(orig) + ' asal me jaane ka time tha';
+    b.innerHTML = '<i class="fa-solid fa-right-left"></i> Agar ye ' + esc(orig) + ' jaane ka punch tha, to yahan dabao';
     b.style.borderStyle = 'dashed';
   } else {
     const t = i.value || orig; if(!t) return;
     o.value = t; i.value = '';
     b.dataset.swapped = '1';
-    b.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Wapas pehle jaisa karo';
+    b.innerHTML = '<i class="fa-solid fa-rotate-left"></i> Galat ho gaya? Wapas IN me daalo';
     b.style.borderStyle = 'solid';
     i.focus();
   }
 });
 async function essArtSubmit(){
-  const rows = [];
+  const rows = [], files = [];
+  const q = k => (window.CSS && CSS.escape ? CSS.escape(k) : k);
+  document.querySelectorAll('#artEssBox .art-pf').forEach(el => el.classList.remove('art-need'));
   for(const o of Array.from(document.querySelectorAll('#artEssBox .art-out'))){
     const k = o.dataset.key;
-    const i = document.querySelector('.art-in[data-key="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+    const i = document.querySelector('.art-in[data-key="' + q(k) + '"]');
     const outV = String(o.value || '').substring(0,5), inV = String((i && i.value) || '').substring(0,5);
     const orig = String((i && i.dataset.orig) || '').substring(0,5);
     if(!outV && inV === orig) continue;                       // is row me kuch nahi bhara
@@ -2600,13 +2609,30 @@ async function essArtSubmit(){
     if(!inV)  return notify(who + ': IN time bhi bharo');
     if(!outV) return notify(who + ': OUT time bharo');
     if(outV === '00:00' || inV === '00:00') return notify(who + ': 00:00 nahi chalega — asli time daalo');
+    const pf = document.querySelector('.art-proof[data-key="' + q(k) + '"]');
+    const f = pf && pf.files && pf.files[0];
+    if(!f){
+      const box = pf && pf.closest('.art-pf'); if(box){ box.classList.add('art-need'); box.scrollIntoView({ behavior:'smooth', block:'center' }); }
+      return notify(who + ': proof lagana zaroori hai — bina proof ke correction nahi ja sakti');
+    }
+    files.push({ key: k, file: f });
     rows.push({ code: k.split('|')[0], date: k.split('|')[1], in: inV + ':00', out: outV + ':00',
-                replace_in: inV !== orig });
+                replace_in: inV !== orig, proof: null });
   }
   if(!rows.length) return notify('Pehle kisi row me time bharo');
   const btn = $('artEssSend'), html = btn.innerHTML;
   btn.innerHTML = '<i class="fa-solid fa-spinner"></i> Bhej rahe hain…'; btn.disabled = true;
   try{
+    // har row ka proof: pehle duplicate check, phir upload
+    for(let n = 0; n < files.length; n++){
+      const dup = await nxCheckProofDuplicate(files[n].file, 'attfix');
+      if(dup.blocked){ btn.innerHTML = html; btn.disabled = false; return; }
+      const nm = files[n].file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+      const path = 'attfix/' + rows[n].code + '_' + Date.now() + '_' + n + '_' + nm;
+      const { error: upErr } = await sb.storage.from('expense-bills').upload(path, files[n].file);
+      if(upErr) throw upErr;
+      rows[n].proof = path;
+    }
     const { data, error } = await sb.rpc('ess_art_submit', {
       p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE, p_rows: rows });
     if(error) throw error;
