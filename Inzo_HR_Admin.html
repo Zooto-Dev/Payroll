@@ -1674,7 +1674,7 @@ body.no-confidential .confidential-col{display:none!important}
     <div id="termFieldsWrap" class="hidden items-end gap-3 flex-wrap">
       <div style="flex:1 1 300px"><label class="lbl">Ground for Termination</label><input id="termGround" class="inp" style="width:100%" placeholder="Continued unauthorised absence despite a written warning"></div>
       <div><label class="lbl">Last Working Day</label><input id="termDate" type="date" class="inp"></div>
-      <div><label class="lbl">Show Cause Notice Dated</label><input id="termScnDate" type="date" class="inp" title="Optional. Leave blank if no show cause notice was issued."></div>
+      <div><label class="lbl">Show Cause Notice Dated <span style="font-weight:400;color:var(--muted)">(optional)</span></label><input id="termScnDate" type="date" class="inp" title="Leave blank to issue the termination letter directly, without referring to any earlier notice."></div>
       <div><label class="lbl">Notice Period</label>
         <select id="termNotice" class="inp" style="min-width:210px">
           <option value="lieu">Salary in lieu of notice</option>
@@ -11892,10 +11892,14 @@ $('letterGenBtn').addEventListener('click', async () => {
           : '';
       html = letterShell('TERMINATION OF EMPLOYMENT', `${(S.name||'CO').split(' ')[0].toUpperCase()}/HR/TRM/${yr}/${esc(code)}`,
         `<p>Dear <b>${esc(e.Name)}</b> (${esc(code)}, ${esc(e.DESIGNATION || '\u2014')}, ${esc(e.DEPARTMENT || '\u2014')}),</p>
-        ${scn ? `<p>This is with reference to the show cause notice issued to you on <b>${fmtDate(scn)}</b> and the response, if any, received from you thereafter.</p>` : ''}
-        <p>After considering the facts and the material on record, the management has found the following ground to be established:</p>
+        ${scn
+          ? `<p>This is with reference to the show cause notice issued to you on <b>${fmtDate(scn)}</b> and the response, if any, received from you thereafter.</p>
+             <p>After considering the facts and the material on record, the management has found the following ground to be established:</p>`
+          : `<p>The management has decided to terminate your employment with <b>${esc(S.name)}</b> on the following ground:</p>`}
         <p style="margin:12px 0;padding:8px 14px;border-left:3px solid #94a3b8;background:#f8fafc"><b>${esc(gnd)}</b></p>
-        <p>Accordingly, your services with <b>${esc(S.name)}</b> stand terminated with effect from the close of business hours on <b>${fmtDate(lwd)}</b>.</p>
+        ${scn
+          ? `<p>Accordingly, your services with <b>${esc(S.name)}</b> stand terminated with effect from the close of business hours on <b>${fmtDate(lwd)}</b>.</p>`
+          : `<p>Your services with <b>${esc(S.name)}</b> stand terminated with effect from the close of business hours on <b>${fmtDate(lwd)}</b>, in accordance with the terms of your appointment.</p>`}
         ${noticeLine}
         <p>Your full and final settlement, including all dues lawfully payable to you, will be processed as per company policy and applicable law. This is subject to the return of all company property, assets, documents and your identity card, and to the completion of the exit clearance formalities.</p>
         <p>You are required to hand over charge of all pending work and company property to your reporting manager on or before the last working day stated above.</p>
