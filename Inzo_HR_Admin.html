@@ -433,6 +433,7 @@ body.no-confidential .confidential-col{display:none!important}
       <button class="nav-item nxdi" data-page="mis"><span class="di"><i class="fa-solid fa-chart-pie"></i></span><span style="flex:1"><span class="dt">MIS Report</span><span class="ds">Attendance, expense & manpower</span></span></button>
       <button class="nav-item nxdi" data-page="reports"><span class="di"><i class="fa-solid fa-chart-column"></i></span><span style="flex:1"><span class="dt">Analytics</span><span class="ds">Trends & deep dives</span></span></button>
       <button class="nav-item nxdi" data-page="misspunch"><span class="di"><i class="fa-solid fa-user-clock"></i></span><span style="flex:1"><span class="dt">Miss Punch</span><span class="ds">Missing IN / OUT punches</span></span></button>
+      <button class="nav-item nxdi" data-page="art"><span class="di"><i class="fa-solid fa-user-pen"></i></span><span style="flex:1"><span class="dt">ART</span><span class="ds">Attendance Correction Request Team</span></span></button>
       <button class="nav-item nxdi" data-page="visitors"><span class="di"><i class="fa-solid fa-user-plus"></i></span><span style="flex:1"><span class="dt">Visitors</span><span class="ds">Requests, walk-ins & gate activity</span></span><span id="vrBadge" class="bdg hidden">0</span></button>
     </div></div>
   <div class="nxg"><button><i class="fa-solid fa-users li"></i> Workforce <i class="fa-solid fa-chevron-down ca"></i><span id="apprBadge" class="bdg hidden">0</span></button>
@@ -1736,6 +1737,44 @@ body.no-confidential .confidential-col{display:none!important}
       <i class="fa-solid fa-chevron-down" id="mpLogChev"></i>
     </div>
     <div id="mpLogWrap" class="hidden mt-3"><p class="m-0 text-xs" style="color:var(--muted)">—</p></div>
+  </div>
+</div>
+
+<!-- ================= ART — Attendance Correction Request Team ================= -->
+<div class="page" id="page-art">
+  <div class="card">
+    <div class="flex items-end gap-3 flex-wrap">
+      <div><label class="lbl">From</label><input id="artFrom" type="date" class="inp"></div>
+      <div><label class="lbl">To</label><input id="artTo" type="date" class="inp"></div>
+      <button id="artLoadBtn" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Load</button>
+      <span class="chip chip-gray" style="cursor:pointer" id="artQWeek">Last 7 days</span>
+      <span class="chip chip-gray" style="cursor:pointer" id="artQMonth">Current month</span>
+      <span class="chip chip-gray" style="cursor:pointer" id="artQPrev">Previous month</span>
+    </div>
+    <p class="text-[11px] mt-2 mb-0" style="color:var(--muted)">
+      Days that have an IN punch but no OUT punch. Enter the correct times and send them for approval in one go — nothing reaches
+      attendance until the reporting manager or a super admin approves it.</p>
+  </div>
+  <div class="card mb-4 hidden" id="artCard" style="border-left:3px solid var(--warn)">
+    <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+      <h3 class="display font-bold m-0 text-sm"><i class="fa-solid fa-clock" style="color:var(--warn)"></i>
+        Missing OUT punch <span class="chip chip-warn" id="artCnt">0</span></h3>
+      <div class="flex gap-2 items-center flex-wrap">
+        <input id="artSearch" class="inp m-0" placeholder="Search by code, name or section"
+               style="width:230px;padding:5px 9px;font-size:12px" autocomplete="off">
+        <button id="artRefreshBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        <button id="artSubmitBtn" class="btn btn-primary btn-sm"><i class="fa-solid fa-paper-plane"></i> Send Filled Rows for Approval</button>
+      </div>
+    </div>
+    <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">
+      Enter the OUT time against a day and submit. Rows left blank stay unchanged.<br>
+      If the recorded time is actually the <b>OUT</b> (the morning punch was missed), click
+      <i class="fa-solid fa-right-left" style="color:var(--warn)"></i> — the time moves to OUT,
+      IN becomes blank, and you can type the real IN. This is the only route that can correct an IN time
+      that was already punched.</p>
+    <div style="max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:12px">
+      <table class="tbl tbl-compact" id="artTbl"><tbody></tbody></table>
+    </div>
   </div>
 </div>
 
@@ -3048,7 +3087,7 @@ $('loginBtn').addEventListener('click', async () => {
 $('loginPass').addEventListener('keydown', e => { if(e.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
-const ALL_PAGES = ['dashboard','ceo','mis','employees','hiring','attendance','workhours','shifts','leaves','payroll','advances','expenses','assets','compliance','exits','blacklist','tickets','reports','misspunch','visitors','letters','ctcreport','ctccalc','idcards','approvals','trial','voice','settings','faq'];
+const ALL_PAGES = ['dashboard','ceo','mis','employees','hiring','attendance','workhours','shifts','leaves','payroll','advances','expenses','assets','compliance','exits','blacklist','tickets','reports','misspunch','art','visitors','letters','ctcreport','ctccalc','idcards','approvals','trial','voice','settings','faq'];
 let ME_EMAIL = '';
 let FACE_CODES = new Set();
 function isSuper(){
@@ -3177,7 +3216,7 @@ function applyPerms(){
   // Tickets ka pending count nav badge par
   try{ tkBadgeRefresh(); }catch(e){}
 }
-const PAGE_ICONS = { tickets:'headset', dashboard:'gauge', mis:'chart-pie', employees:'users', attendance:'calendar-check', workhours:'business-time', shifts:'clock', leaves:'umbrella-beach', payroll:'money-check-dollar', advances:'hand-holding-dollar', expenses:'receipt', assets:'boxes-stacked', compliance:'scale-balanced', exits:'door-open', reports:'chart-line', letters:'envelope-open-text', ctccalc:'calculator', ctcreport:'file-invoice-dollar', idcards:'id-card', approvals:'clipboard-check', trial:'id-card-clip', voice:'comments', settings:'gear', faq:'circle-question', misspunch:'user-clock', visitors:'user-plus' };
+const PAGE_ICONS = { tickets:'headset', dashboard:'gauge', mis:'chart-pie', employees:'users', attendance:'calendar-check', workhours:'business-time', shifts:'clock', leaves:'umbrella-beach', payroll:'money-check-dollar', advances:'hand-holding-dollar', expenses:'receipt', assets:'boxes-stacked', compliance:'scale-balanced', exits:'door-open', reports:'chart-line', letters:'envelope-open-text', ctccalc:'calculator', ctcreport:'file-invoice-dollar', idcards:'id-card', approvals:'clipboard-check', trial:'id-card-clip', voice:'comments', settings:'gear', faq:'circle-question', misspunch:'user-clock', art:'user-pen', visitors:'user-plus' };
 function isRowLate(r){ return r.is_late === true || String(r.in_time||'').toUpperCase().includes('LATE'); }
 function cleanInTime(r){ return String(r.in_time||'').replace(/\s*\(?LATE\)?/i,'').trim(); }
 function initials(em){ return em.split('@')[0].replace(/[^a-z0-9]/gi, ' ').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'A'; }
@@ -3972,7 +4011,7 @@ $('rmbApplyBtn') && $('rmbApplyBtn').addEventListener('click', async () => {
 });
 
 /* ---------------- Router ---------------- */
-const TITLES = { mis:'MIS Report', dashboard:'Dashboard', employees:'Employees', attendance:'Attendance Register', workhours:'Work Hours & Overtime', hiring:'Hiring & Recruitment', shifts:'Shift Master', leaves:'Leave Management', payroll:'Payroll', advances:'Advances & Loans', expenses:'Expense & Reimbursement', assets:'Asset Management', compliance:'Statutory Compliance', exits:'Exit & Full-Final', blacklist:'Blacklist \u2014 Gate Block', tickets:'Raised Tickets \u2014 HR / Admin', reports:'Analytics & Reports', letters:'HR Letters', idcards:'ID Card Generator', approvals:'Approvals Inbox', trial:'Trial Workers (Work Pass)', voice:'Voice Box — Grievance, Suggestion & Kaizen', settings:'Settings', ctccalc:'CTC Calculator', ctcreport:'Employee CTC \u2014 All Employees', faq:'FAQ / SOP — Guide to Every Feature', adminctl:'Admin Control Panel', misspunch:'Miss Punch — Missing IN / OUT', visitors:'Visitor Requests — Employee Portal' };
+const TITLES = { mis:'MIS Report', dashboard:'Dashboard', employees:'Employees', attendance:'Attendance Register', workhours:'Work Hours & Overtime', hiring:'Hiring & Recruitment', shifts:'Shift Master', leaves:'Leave Management', payroll:'Payroll', advances:'Advances & Loans', expenses:'Expense & Reimbursement', assets:'Asset Management', compliance:'Statutory Compliance', exits:'Exit & Full-Final', blacklist:'Blacklist \u2014 Gate Block', tickets:'Raised Tickets \u2014 HR / Admin', reports:'Analytics & Reports', letters:'HR Letters', idcards:'ID Card Generator', approvals:'Approvals Inbox', trial:'Trial Workers (Work Pass)', voice:'Voice Box — Grievance, Suggestion & Kaizen', settings:'Settings', ctccalc:'CTC Calculator', ctcreport:'Employee CTC \u2014 All Employees', faq:'FAQ / SOP — Guide to Every Feature', adminctl:'Admin Control Panel', misspunch:'Miss Punch — Missing IN / OUT', art:'ART — Attendance Correction Request Team', visitors:'Visitor Requests — Employee Portal' };
 /* ---- Topbar dropdown open/close ---- */
 function nxCloseDD(){ document.querySelectorAll('.nxg').forEach(g=>g.classList.remove('open')); }
 const _nxNav = document.querySelector('.nxnav');
@@ -4009,6 +4048,7 @@ document.querySelectorAll('.nav-item[data-page]').forEach(btn => {
 function nxLoadPage(page){
   if(page === 'dashboard'){ loadDashboard(); loadBlockedPunches(); }
   if(page === 'misspunch') mpInit();
+  if(page === 'art') artInit();
   if(page === 'visitors') vrInit();
   if(page === 'mis') loadMis();
   if(page === 'advances') loadAdvances();
@@ -8762,13 +8802,20 @@ $('payMonth').addEventListener('change', async () => {
    Dhyaan: ess_att_requests par UNIQUE(employee_code, date) hai — jis din us bande
    ki koi aur request pehle se hai, uske liye ye raasta band hai, wo alag dikhaye
    jaate hain. */
-let MISS_OUT_ROWS = [];
-async function loadMissingOut(){
-  const tbl = $('missOutTbl'), card = $('missOutCard');
+/* Yahi machinery do jagah chalti hai: Payroll ka "Missing OUT punch" card, aur
+   ART page. Isliye har element id context se aati hai, global nahi. */
+const MO_PAY = { tbl:'missOutTbl', card:'missOutCard', cnt:'missOutCnt', search:'missOutSearch', submit:'missOutSubmitBtn', rows: [] };
+const MO_ART = { tbl:'artTbl',     card:'artCard',     cnt:'artCnt',     search:'artSearch',     submit:'artSubmitBtn',     rows: [] };
+let MISS_OUT_ROWS = [];   // purana naam, taaki bahar ka koi reference na toote
+async function loadMissingOut(ctx, from, to){
+  ctx = ctx || MO_PAY;
+  const tbl = $(ctx.tbl), card = $(ctx.card);
   if(!tbl || !card) return;
-  const ym = $('payMonth').value;
-  if(!ym){ card.classList.add('hidden'); return; }
-  const from = ym + '-01', to = _lastDay(ym);
+  if(!from || !to){
+    const ym = $('payMonth') ? $('payMonth').value : '';
+    if(!ym){ card.classList.add('hidden'); return; }
+    from = ym + '-01'; to = _lastDay(ym);
+  }
   tbl.innerHTML = '<tbody><tr><td style="padding:12px;color:var(--muted)">Loading…</td></tr></tbody>';
   card.classList.remove('hidden');
   try{
@@ -8784,7 +8831,7 @@ async function loadMissingOut(){
       busy[String(r.employee_code||'').toUpperCase() + '|' + r.date] = r;
     });
     const nameOf2 = c => { const e = EMP.find(x => x['Employee code'] === c); return e ? e.Name : c; };
-    MISS_OUT_ROWS = (attRes.data || []).map(a => {
+    ctx.rows = (attRes.data || []).map(a => {
       const code = String(a.employee_code||'').toUpperCase();
       const ex = busy[code + '|' + a.date] || null;
       return { code, date: a.date, name: nameOf2(a.employee_code) || code,
@@ -8793,23 +8840,24 @@ async function loadMissingOut(){
                shift: (typeof shiftNameOf === 'function' ? shiftNameOf(a.employee_code) : ''),
                ex };
     });
-    const open = MISS_OUT_ROWS.filter(r => !r.ex);
-    const sent = MISS_OUT_ROWS.filter(r => r.ex && r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING');
-    const blocked = MISS_OUT_ROWS.filter(r => r.ex && !(r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING'));
-    $('missOutCnt').innerText = MISS_OUT_ROWS.length + ' din'
-      + (sent.length ? ' • ' + sent.length + ' approval me' : '')
+    if(ctx === MO_PAY) MISS_OUT_ROWS = ctx.rows;
+    const open = ctx.rows.filter(r => !r.ex);
+    const sent = ctx.rows.filter(r => r.ex && r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING');
+    const blocked = ctx.rows.filter(r => r.ex && !(r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING'));
+    $(ctx.cnt).innerText = ctx.rows.length + ' day(s)'
+      + (sent.length ? ' • ' + sent.length + ' awaiting approval' : '')
       + (blocked.length ? ' • ' + blocked.length + ' blocked' : '');
-    if(!MISS_OUT_ROWS.length){
-      $('missOutCnt').className = 'chip chip-ok';
-      tbl.innerHTML = '<tbody><tr><td style="padding:12px;color:var(--muted)">Every OUT punch is present for this month \u2713</td></tr></tbody>';
+    if(!ctx.rows.length){
+      $(ctx.cnt).className = 'chip chip-ok';
+      tbl.innerHTML = '<tbody><tr><td style="padding:12px;color:var(--muted)">Every OUT punch is present for these dates \u2713</td></tr></tbody>';
       return;
     }
-    $('missOutCnt').className = 'chip chip-warn';
+    $(ctx.cnt).className = 'chip chip-warn';
     const rowHtml = r => {
       const key = r.code + '|' + r.date;
       let cells;
       if(r.ex && r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING'){
-        cells = `<td colspan="3"><span class="chip chip-warn" style="font-size:9px">approval me${r.ex.fix_out ? ' \u00b7 ' + esc(String(r.ex.fix_out).substring(0,5)) : ''}</span></td>`;
+        cells = `<td colspan="3"><span class="chip chip-warn" style="font-size:9px">awaiting approval${r.ex.fix_out ? ' \u00b7 ' + esc(String(r.ex.fix_out).substring(0,5)) : ''}</span></td>`;
       } else if(r.ex){
         cells = `<td colspan="3"><span class="chip chip-gray" style="font-size:9px" title="Only one request is allowed per day">${esc(r.ex.req_type||'request')} exists for that day</span></td>`;
       } else {
@@ -8828,30 +8876,32 @@ async function loadMissingOut(){
     };
     tbl.innerHTML = '<thead><tr><th>Code</th><th>Name</th><th>Section</th><th>Date</th><th>Punch</th><th>Shift</th><th>IN</th><th>OUT</th><th></th></tr></thead>'
       + '<tbody>' + open.concat(sent, blocked).map(rowHtml).join('') + '</tbody>';
-    missOutApplySearch();
+    missOutApplySearch(ctx);
   }catch(err){
     tbl.innerHTML = '<tbody><tr><td style="padding:12px;color:var(--muted)">Could not load: ' + esc(err.message || err) + '</td></tr></tbody>';
   }
 }
 /* Search sirf rows chhupata hai, dobara render nahi karta — warna bhara hua
    time mit jata. */
-function missOutApplySearch(){
-  const box = $('missOutSearch'); if(!box) return;
+function missOutApplySearch(ctx){
+  ctx = ctx || MO_PAY;
+  const box = $(ctx.search); if(!box) return;
   const q = String(box.value || '').trim().toLowerCase();
-  document.querySelectorAll('#missOutTbl tbody tr').forEach(tr => {
+  document.querySelectorAll('#' + ctx.tbl + ' tbody tr').forEach(tr => {
     tr.style.display = (!q || String(tr.dataset.hay || '').includes(q)) ? '' : 'none';
   });
 }
-function missOutFind(cls, key){
-  return document.querySelector('.' + cls + '[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
+function missOutFind(ctx, cls, key){
+  return document.querySelector('#' + ctx.tbl + ' .' + cls + '[data-key="' + (window.CSS && CSS.escape ? CSS.escape(key) : key) + '"]');
 }
-async function submitMissingOut(){
-  const byKey = {}; MISS_OUT_ROWS.forEach(r => byKey[r.code + '|' + r.date] = r);
+async function submitMissingOut(ctx){
+  ctx = ctx || MO_PAY;
+  const byKey = {}; ctx.rows.forEach(r => byKey[r.code + '|' + r.date] = r);
   const rows = [];
-  for(const outEl of Array.from(document.querySelectorAll('.miss-out'))){
+  for(const outEl of Array.from(document.querySelectorAll('#' + ctx.tbl + ' .miss-out'))){
     const key = outEl.dataset.key, r = byKey[key];
     if(!r) continue;
-    const inEl = missOutFind('miss-in', key);
+    const inEl = missOutFind(ctx, 'miss-in', key);
     const outV = String(outEl.value || '').substring(0,5);
     const inV  = String((inEl && inEl.value) || '').substring(0,5);
     const orig = String((inEl && inEl.dataset.orig) || '').substring(0,5);
@@ -8899,32 +8949,75 @@ async function submitMissingOut(){
   if(!(await nxConfirm(rows.length + ' day(s) — send for approval?'
        + (nSwap ? '\n\nThe IN time is also being changed in ' + nSwap + ' of them.' : '')
        + '\n\nThey are applied to attendance only after approval.', 'Send for approval'))) return;
-  const btn = $('missOutSubmitBtn'); const _html = btn.innerHTML;
+  const btn = $(ctx.submit); const _html = btn.innerHTML;
   btn.innerHTML = '<div class="loader-ring"></div> Sending…'; btn.disabled = true;
   try{
     const { error } = await sb.from('ess_att_requests').insert(rows);
     if(error) throw error;
     notify(rows.length + ' request(s) sent for approval \u2713 — approve them from the Approvals page', 'success');
-    await loadMissingOut();
+    if(ctx === MO_ART) await artLoad(); else await loadMissingOut(ctx);
     if(typeof loadApprovals === 'function') { try{ loadApprovals(); }catch(e){} }
   }catch(err){
     notify('Could not send: ' + (err.message || err), 'error');
   }finally{ btn.innerHTML = _html; btn.disabled = false; }
 }
-$('missOutSubmitBtn') && $('missOutSubmitBtn').addEventListener('click', submitMissingOut);
-$('missOutRefreshBtn') && $('missOutRefreshBtn').addEventListener('click', loadMissingOut);
-$('missOutSearch') && $('missOutSearch').addEventListener('input', missOutApplySearch);
-/* Swap: darj time ko OUT me le jao, IN khali karke cursor wahan rakh do. */
-$('missOutTbl') && $('missOutTbl').addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('.miss-swap');
-  if(!b) return;
-  const key = b.dataset.key;
-  const i = missOutFind('miss-in', key), o = missOutFind('miss-out', key);
-  if(!i || !o) return;
-  const t = i.value || i.dataset.orig || '';
-  if(!t) return;
-  o.value = t; i.value = ''; i.focus();
-});
+$('missOutSubmitBtn') && $('missOutSubmitBtn').addEventListener('click', () => submitMissingOut(MO_PAY));
+$('missOutRefreshBtn') && $('missOutRefreshBtn').addEventListener('click', () => loadMissingOut(MO_PAY));
+$('missOutSearch') && $('missOutSearch').addEventListener('input', () => missOutApplySearch(MO_PAY));
+/* Swap: darj time ko OUT me le jao, IN khali karke cursor wahan rakh do.
+   Ek hi handler dono table (payroll card aur ART page) par lagta hai. */
+function _moSwapHandler(ctx){
+  return e => {
+    const b = e.target.closest && e.target.closest('.miss-swap');
+    if(!b) return;
+    const key = b.dataset.key;
+    const i = missOutFind(ctx, 'miss-in', key), o = missOutFind(ctx, 'miss-out', key);
+    if(!i || !o) return;
+    const t = i.value || i.dataset.orig || '';
+    if(!t) return;
+    o.value = t; i.value = ''; i.focus();
+  };
+}
+$('missOutTbl') && $('missOutTbl').addEventListener('click', _moSwapHandler(MO_PAY));
+$('artTbl')     && $('artTbl').addEventListener('click',     _moSwapHandler(MO_ART));
+
+/* ---------------- ART — Attendance Correction Request Team ---------------- */
+function _artDate(d){ return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function artSetRange(from, to){ $('artFrom').value = from; $('artTo').value = to; }
+async function artLoad(){
+  const from = $('artFrom').value, to = $('artTo').value;
+  if(!from || !to) return notify('Please choose both dates', 'error');
+  if(from > to)    return notify('The From date cannot be after the To date', 'error');
+  await loadMissingOut(MO_ART, from, to);
+}
+let _artWired = false;
+function artInit(){
+  if(!_artWired){
+    _artWired = true;
+    $('artLoadBtn')    && $('artLoadBtn').addEventListener('click', artLoad);
+    $('artRefreshBtn') && $('artRefreshBtn').addEventListener('click', artLoad);
+    $('artSubmitBtn')  && $('artSubmitBtn').addEventListener('click', () => submitMissingOut(MO_ART));
+    $('artSearch')     && $('artSearch').addEventListener('input', () => missOutApplySearch(MO_ART));
+    $('artQWeek') && $('artQWeek').addEventListener('click', () => {
+      const t = new Date(), a = new Date(t.getTime() - 6*86400000);
+      artSetRange(_artDate(a), _artDate(t)); artLoad();
+    });
+    $('artQMonth') && $('artQMonth').addEventListener('click', () => {
+      const t = new Date(), ym = _artDate(t).slice(0,7);
+      artSetRange(ym + '-01', _lastDay(ym)); artLoad();
+    });
+    $('artQPrev') && $('artQPrev').addEventListener('click', () => {
+      const t = new Date(); t.setDate(1); t.setMonth(t.getMonth() - 1);
+      const ym = _artDate(t).slice(0,7);
+      artSetRange(ym + '-01', _lastDay(ym)); artLoad();
+    });
+  }
+  if(!$('artFrom').value){
+    const t = new Date(), a = new Date(t.getTime() - 6*86400000);
+    artSetRange(_artDate(a), _artDate(t));
+  }
+  artLoad();
+}
 async function runPayroll(){
   const ym = $('payMonth').value; if(!ym) return notify('Please select a month', 'error');
   PAY_MONTH = ym;
