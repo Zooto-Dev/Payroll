@@ -2094,6 +2094,7 @@ body.no-confidential .confidential-col{display:none!important}
       <button type="button" class="ep-tab" data-eptab="salary"><i class="fa-solid fa-indian-rupee-sign"></i> Salary</button>
       <button type="button" class="ep-tab" data-eptab="bank"><i class="fa-solid fa-building-columns"></i> Bank & Docs</button>
       <button type="button" class="ep-tab" data-eptab="face"><i class="fa-solid fa-face-viewfinder"></i> Face</button>
+      <button type="button" class="ep-tab" data-eptab="history"><i class="fa-solid fa-clock-rotate-left"></i> History</button>
     </div>
     <!-- ===== TAB: BASIC ===== -->
     <div class="ep-pane" data-eppane="basic">
@@ -2271,6 +2272,11 @@ body.no-confidential .confidential-col{display:none!important}
     </div>
     <div id="docList" class="mt-3 space-y-1 text-xs"></div>
     </div><!-- /BANK pane -->
+    <!-- ===== TAB: HISTORY ===== -->
+    <div class="ep-pane hidden" data-eppane="history">
+      <p class="text-xs mt-0 mb-3" style="color:var(--muted)">Every change made to this employee's record, with the old and new value, who made it and when. Entries are written automatically and cannot be edited.</p>
+      <div id="epHistList" class="text-xs"></div>
+    </div><!-- /HISTORY pane -->
     <button id="epSaveBtn" class="btn btn-primary w-full justify-center mt-5"><i class="fa-solid fa-floppy-disk"></i> Save Profile</button>
   </div>
 </div>
@@ -5338,6 +5344,85 @@ function epSwitchTab(name){
   document.querySelectorAll('.ep-tab').forEach(t => t.classList.toggle('active', t.dataset.eptab === name));
   document.querySelectorAll('.ep-pane').forEach(p => p.classList.toggle('hidden', p.dataset.eppane !== name));
   const box = document.querySelector('#empModal .modal-box'); if(box) box.scrollTop = 0;
+  const sv = $('epSaveBtn'); if(sv) sv.classList.toggle('hidden', name === 'history');
+  if(name === 'history') loadEpHistory();
+}
+
+/* ---------- Record history (employee profile -> History tab) ---------- */
+const EP_HIST_LABELS = {
+  'Name':'Name', 'Status':'Status', 'DEPARTMENT':'Department', 'DESIGNATION':'Designation',
+  'DOJ':'Date of Joining', 'UNIT':'Unit', 'LINE':'Section / Line', 'Employee code':'Employee Code',
+  roll_type:'Roll Type', category:'Category', grade:'Grade', section:'Section',
+  employment_type:'Employment Type', reporting_manager:'Reporting Manager', work_location:'Work Location',
+  shift_id:'Shift', shift_rotating:'Rotating Shift',
+  salary:'Salary Structure', basic:'Basic', hra:'HRA', conveyance:'Conveyance',
+  special_allowance:'Special Allowance', ctc_annual:'Annual CTC', ctc_status:'CTC Status',
+  salary_status:'Salary Status', salary_approved_by:'Salary Approved By', salary_approved_at:'Salary Approved On',
+  salary_submitted_by:'Salary Submitted By', salary_submitted_at:'Salary Submitted On',
+  bank_name:'Bank Name', account_no:'Account Number', ifsc:'IFSC', upi_id:'UPI ID',
+  bank_verify_status:'Bank Verification Status', bank_verified_name:'Bank Account Holder Name',
+  bank_verified_at:'Bank Verified On', bank_verify_acct:'Bank Verified Account',
+  pf_applicable:'PF Applicable', esi_applicable:'ESI Applicable', pt_applicable:'PT Applicable',
+  lwf_applicable:'LWF Applicable', uan:'UAN', esi_no:'ESI Number', pan:'PAN', aadhaar:'Aadhaar',
+  phone:'Phone', email:'Email', personal_email:'Personal Email', address:'Address',
+  father_name:"Father's Name", dob:'Date of Birth', gender:'Gender', marital_status:'Marital Status',
+  blood_group:'Blood Group', emergency_name:'Emergency Contact Name',
+  emergency_phone:'Emergency Contact Phone', emergency_relation:'Emergency Contact Relation',
+  nominee_name:'Nominee Name', nominee_relation:'Nominee Relation',
+  exit_date:'Exit Date', exit_reason:'Exit Reason',
+  contractor_name:'Contractor Name', contractor_phone:'Contractor Phone',
+  tax_regime:'Tax Regime', tax_declarations:'Tax Declarations', ess_attendance:'Portal Attendance Allowed',
+  id_number:'ID Number'
+};
+const EP_HIST_TABLES = { employees:'Employee Master', hr_profiles:'HR Profile', salary_payees:'Salary Split Payee' };
+function _epHistLabel(k){
+  if(EP_HIST_LABELS[k]) return EP_HIST_LABELS[k];
+  return String(k).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+function _epHistVal(v){
+  if(v === null || v === undefined || v === '') return '<span style="color:var(--muted)">(empty)</span>';
+  if(typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if(typeof v === 'object'){
+    const t = JSON.stringify(v);
+    return '<code style="font-size:10.5px">' + esc(t.length > 160 ? t.slice(0,160) + '…' : t) + '</code>';
+  }
+  return esc(String(v));
+}
+async function loadEpHistory(){
+  const code = $('epCode') ? $('epCode').value : '';
+  const host = $('epHistList'); if(!host) return;
+  if(!code){ host.innerHTML = '<p class="text-xs" style="color:var(--muted)">Save this employee first — history starts from the first saved change.</p>'; return; }
+  host.innerHTML = '<p class="text-xs" style="color:var(--muted)">Loading…</p>';
+  const { data, error } = await sb.from('record_history')
+    .select('at, actor, table_name, op, fields, changes')
+    .eq('employee_code', code).order('at', { ascending:false }).limit(200);
+  if(error){ host.innerHTML = '<p class="text-xs" style="color:var(--bad)">Could not load the history: ' + esc(error.message) + '</p>'; return; }
+  if(!data || !data.length){
+    host.innerHTML = '<div class="p-3 rounded-xl text-xs" style="background:var(--brand-soft);color:#334155"><i class="fa-solid fa-circle-info"></i> No changes recorded yet for this employee. Change tracking started on 30 November 2026 — anything edited before that date was not recorded.</div>';
+    return;
+  }
+  host.innerHTML = data.map(r => {
+    const when = new Date(r.at).toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    const opChip = r.op === 'INSERT' ? '<span class="chip chip-ok">Created</span>'
+                 : r.op === 'DELETE' ? '<span class="chip chip-bad">Deleted</span>'
+                 : '<span class="chip chip-warn">Edited</span>';
+    const ch = r.changes || {};
+    const rows = Object.keys(ch).map(k => `<tr>
+        <td style="padding:3px 8px 3px 0;white-space:nowrap;color:#475569"><b>${esc(_epHistLabel(k))}</b></td>
+        <td style="padding:3px 8px 3px 0">${_epHistVal(ch[k] ? ch[k].old : null)}</td>
+        <td style="padding:3px 8px 3px 0;color:var(--muted)">&rarr;</td>
+        <td style="padding:3px 0">${_epHistVal(ch[k] ? ch[k].new : null)}</td>
+      </tr>`).join('');
+    return `<div class="p-3 mb-2 rounded-xl" style="background:#fff;border:1px solid var(--line)">
+      <div class="flex items-center gap-2 flex-wrap mb-2">
+        ${opChip}
+        <span class="text-[11px]" style="color:#334155"><b>${esc(EP_HIST_TABLES[r.table_name] || r.table_name)}</b></span>
+        <span class="text-[11px]" style="color:var(--muted)">${esc(when)}</span>
+        <span class="text-[11px]" style="color:var(--muted)">by <b>${esc(r.actor || 'system')}</b></span>
+      </div>
+      <table style="border-collapse:collapse;font-size:11.5px">${rows}</table>
+    </div>`;
+  }).join('');
 }
 function _wireEpTabs(){
   if(window._epTabsWired) return; window._epTabsWired = true;
