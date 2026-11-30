@@ -9309,6 +9309,9 @@ async function runPayroll(){
         tds, arrears, reward, lopLeave, otApprovedMode: otApproved[code] !== undefined,
         erPF, erESI, erLWF,
         category: String(p.category || 'WORKER').toUpperCase(),
+        // Roll type ko yahin snapshot kar lo. Profile par sirf aaj ki value rehti hai,
+        // isliye bina iske purane mahine ka ONR/OFR kabhi sahi nahi nikalta.
+        rollType: String(p.roll_type || '').trim().toUpperCase(),
         fullErPF, fullErESI, fullErLWF,
         fullCTC: Math.round(fullGross) + fullErPF + fullErESI + fullErLWF,
         advDed: Math.round(advDed), advRefs: advs.map(a => a.id),
