@@ -3113,6 +3113,7 @@ document.addEventListener('click', async e => {
   // na ye check uspe lagta hai, na wo quota kharch karta hai.
   const kind = $('gpKind').value;
   const purpose = (($('gpPurpose') || {}).value) || 'PERSONAL';
+  if(purpose === 'OFFICIAL' && !essIsStaff()) return notify(L('An official gate pass can be requested by staff only.', 'ऑफ़िशियल गेट पास सिर्फ़ स्टाफ़ के लिए है।'));
   const ym = String(d).slice(0,7);
   if(purpose === 'PERSONAL'){
     try{
@@ -4483,6 +4484,12 @@ function render(){
   try{ if($('tilWfh')) $('tilWfh').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // Field Duty (OD) bhi sirf STAFF ke liye — worker ka bahar ka din leave hai, OD nahi. Asli rok DB trigger me hai.
   try{ if($('tilField')) $('tilField').classList.toggle('hidden', !essIsStaff()); }catch(e){}
+  // OFFICIAL gate pass (company kaam: paid, quota nahi) bhi sirf STAFF ko. Worker ko ye option dikhta hi nahi.
+  try{
+    const gpSel = $('gpPurpose'), gpOff = gpSel && gpSel.querySelector('option[value="OFFICIAL"]');
+    if(gpOff){ gpOff.disabled = !essIsStaff(); gpOff.hidden = !essIsStaff(); }
+    if(gpSel && !essIsStaff()){ gpSel.value = 'PERSONAL'; gpPurposeHint(); }
+  }catch(e){}
   // Asset management ka tile: ADMIN department ya super admin. Server se poochhte hain,
   // kyonki super admin ka pata sirf settings me hai, employee ke department me nahi.
   try{ if($('tilAmgr')) $('tilAmgr').classList.toggle('hidden', !amIsAdminDept()); }catch(e){}
