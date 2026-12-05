@@ -393,7 +393,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <button class="req-tile" data-rs="leave"><span class="rt-ic" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-umbrella-beach"></i></span><span>Leave</span></button>
         <button class="req-tile" data-rs="attfix"><span class="rt-ic" style="background:#fee2e2;color:#b91c1c"><i class="fa-solid fa-clock-rotate-left"></i></span><span>Att. Fix</span></button>
         <button class="req-tile" id="tilField" data-rs="field"><span class="rt-ic" style="background:#e0f2fe;color:#0284c7"><i class="fa-solid fa-location-dot"></i></span><span>Field Duty</span></button>
-        <button class="req-tile" data-rs="gate"><span class="rt-ic" style="background:#ccfbf1;color:#0d9488"><i class="fa-solid fa-door-open"></i></span><span>Gate Pass</span></button>
+        <button class="req-tile" id="tilGate" data-rs="gate"><span class="rt-ic" style="background:#ccfbf1;color:#0d9488"><i class="fa-solid fa-door-open"></i></span><span>Gate Pass</span></button>
         <button class="req-tile hidden" id="tilWfh" data-rs="wfh"><span class="rt-ic" style="background:#f3e8ff;color:#7e22ce"><i class="fa-solid fa-house-laptop"></i></span><span>WFH</span></button>
         <button class="req-tile" data-rs="visitor"><span class="rt-ic" style="background:#cffafe;color:#0891b2"><i class="fa-solid fa-user-plus"></i></span><span>Visitor</span></button>
         <button class="req-tile" data-rs="money"><span class="rt-ic" style="background:#dbeafe;color:#2563eb"><i class="fa-solid fa-receipt"></i></span><span>Expenses</span></button>
@@ -3103,6 +3103,7 @@ function gpPurposeHint(){
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('#gpBtn'); if(!b) return;
+  if(!essIsStaff()) return notify(L('A gate pass can be requested by staff only.', 'गेट पास सिर्फ़ स्टाफ़ के लिए है।'));
   const codeU = String(CODE||'').trim().toUpperCase();
   const d = $('gpDate').value;
   if(!d) return notify('Select a date');
@@ -4484,6 +4485,8 @@ function render(){
   try{ if($('tilWfh')) $('tilWfh').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // Field Duty (OD) bhi sirf STAFF ke liye — worker ka bahar ka din leave hai, OD nahi. Asli rok DB trigger me hai.
   try{ if($('tilField')) $('tilField').classList.toggle('hidden', !essIsStaff()); }catch(e){}
+  // Gate pass bhi sirf STAFF ko (rule 5 Dec 2026). Asli rok DB trigger me hai.
+  try{ if($('tilGate')) $('tilGate').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // OFFICIAL gate pass (company kaam: paid, quota nahi) bhi sirf STAFF ko. Worker ko ye option dikhta hi nahi.
   try{
     const gpSel = $('gpPurpose'), gpOff = gpSel && gpSel.querySelector('option[value="OFFICIAL"]');
@@ -4737,6 +4740,12 @@ async function renderCalendar(){
     const { data: fd } = await sb.from('ess_att_requests').select('date').ilike('employee_code', codeF).eq('req_type','FIELD').eq('status','APPROVED').gte('date', ym + '-01').lte('date', _lastDay(ym));
     window._myFieldSet = new Set((fd||[]).map(r => r.date));
   }catch(e){ window._myFieldSet = new Set(); }
+  // field-duty punches (START/ARRIVE/END): bina kisi punch ka field day attendance nahi deta
+  try{
+    const codeP = String(CODE||'').trim().toUpperCase();
+    const { data: fl } = await sb.from('field_duty_logs').select('date').ilike('employee_code', codeP).gte('date', ym + '-01').lte('date', _lastDay(ym));
+    window._myFdPunchSet = new Set((fl||[]).map(r => String(r.date).slice(0,10)));
+  }catch(e){ window._myFdPunchSet = new Set(); }
   try{
     const codeU2 = String(CODE||'').trim().toUpperCase();
     const { data: gp } = await sb.from('ess_att_requests').select('date, req_type, gp_slot').ilike('employee_code', codeU2).eq('status','APPROVED').in('req_type',['GATE_SL','GATE_HD']).gte('date', ym + '-01').lte('date', _lastDay(ym));
@@ -4793,7 +4802,8 @@ async function renderCalendar(){
       if(hasG) tip += ' | Gate Pass approved — late maaf';
       if(hasF) tip += ' | On Duty (field work) approved — full day, no late / half-day'; }
     else if(window._myWfhSet && window._myWfhSet.has(iso)){ cls = 'd-WFH'; tip += ' | Work From Home (paid)'; }
-    else if(hasF && !essOffDayLite(iso)){ cls = 'd-WFH'; tip += ' | On Duty (field work) — paid'; }
+    else if(hasF && window._myFdPunchSet && window._myFdPunchSet.has(iso) && !essOffDayLite(iso)){ cls = 'd-WFH'; tip += ' | On Duty (field work) — field punch recorded, paid'; }
+    else if(hasF && !essOffDayLite(iso) && iso <= today){ cls = 'd-A'; tip += ' | On Duty approved but no punch — not counted'; }
     else if(lvSet.has(iso)) cls = 'd-LV';
     else if(ovOff.has(iso)){ cls = 'd-H'; tip += ' | Declared OFF day'; }
     else if(holSet.has(iso)) cls = 'd-H';
