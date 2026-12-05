@@ -6820,6 +6820,92 @@ function buildDayStatus(ym, rows){
   return { attMap, dayMeta, dim };
 }
 
+// ===== OFF-DAY (Sunday / holiday) EARNING RULE — pure helpers (testable without the DB) =====
+// Kisi bhi ISO date ke liye: kya woh WO/holiday hai? (Settings.weekOff + HOLIDAYS + DAY_OVERRIDES)
+function nxIsOffDayIso(iso){
+  const S = getSettings();
+  const d = new Date(iso + 'T00:00:00');
+  const _ov = (window.DAY_OVERRIDES||[]).find(o => o.date === iso);
+  if(_ov && _ov.otype === 'WORKING') return false;
+  if(_ov && _ov.otype === 'OFF') return true;
+  if(d.getDay() === Number(S.weekOff)) return true;
+  return HOLIDAYS.some(h => h.date === iso);
+}
+// Rule ke numbers — Settings se, defaults: window 6 working days, pehle 1 din, baad 3 din
+function nxOffDayRule(){
+  const S = getSettings() || {};
+  const n = (v, def) => { const x = Number(v); return (isFinite(x) && x >= 0 && v !== '' && v != null) ? x : def; };
+  return { win: n(S.offWinDays, 6), beforeMin: n(S.offBeforeMin, 1), afterMin: n(S.offAfterMin, 3) };
+}
+const nxIsoAdd = (iso, k) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate()+k);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+// Approved leave ka credit (continuity ke liye) TABHI jab leave khatam hone ke baad ke PEHLE
+// working day par punch ho. Leave lekar gaya aur wapas nahi aaya = chhod gaya, leave count nahi.
+// Agla working day abhi aaya hi nahi (future) to "pata nahi" -> count karo.
+// Leave ke theek baad doosri approved leave ho to woh chain ban jaati hai: aakhri leave ke baad dekho.
+// leaves: [{from_date,to_date}] (sirf APPROVED bhejo); hasPunch(iso), isOffDay(iso) functions; today ISO.
+function nxConfirmedLeaveDays(leaves, hasPunch, isOffDay, today){
+  const out = new Set(); const cover = {};           // iso -> leave index
+  const Ls = (leaves||[]).map(L => ({ f: String(L.from_date).slice(0,10), t: String(L.to_date).slice(0,10) }))
+                         .filter(L => /^\d{4}-\d{2}-\d{2}$/.test(L.f) && /^\d{4}-\d{2}-\d{2}$/.test(L.t) && L.t >= L.f);
+  Ls.forEach((L, i) => { for(let iso = L.f, g = 0; iso <= L.t && g < 400; iso = nxIsoAdd(iso, 1), g++) cover[iso] = i; });
+  const memo = {};
+  const confirmed = (i, depth) => {
+    if(memo[i] != null) return memo[i];
+    if(depth > 50) return (memo[i] = false);
+    let iso = Ls[i].t;
+    for(let g = 0; g < 60; g++){                      // pehla WORKING day leave ke baad
+      iso = nxIsoAdd(iso, 1);
+      if(isOffDay(iso)) continue;
+      if(today && iso > today) return (memo[i] = true);          // abhi pata nahi -> benefit of doubt
+      if(hasPunch(iso)) return (memo[i] = true);
+      if(cover[iso] != null && cover[iso] !== i) return (memo[i] = confirmed(cover[iso], depth + 1));
+      return (memo[i] = false);
+    }
+    return (memo[i] = false);
+  };
+  Ls.forEach((L, i) => { if(confirmed(i, 0)) for(let iso = L.f, g = 0; iso <= L.t && g < 400; iso = nxIsoAdd(iso, 1), g++) out.add(iso); });
+  return out;
+}
+// === NIYAM: off-day tab milta hai jab aadmi uske aas-paas REGULAR aa raha ho ===
+//   • off-day se PEHLE ke `win` working days me kam se kam `beforeMin` din accounted (default 1 of 6)
+//   • off-day ke BAAD ke  `win` working days me kam se kam `afterMin`  din accounted (default 3 of 6)
+//   • off-day par khud kaam kiya -> hamesha milega
+//   • joining se pehle / exit ke baad -> nahi
+// Window me Sunday/holiday count nahi hote (skip). Window mahine ki boundary paar karti hai.
+// DOJ/exit se window chhoti ho jaaye to zaroorat utni hi ghat jaati hai (available days tak),
+// par kam se kam 1 din to chahiye hi. Future din (aaj ke baad) "pata nahi" = accounted maana jaata hai.
+// o = { dayMeta:[{iso,isWO,isH}], isOffDay(iso), inEmployment(iso), accounted(iso), worked(iso), today, rule }
+function nxOffDayCredit(o){
+  const R = o.rule || nxOffDayRule();
+  const side = (fromIso, step, need) => {
+    let iso = fromIso, seen = 0, got = 0;
+    for(let g = 0; g < 120 && seen < R.win; g++){
+      iso = nxIsoAdd(iso, step);
+      if(!o.inEmployment(iso)) break;                 // DOJ se pehle / exit ke baad -> window yahan khatam
+      if(o.isOffDay(iso)) continue;
+      seen++;
+      if((o.today && iso > o.today) || o.accounted(iso)) got++;
+    }
+    const req = Math.max(seen > 0 ? 1 : 0, Math.min(need, seen));
+    return { ok: seen > 0 && got >= req, got, seen };
+  };
+  let earnedWO = 0, earnedH = 0; const offNotEarned = [];
+  (o.dayMeta || []).forEach(x => {
+    if(!x.isWO && !x.isH) return;
+    const credit = () => { if(x.isH) earnedH++; else earnedWO++; };
+    if(o.worked(x.iso)){ credit(); return; }
+    if(!o.inEmployment(x.iso)){ offNotEarned.push({ iso: x.iso, isH: x.isH, why: 'outside the joining/exit period' }); return; }
+    const b = side(x.iso, -1, R.beforeMin), a = side(x.iso, +1, R.afterMin);
+    if(b.ok && a.ok){ credit(); return; }
+    const why = (!b.ok && !a.ok) ? 'not enough attendance in the week before and after'
+              : !b.ok ? 'not enough attendance in the week before'
+              : 'not enough attendance in the week after';
+    offNotEarned.push({ iso: x.iso, isH: x.isH, why, before: b.got + '/' + b.seen, after: a.got + '/' + a.seen });
+  });
+  return { earnedWO, earnedH, offNotEarned };
+}
+
 /* ---------------- Hiring / Recruitment ---------------- */
 const HR_STAGES = [
   { k:'APPLIED',     label:'Applied' },
@@ -9056,24 +9142,28 @@ async function runPayroll(){
     const S = getSettings();
     await ensureRosterMonth(ym);            // date-wise shift roster — iske bina shift assigned wali hi maani jaayegi
     const rows = await fetchMonthAttendance(ym);
-    // ===== NEXT-MONTH activity (trailing off-day rule) =====
-    // Jis employee ne is month ke aakhir me off-days ke baad kaam chhod diya lagta hai,
-    // lekin AGLE month attendance hai (aur koi exit date nahi) -> matlab chhoda nahi, sirf
-    // aakhri din(o) miss kiye. Aise logon ko un trailing off-days ka credit milega.
-    const _nextActiveCodes = new Set();
+    // ===== PICHHLE / AGLE mahine ki attendance (off-day rule ki window mahine ki boundary paar karti hai) =====
+    // Jaise 29 Nov (Sunday) ke baad ke 6 working days Dec me hain; 1 Nov se pehle ke Oct me.
+    // Sirf dates chahiye (kaun kis din aaya) — code -> Set('YYYY-MM-DD').
+    const _adjAttDays = {};
     try{
       const [_yy, _mm] = ym.split('-').map(Number);
       const _isoD = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-      const _nmStart = _isoD(new Date(_yy, _mm, 1));       // next month 1st (_mm 1-based -> 0-based index = next month)
+      const _pmStart = _isoD(new Date(_yy, _mm-2, 1));      // previous month 1st
+      const _thisStart = _isoD(new Date(_yy, _mm-1, 1));    // this month 1st
+      const _nmStart = _isoD(new Date(_yy, _mm, 1));        // next month 1st
       const _nmEnd   = _isoD(new Date(_yy, _mm+1, 1));      // month-after-next 1st
-      for(let pf=0; pf<300000; pf+=1000){
-        const { data:_pg } = await sb.from('attendance').select('employee_code')
-          .gte('date', _nmStart).lt('date', _nmEnd).range(pf, pf+999);
-        (_pg||[]).forEach(r => _nextActiveCodes.add(String(r.employee_code||'').toUpperCase()));
-        if(!_pg || _pg.length < 1000) break;
+      for(const [a, b] of [[_pmStart, _thisStart], [_nmStart, _nmEnd]]){
+        for(let pf=0; pf<300000; pf+=1000){
+          const { data:_pg } = await sb.from('attendance').select('employee_code, date')
+            .gte('date', a).lt('date', b).range(pf, pf+999);
+          (_pg||[]).forEach(r => { const c = String(r.employee_code||'').toUpperCase();
+            (_adjAttDays[c] = _adjAttDays[c] || new Set()).add(String(r.date).slice(0,10)); });
+          if(!_pg || _pg.length < 1000) break;
+        }
       }
-    }catch(e){ /* next month data na mile to trailing off-days conservatively nahi milenge */ }
-    window._nextActiveCodes = _nextActiveCodes;
+    }catch(e){ /* adjacent-month data na mile to window mahine ke andar hi dekhi jaayegi */ }
+    window._adjAttDays = _adjAttDays;
     const { attMap, dayMeta, dim } = buildDayStatus(ym, rows);
     const { data: advData } = await sb.from('advances').select('*').eq('status', 'OPEN');
     const advMap = {};
@@ -9394,56 +9484,24 @@ async function runPayroll(){
         if(_exit && iso > _exit) return false;  // exit ke baad
         return true;
       };
-      // === Sunday/Holiday CONTINUITY rule (purana "week me itne din" wala rule hata diya) ===
-      // Off-day (WO/holiday) tabhi EARN hoga jab woh employee ke LAGATAAR kaam wale span ke ANDAR ho:
-      // off-days skip karke jo pehla WORKING day PEHLE aur AGLA aata hai, dono par woh "accounted" ho
-      // (present / paid-leave / WFH / gate-pass / LWP). Isse:
-      //   • join se pehle ke off-days nahi milte    • exit/chhodne ke baad ke nahi milte
-      //   • beech ke gap (jaise 16–24 absent) ke off-days nahi milte
-      //   • sirf 1 din (isolated) aane par aas-paas ke off-days nahi milte; continuous aane par milte hain
-      const _accounted = iso => (!!days[iso] || leaveISOs.has(iso) || lwpISOs.has(iso)
+      // === Sunday/Holiday EARNING rule — "aas-paas regular aaya ho" (nxOffDayCredit, upar define) ===
+      //   pehle ke 6 working days me >= 1 din, baad ke 6 working days me >= 3 din (Settings se badal sakte hain).
+      //   Approved leave ka credit tabhi jab leave ke baad pehle working day par wapas aaya ho.
+      //   Window Oct/Dec ki attendance bhi dekhti hai (_adjAttDays).
+      const _adjMine = (window._adjAttDays || {})[String(code).toUpperCase()] || new Set();
+      const _attAny  = iso => !!days[iso] || _adjMine.has(iso);
+      const _isOffAny = iso => { const m = dayMetaMap[iso]; return m ? !!(m.isWO || m.isH) : nxIsOffDayIso(iso); };
+      // Is employee ki SAARI approved leaves (paid + LWP) — continuity ke liye, sirf confirmed wali ginti hain
+      const _myApprLeaves = yearLeaves.filter(L => L.employee_code === code && String(L.status||'APPROVED').toUpperCase() === 'APPROVED');
+      const _confLeaveISOs = nxConfirmedLeaveDays(_myApprLeaves, _attAny, _isOffAny, todayIso_);
+      const _accounted = iso => (_attAny(iso) || _confLeaveISOs.has(iso)
                                  || myWfh.has(iso) || (apprReqDays[code] || new Set()).has(iso));
-      const _sideOk = (fromIso, step) => {
-        let iso = isoAdd(fromIso, step);
-        for(let g = 0; g < 45; g++){
-          if(!inEmployment(iso)) return false;                       // DOJ se pehle / exit ke baad
-          const m = dayMetaMap[iso];
-          if(!m) return false;                                        // month ke bahar (data nahi) -> confirm nahi
-          if(m.isWO || m.isH){ iso = isoAdd(iso, step); continue; }   // doosra off-day skip
-          return _accounted(iso);                                     // pehla working day accounted hai?
-        }
-        return false;
-      };
-      // active span = pehli haaziri se aakhri haaziri tak (present / paid-leave / WFH / LWP / approved-req)
-      let spanFirst = '', spanLast = '';
-      dayMeta.forEach(x => {
-        if(!inEmployment(x.iso) || x.iso > todayIso_) return;
-        if(_accounted(x.iso)){ if(!spanFirst) spanFirst = x.iso; spanLast = x.iso; }
+      const _offCredit = nxOffDayCredit({
+        dayMeta, isOffDay: _isOffAny, inEmployment, accounted: _accounted,
+        worked: iso => !!days[iso], today: todayIso_
       });
-      let earnedWO = 0, earnedH = 0;
-      const offNotEarned = [];   // { iso, isH, why } — kaun se off-day nahi mile aur kyon
-      // Trailing off-day rule: aakhri haaziri ke baad ke off-days tabhi milenge jab
-      //   (a) employment ke andar hon, (b) last work-stretch se jude hon (pehle wala din present),
-      //   (c) koi exit date NA ho, aur (d) employee AGLE month aaya ho (chhoda nahi, sirf miss kiya).
-      const _nextMonthActive = (window._nextActiveCodes || new Set()).has(String(code).toUpperCase());
-      dayMeta.forEach(x => {
-        if(!x.isWO && !x.isH) return;
-        const workedOff = !!days[x.iso];                                  // khud us din kaam kiya
-        const inSpan = spanFirst && x.iso >= spanFirst && x.iso <= spanLast;
-        const okB = _sideOk(x.iso, -1), okA = _sideOk(x.iso, +1);
-        // trailing (aakhri haaziri ke baad) off-day — sirf tab jab exit nahi aur next month aaya
-        const trailingEarn = spanFirst && x.iso > spanLast && inEmployment(x.iso)
-                             && okB && !_exit && _nextMonthActive;
-        // off-day milta hai jab woh active span ke andar ho aur ek taraf accounted ho, YA trailing-earn ho
-        if(workedOff || (inSpan && (okB || okA)) || trailingEarn){ if(x.isH) earnedH++; else earnedWO++; return; }
-        let why;
-        if(!inEmployment(x.iso))                  why = 'outside the joining/exit period';
-        else if(!spanFirst || x.iso < spanFirst)  why = 'before the first attendance';
-        else if(x.iso > spanLast)                 why = (_exit ? 'after exit / last attendance'
-                                                               : 'after the last attendance (absent next month as well)');
-        else                                      why = 'absent on both sides (within an absence gap)';
-        offNotEarned.push({ iso: x.iso, isH: x.isH, why });
-      });
+      const earnedWO = _offCredit.earnedWO, earnedH = _offCredit.earnedH;
+      const offNotEarned = _offCredit.offNotEarned;   // { iso, isH, why, before, after }
       // days jab employee employed tha lekin working day pe absent (bina leave/pass) = unauthorized.
       // AAKHRI attendance/activity ka din nikaalo — uske baad ke absent = "continuously gayab"
       // (trailing). Dono ki katauti ek jaisi hai (1 din ka 1 din); ye baatein sirf report me
@@ -10432,7 +10490,10 @@ function offNotEarnedHindi(r){
     'next working day absent':'अगला कार्यदिवस अनुपस्थित',
     'previous working day absent':'पिछला कार्यदिवस अनुपस्थित',
     'no working day on either side':'आस-पास कोई कार्यदिवस नहीं',
-    'outside the joining/exit period':'जॉइनिंग/एग्ज़िट अवधि के बाहर', 'before the first attendance':'पहली हाज़िरी से पहले', 'after exit / last attendance':'एग्ज़िट/आख़िरी हाज़िरी के बाद', 'after the last attendance (absent next month as well)':'आख़िरी हाज़िरी के बाद (अगले माह भी अनुपस्थित)', 'absent on both sides (within an absence gap)':'दोनों तरफ़ अनुपस्थित (अनुपस्थिति के बीच)'
+    'outside the joining/exit period':'जॉइनिंग/एग्ज़िट अवधि के बाहर',
+    'not enough attendance in the week before':'पहले के हफ़्ते में पर्याप्त हाज़िरी नहीं',
+    'not enough attendance in the week after':'बाद के हफ़्ते में पर्याप्त हाज़िरी नहीं',
+    'not enough attendance in the week before and after':'पहले और बाद के हफ़्ते में पर्याप्त हाज़िरी नहीं'
   };
   const g = {};
   arr.forEach(o => { (g[o.why] = g[o.why] || []).push(dd(o.iso) + ' ' + typeHi(o)); });
