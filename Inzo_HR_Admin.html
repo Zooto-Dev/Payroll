@@ -1100,12 +1100,8 @@ body.no-confidential .confidential-col{display:none!important}
     <span id="payLockPill" class="chip hidden"></span>
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
-    <button id="payDetailBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
-    <button id="payDetailOnrBtn" class="btn btn-ghost hidden" title="ONR (On-Roll) list only"><i class="fa-solid fa-file-excel"></i> Report — ONR</button>
-    <button id="payDetailOfrBtn" class="btn btn-ghost hidden" title="OFR (Off-Roll) list only"><i class="fa-solid fa-file-excel"></i> Report — OFR</button>
-    <button id="payPrintAllBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-print"></i> Print All Payslips</button>
+    <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
     <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="In the bank's upload format (.xls) — account number as a TEXT cell, column widths matching the bank's file"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
-    <button id="payBankCsvBtn" class="btn btn-ghost hidden super-only" title="Detailed CSV — with code, department, bank and verification status"><i class="fa-solid fa-file-csv"></i> Bank Advice (detail)</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
       <div class="stat-num money" style="color:var(--brand)" id="payTotal">₹0</div>
@@ -9195,12 +9191,9 @@ async function runPayroll(){
         renderPayTable();
         renderContractTable();
         renderPayLockUI();
-        $('payPrintAllBtn').classList.remove('hidden');
         $('payBankBtn').classList.remove('hidden');
-        $('payBankCsvBtn').classList.remove('hidden');
         $('payLopBtn').classList.remove('hidden');
-    $('payDetailBtn').classList.remove('hidden');
-    $('payDetailOnrBtn').classList.remove('hidden'); $('payDetailOfrBtn').classList.remove('hidden');
+        $('payDetailBtn').classList.remove('hidden');
         notify(`${monthLabel(ym)} is FINALIZED — showing the saved (frozen) payslips; nothing was recalculated. Unlock to make changes.`, 'info');
         return;   // finally block button reset kar dega
       }
@@ -9618,12 +9611,9 @@ async function runPayroll(){
     renderContractTable(); // contract employees report (payroll ke niche) — with total
     renderPayLockUI();     // Lock/Unlock buttons + CEO late-LOP approval panel
     try{ loadMissingOut(); }catch(e){}   // jin dino OUT nahi hai — HR wahin bhar sake
-    $('payPrintAllBtn').classList.remove('hidden');
     $('payBankBtn').classList.remove('hidden');
-    $('payBankCsvBtn').classList.remove('hidden');
     $('payLopBtn').classList.remove('hidden');
     $('payDetailBtn').classList.remove('hidden');
-    $('payDetailOnrBtn').classList.remove('hidden'); $('payDetailOfrBtn').classList.remove('hidden');
     if(CONTRACT_ROWS.length){
       notify(CONTRACT_ROWS.length + ' contract employee(s) shown separately below (paid by contractor)', 'info');
     }
@@ -10442,34 +10432,6 @@ $('payBankBtn').addEventListener('click', async () => {
     + ' — after the deductions nothing would be left in their own account; the whole net was sent to them instead');
   notify('Bank Advice: ' + bits.join(' · '), (noAcct.length || unver.length) ? 'info' : 'success');
 });
-// purani detail wali CSV (code/dept/bank/verification ke saath) — hisaab milane ke liye
-$('payBankCsvBtn').addEventListener('click', async () => {
-  await nxLoadPayees();
-  const rows = PAY_ROWS.filter(r => r.hasSalary
-    && String((PROFILES[r.code]||{}).roll_type || '').trim().toUpperCase() === 'ONR');
-  if(!rows.length) return notify('No ONR employees found', 'error');
-  // Bilkul wahi line-by-line jo asli bank file me ja rahi hain (split samet)
-  const _adv = nxBankAdviceRows().rows;
-  dlText('Bank_Advice_ONR_Detail_' + PAY_MONTH + '.csv',
-    ['Type (I=own bank / N=NEFT),Employee Code,Employee,Paid To,Name Sent To Bank,Share,Department,Section,Bank,Account No,IFSC,Verified,Amount',
-     ..._adv.map(a => { const p = PROFILES[a.code]||{};
-       const e = EMP.find(x => x['Employee code'] === a.code);
-       const own = !a.splitOf;
-       const ver = own
-         ? ((String(p.bank_verify_status||'').toUpperCase() === 'VERIFIED'
-             && String(p.bank_verify_acct||'') === String(p.account_no||'').replace(/\D/g,'')) ? 'YES' : 'NO')
-         : 'N/A (other account)';
-       return [a.typ, a.code,
-               '"' + (own ? a.name : a.splitOf) + '"',
-               '"' + (own ? 'Own account' : a.name) + '"',
-               '"' + (a.bankName || '') + '"',
-               own ? (a.splitRemainder ? 'remainder' : 'full') : (a.splitPct + '%'),
-               '"' + ((e && e.DEPARTMENT) || '') + '"', '"' + (p.section||'') + '"',
-               '"' + (own ? (p.bank_name||'') : '') + '"',
-               '="' + a.acct + '"', a.ifsc || '', ver, a.amt].join(','); })].join('\n'),
-    'text/csv');
-  notify('Detailed CSV exported', 'success');
-});
 /* LOP ka Hindi reason — components: bina-chhutti absent + late + bina-soochna gairhaazri + chhutti balance se zyada + non-employed din */
 function lopReasonHindi(r){
   const nf = n => { const x = Math.round((Number(n)||0)*10)/10; return (x % 1 === 0) ? String(x) : String(x); };
@@ -10536,62 +10498,86 @@ $('payLopBtn').addEventListener('click', () => {
   dlText('PaidDays_LOP_' + PAY_MONTH + '.csv', String.fromCharCode(0xFEFF) + lines.join('\n'), 'text/csv;charset=utf-8');
   notify('Paid Days / LOP report downloaded — ' + rows.length + ' employees', 'success');
 });
-function downloadPayrollReport(rollFilter){   // '' = all, 'ONR', 'OFR'
-  if(!PAY_ROWS.length) return notify('Calculate payroll first', 'error');
-  const q = v => `"${String(v==null?'':v).replace(/"/g,'""')}"`;
+// Detailed Salary Report — EK Excel file, TEEN sheets: ONR / OFR / Contractor.
+// (Excel 2003 XML workbook — Bank Advice bhi isi format me jaata hai; koi library nahi chahiye.)
+// Roll Type hr_profiles.roll_type se; contractor = employment_type 'Contract' (CONTRACT_ROWS).
+// Jinka roll type bhara hi nahi, woh chhoote nahi — alag sheet "No Roll Type" me aate hain.
+function nxPayrollReportSheets(){
+  const rollOf = code => String((PROFILES[code]||{}).roll_type||'').toUpperCase();
+  const all = PAY_ROWS.concat(CONTRACT_ROWS || []);
+  const byName = (a,b) => String(a.name||'').localeCompare(String(b.name||''));
+  const sheets = [
+    { name: 'ONR',        rows: all.filter(r => !r.isContract && rollOf(r.code) === 'ONR').sort(byName) },
+    { name: 'OFR',        rows: all.filter(r => !r.isContract && rollOf(r.code) === 'OFR').sort(byName) },
+    { name: 'Contractor', rows: all.filter(r => r.isContract).sort(byName) },
+  ];
+  const rest = all.filter(r => !r.isContract && rollOf(r.code) !== 'ONR' && rollOf(r.code) !== 'OFR').sort(byName);
+  if(rest.length) sheets.push({ name: 'No Roll Type', rows: rest });
+  return sheets;
+}
+function nxPayrollReportXml(sheets){
   const n = v => Math.round(Number(v)||0);
   const comp = (r,k) => { const c=(r.comps||[]).find(x=>x.k===k); return c?n(c.amt):0; };
   const rollOf = code => String((PROFILES[code]||{}).roll_type||'').toUpperCase();
   const secOf = code => String((PROFILES[code]||{}).section||'');
-  const header = ['S.No','Emp Code','Employee Name','Department','Section','Designation','Category','Roll Type',
+  const header = ['S.No','Emp Code','Employee Name','Department','Section','Designation','Category','Roll Type','Contractor',
     'Month Days','Present','Paid Leave','Earned Week-Off','Earned Holiday','Absent (LOP days)','Paid Days',
     'Full Gross','Earned Gross','Basic','HRA','Conveyance','Special Allowance',
     'Bonus','Arrears','Kaizen Reward','Leave Encash','Total Earnings',
     'PF','ESI','Prof. Tax','LWF','TDS','Advance/Loan EMI','Other Deduction','Total Deductions',
     'NET PAY','Employer PF','Employer ESI','Employer LWF','Status'];
-  let rows = PAY_ROWS.slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
-  if(rollFilter) rows = rows.filter(r => rollOf(r.code) === rollFilter);
-  if(!rows.length) return notify('No employees found for this Roll Type ('+rollFilter+')', 'error');
-  const lines = [header.join(',')];
-  let T = { eg:0, earn:0, ded:0, net:0, erpf:0, eresi:0, erlwf:0 };
-  rows.forEach((r,i) => {
-    const bonus=n(r.bonus), arrears=n(r.arrears), reward=n(r.reward), encash=n(r.encash);
-    const totalEarn = n(r.earnedGross)+bonus+arrears+reward+encash;   // OT payroll me nahi jaata
-    const pf=n(r.pf), esi=n(r.esi), pt=n(r.pt), lwf=n(r.lwf), tds=n(r.tds), adv=n(r.advDed), oth=n(r.customDed)+n(r.otherDed);
-    const totalDed = pf+esi+pt+lwf+tds+adv+oth;
-    const net = (r.net!=null? n(r.net) : (totalEarn-totalDed));
-    T.eg+=n(r.earnedGross); T.earn+=totalEarn; T.ded+=totalDed; T.net+=net;
-    T.erpf+=n(r.erPF); T.eresi+=n(r.erESI); T.erlwf+=n(r.erLWF);
-    const stU = String((EMP.find(e=>e['Employee code']===r.code)||{}).Status||'ACTIVE').toUpperCase();
-    lines.push([
-      i+1, q(r.code), q(r.name), q(r.dept||''), q(secOf(r.code)), q(r.desig||''), q(r.category||''), q(rollOf(r.code)||'—'),
-      n(r.dim), n(r.present), n(r.leaveDays), n(r.earnedWO), n(r.earnedH), n(r.absentWorking), r.paidDays,
-      n(r.fullGross), n(r.earnedGross), comp(r,'basic'), comp(r,'hra'), comp(r,'conveyance'), comp(r,'special_allowance'),
-      bonus, arrears, reward, encash, totalEarn,
-      pf, esi, pt, lwf, tds, adv, oth, totalDed,
-      net, n(r.erPF), n(r.erESI), n(r.erLWF), q(stU==='ACTIVE'?'Active':stU==='EXITED'?'Exited':'Inactive')
-    ].join(','));
-  });
-  const tot = new Array(header.length).fill('');
-  tot[1] = q('TOTAL — '+rows.length+' employees');
-  tot[16] = T.eg; tot[25] = T.earn; tot[33] = T.ded; tot[34] = T.net;
-  tot[35] = T.erpf; tot[36] = T.eresi; tot[37] = T.erlwf;
-  lines.push(tot.join(','));
-  const suffix = rollFilter ? ('_'+rollFilter) : '';
-  dlText('Payroll_Detailed'+suffix+'_'+PAY_MONTH+'.csv', String.fromCharCode(0xFEFF)+lines.join('\n'), 'text/csv;charset=utf-8');
-  notify('Detailed salary report'+(rollFilter?(' ('+rollFilter+')'):'')+' downloaded — '+rows.length+' employees', 'success');
+  const TEXT_COLS = new Set([1,2,3,4,5,6,7,8,39]);        // 0-based: text columns
+  const cell = (v, isText, style) => `<Cell${style ? ` ss:StyleID="${style}"` : ''}><Data ss:Type="${isText ? 'String' : 'Number'}">${_xmlEsc(v)}</Data></Cell>`;
+  const rowXml = (vals, style) => '<Row>' + vals.map((v,i) => (v === '' || v == null)
+      ? '<Cell/>' : cell(v, TEXT_COLS.has(i) || typeof v === 'string', style)).join('') + '</Row>';
+  const sheetXml = sh => {
+    const T = { eg:0, earn:0, ded:0, net:0, erpf:0, eresi:0, erlwf:0 };
+    const body = sh.rows.map((r,i) => {
+      const bonus=n(r.bonus), arrears=n(r.arrears), reward=n(r.reward), encash=n(r.encash);
+      const totalEarn = n(r.earnedGross)+bonus+arrears+reward+encash;   // OT payroll me nahi jaata
+      const pf=n(r.pf), esi=n(r.esi), pt=n(r.pt), lwf=n(r.lwf), tds=n(r.tds), adv=n(r.advDed), oth=n(r.customDed)+n(r.otherDed);
+      const totalDed = pf+esi+pt+lwf+tds+adv+oth;
+      const net = (r.net!=null? n(r.net) : (totalEarn-totalDed));
+      T.eg+=n(r.earnedGross); T.earn+=totalEarn; T.ded+=totalDed; T.net+=net;
+      T.erpf+=n(r.erPF); T.eresi+=n(r.erESI); T.erlwf+=n(r.erLWF);
+      const stU = String((EMP.find(e=>e['Employee code']===r.code)||{}).Status||'ACTIVE').toUpperCase();
+      return rowXml([
+        i+1, r.code, r.name, r.dept||'', secOf(r.code), r.desig||'', r.category||'', rollOf(r.code)||'—', r.isContract ? (r.contractor || 'Contract') : '',
+        n(r.dim), n(r.present), n(r.leaveDays), n(r.earnedWO), n(r.earnedH), n(r.absentWorking), Number(r.paidDays)||0,
+        n(r.fullGross), n(r.earnedGross), comp(r,'basic'), comp(r,'hra'), comp(r,'conveyance'), comp(r,'special_allowance'),
+        bonus, arrears, reward, encash, totalEarn,
+        pf, esi, pt, lwf, tds, adv, oth, totalDed,
+        net, n(r.erPF), n(r.erESI), n(r.erLWF), stU==='ACTIVE'?'Active':stU==='EXITED'?'Exited':'Inactive'
+      ]);
+    }).join('');
+    const tot = new Array(header.length).fill('');
+    tot[1] = 'TOTAL — ' + sh.rows.length + ' employees';
+    tot[17] = T.eg; tot[26] = T.earn; tot[34] = T.ded; tot[35] = T.net; tot[36] = T.erpf; tot[37] = T.eresi; tot[38] = T.erlwf;
+    const empty = sh.rows.length ? '' : rowXml(['', 'No employees in this list for ' + PAY_MONTH]);
+    const widths = header.map((h,i) => `<Column ss:Index="${i+1}" ss:AutoFitWidth="0" ss:Width="${i===2 ? 160 : (i===1||i===3||i===5||i===8) ? 95 : 66}"/>`).join('');
+    return `<Worksheet ss:Name="${_xmlEsc(sh.name)}"><Table>${widths}${rowXml(header, 'sHead')}${body}${empty}${rowXml(tot, 'sTot')}</Table>
+<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane></WorksheetOptions>
+</Worksheet>`;
+  };
+  return `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+<Styles>
+ <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Bottom"/><Font ss:FontName="Calibri" ss:Size="11"/></Style>
+ <Style ss:ID="sHead"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1F3864" ss:Pattern="Solid"/><Alignment ss:Vertical="Center" ss:WrapText="1"/></Style>
+ <Style ss:ID="sTot"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1"/><Interior ss:Color="#EEF2F7" ss:Pattern="Solid"/></Style>
+</Styles>
+${sheets.map(sheetXml).join('\n')}
+</Workbook>`;
 }
-$('payDetailBtn').addEventListener('click', () => downloadPayrollReport(''));
-$('payDetailOnrBtn').addEventListener('click', () => downloadPayrollReport('ONR'));
-$('payDetailOfrBtn').addEventListener('click', () => downloadPayrollReport('OFR'));
-$('payPrintAllBtn').addEventListener('click', () => {
-  const rows = PAY_ROWS.filter(r => r.hasSalary && r.hasPay !== false);
-  if(!rows.length) return notify('No payslips to print (all filtered employees have zero attendance this month)', 'error');
-  const skipped = PAY_ROWS.filter(r => r.hasSalary && r.hasPay === false).length;
-  if(skipped) notify(skipped + ' employee(s) with zero attendance skipped', 'success');
-  printHTML(rows.map(r => slipHTML(Object.assign({}, r, { month: PAY_MONTH }))).join(''));
-});
-
+function downloadPayrollReport(){
+  if(!PAY_ROWS.length && !(CONTRACT_ROWS||[]).length) return notify('Calculate payroll first', 'error');
+  const sheets = nxPayrollReportSheets();
+  dlText('Payroll_Detailed_' + PAY_MONTH + '.xls', nxPayrollReportXml(sheets), 'application/vnd.ms-excel');
+  notify('Detailed salary report downloaded — ' + sheets.map(sh => sh.name + ': ' + sh.rows.length).join(' · '), 'success');
+}
+$('payDetailBtn').addEventListener('click', () => downloadPayrollReport());
 /* ---------------- Advances ---------------- */
 async function loadAdvances(){
   try{
