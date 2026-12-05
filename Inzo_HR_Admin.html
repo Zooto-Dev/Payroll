@@ -6831,20 +6831,27 @@ function nxIsOffDayIso(iso){
   if(d.getDay() === Number(S.weekOff)) return true;
   return HOLIDAYS.some(h => h.date === iso);
 }
-// Rule ke numbers — Settings se, defaults: window 6 working days, pehle 1 din, baad 3 din
+// Rule ke numbers — Settings se. Defaults:
+//   PEHLE: 10 working days ki window me kam se kam 1 din (off-day se pehle kaam par tha)
+//   BAAD : mahine ke aakhir tak (kam se kam 6 working days — aakhri Sunday ke liye agle mahine ke din)
+//          me kam se kam 3 din ("wapas aaya aur phir lagataar aaya" — chahe 4 din baad wapas aaya ho)
 function nxOffDayRule(){
   const S = getSettings() || {};
   const n = (v, def) => { const x = Number(v); return (isFinite(x) && x >= 0 && v !== '' && v != null) ? x : def; };
-  return { win: n(S.offWinDays, 6), beforeMin: n(S.offBeforeMin, 1), afterMin: n(S.offAfterMin, 3) };
+  return { winBefore: n(S.offBeforeDays, 10), winAfter: n(S.offAfterDays, 6),
+           beforeMin: n(S.offBeforeMin, 1),   afterMin: n(S.offAfterMin, 3) };
 }
 const nxIsoAdd = (iso, k) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate()+k);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-// Approved leave ka credit (continuity ke liye) TABHI jab leave khatam hone ke baad ke PEHLE
-// working day par punch ho. Leave lekar gaya aur wapas nahi aaya = chhod gaya, leave count nahi.
-// Agla working day abhi aaya hi nahi (future) to "pata nahi" -> count karo.
+// Approved leave ka credit (continuity ke liye) TABHI jab leave khatam hone ke baad aadmi WAPAS
+// aaya ho — leave ke baad ke pehle `grace` working days (default 6) me kam se kam ek punch.
+// Leave lekar gaya aur wapas nahi aaya = chhod gaya, leave count nahi.
+// Leave abhi chal rahi ho to "pata nahi" -> count karo. Leave khatam ho gayi aur abhi tak punch nahi
+// to count NAHI (jis din aayega us din se credit mil jayega).
 // Leave ke theek baad doosri approved leave ho to woh chain ban jaati hai: aakhri leave ke baad dekho.
 // leaves: [{from_date,to_date}] (sirf APPROVED bhejo); hasPunch(iso), isOffDay(iso) functions; today ISO.
-function nxConfirmedLeaveDays(leaves, hasPunch, isOffDay, today){
+function nxConfirmedLeaveDays(leaves, hasPunch, isOffDay, today, grace){
+  const G = (Number(grace) > 0) ? Number(grace) : (nxOffDayRule().winAfter || 6);
   const out = new Set(); const cover = {};           // iso -> leave index
   const Ls = (leaves||[]).map(L => ({ f: String(L.from_date).slice(0,10), t: String(L.to_date).slice(0,10) }))
                          .filter(L => /^\d{4}-\d{2}-\d{2}$/.test(L.f) && /^\d{4}-\d{2}-\d{2}$/.test(L.t) && L.t >= L.f);
@@ -6853,34 +6860,38 @@ function nxConfirmedLeaveDays(leaves, hasPunch, isOffDay, today){
   const confirmed = (i, depth) => {
     if(memo[i] != null) return memo[i];
     if(depth > 50) return (memo[i] = false);
-    let iso = Ls[i].t;
-    for(let g = 0; g < 60; g++){                      // pehla WORKING day leave ke baad
+    let iso = Ls[i].t, seen = 0;
+    if(today && iso >= today) return (memo[i] = true);  // leave abhi chal rahi hai -> abhi pata nahi, count karo
+    for(let g = 0; g < 90 && seen < G; g++){           // leave ke baad ke pehle G working days
       iso = nxIsoAdd(iso, 1);
       if(isOffDay(iso)) continue;
-      if(today && iso > today) return (memo[i] = true);          // abhi pata nahi -> benefit of doubt
+      seen++;
+      if(today && iso > today) break;                  // leave khatam, abhi tak punch nahi -> jab tak na aaye, count nahi
       if(hasPunch(iso)) return (memo[i] = true);
       if(cover[iso] != null && cover[iso] !== i) return (memo[i] = confirmed(cover[iso], depth + 1));
-      return (memo[i] = false);
     }
     return (memo[i] = false);
   };
   Ls.forEach((L, i) => { if(confirmed(i, 0)) for(let iso = L.f, g = 0; iso <= L.t && g < 400; iso = nxIsoAdd(iso, 1), g++) out.add(iso); });
   return out;
 }
-// === NIYAM: off-day tab milta hai jab aadmi uske aas-paas REGULAR aa raha ho ===
-//   • off-day se PEHLE ke `win` working days me kam se kam `beforeMin` din accounted (default 1 of 6)
-//   • off-day ke BAAD ke  `win` working days me kam se kam `afterMin`  din accounted (default 3 of 6)
+// === NIYAM: off-day tab milta hai jab aadmi uske aas-paas kaam par tha aur BAAD me wapas aa kar lagataar aaya ===
+//   • PEHLE: off-day se pehle ke `winBefore` working days me kam se kam `beforeMin` din accounted (default 1 of 10)
+//   • BAAD : off-day ke baad kam se kam `afterMin` din accounted (default 3) — window = mahine ka bacha hua
+//            hissa, kam se kam `winAfter` working days (default 6). Yani 4 din baad wapas aa kar poora mahina
+//            aaya to milega; sirf 1-2 din aa kar gaayab ho gaya, ya mahine me wapas aaya hi nahi, to nahi.
 //   • off-day par khud kaam kiya -> hamesha milega
 //   • joining se pehle / exit ke baad -> nahi
-// Window me Sunday/holiday count nahi hote (skip). Window mahine ki boundary paar karti hai.
-// DOJ/exit se window chhoti ho jaaye to zaroorat utni hi ghat jaati hai (available days tak),
-// par kam se kam 1 din to chahiye hi. Future din (aaj ke baad) "pata nahi" = accounted maana jaata hai.
+// Window me Sunday/holiday count nahi hote (skip). Window mahine ki boundary paar karti hai (aakhri
+// Sunday ke liye agle mahine ke din). DOJ/exit se window chhoti ho jaaye to zaroorat utni hi ghat
+// jaati hai (available days tak), par kam se kam 1 din to chahiye hi. Future din = "pata nahi" = accounted.
 // o = { dayMeta:[{iso,isWO,isH}], isOffDay(iso), inEmployment(iso), accounted(iso), worked(iso), today, rule }
 function nxOffDayCredit(o){
   const R = o.rule || nxOffDayRule();
-  const side = (fromIso, step, need) => {
+  const monthEnd = (o.dayMeta && o.dayMeta.length) ? o.dayMeta[o.dayMeta.length - 1].iso : '';
+  const side = (fromIso, step, need, win) => {
     let iso = fromIso, seen = 0, got = 0;
-    for(let g = 0; g < 120 && seen < R.win; g++){
+    for(let g = 0; g < 120 && (seen < win || (step > 0 && monthEnd && iso < monthEnd)); g++){
       iso = nxIsoAdd(iso, step);
       if(!o.inEmployment(iso)) break;                 // DOJ se pehle / exit ke baad -> window yahan khatam
       if(o.isOffDay(iso)) continue;
@@ -6896,7 +6907,7 @@ function nxOffDayCredit(o){
     const credit = () => { if(x.isH) earnedH++; else earnedWO++; };
     if(o.worked(x.iso)){ credit(); return; }
     if(!o.inEmployment(x.iso)){ offNotEarned.push({ iso: x.iso, isH: x.isH, why: 'outside the joining/exit period' }); return; }
-    const b = side(x.iso, -1, R.beforeMin), a = side(x.iso, +1, R.afterMin);
+    const b = side(x.iso, -1, R.beforeMin, R.winBefore), a = side(x.iso, +1, R.afterMin, R.winAfter);
     if(b.ok && a.ok){ credit(); return; }
     const why = (!b.ok && !a.ok) ? 'not enough attendance in the week before and after'
               : !b.ok ? 'not enough attendance in the week before'
@@ -9485,8 +9496,8 @@ async function runPayroll(){
         return true;
       };
       // === Sunday/Holiday EARNING rule — "aas-paas regular aaya ho" (nxOffDayCredit, upar define) ===
-      //   pehle ke 6 working days me >= 1 din, baad ke 6 working days me >= 3 din (Settings se badal sakte hain).
-      //   Approved leave ka credit tabhi jab leave ke baad pehle working day par wapas aaya ho.
+      //   pehle ke 10 working days me >= 1 din; baad me mahine ke aakhir tak (kam se kam 6 working days) >= 3 din (Settings se badal sakte hain).
+      //   Approved leave ka credit tabhi jab leave ke baad 6 working days ke andar wapas aaya ho.
       //   Window Oct/Dec ki attendance bhi dekhti hai (_adjAttDays).
       const _adjMine = (window._adjAttDays || {})[String(code).toUpperCase()] || new Set();
       const _attAny  = iso => !!days[iso] || _adjMine.has(iso);
