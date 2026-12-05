@@ -392,7 +392,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
       <div class="req-tiles">
         <button class="req-tile" data-rs="leave"><span class="rt-ic" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-umbrella-beach"></i></span><span>Leave</span></button>
         <button class="req-tile" data-rs="attfix"><span class="rt-ic" style="background:#fee2e2;color:#b91c1c"><i class="fa-solid fa-clock-rotate-left"></i></span><span>Att. Fix</span></button>
-        <button class="req-tile" data-rs="field"><span class="rt-ic" style="background:#e0f2fe;color:#0284c7"><i class="fa-solid fa-location-dot"></i></span><span>Field Duty</span></button>
+        <button class="req-tile" id="tilField" data-rs="field"><span class="rt-ic" style="background:#e0f2fe;color:#0284c7"><i class="fa-solid fa-location-dot"></i></span><span>Field Duty</span></button>
         <button class="req-tile" data-rs="gate"><span class="rt-ic" style="background:#ccfbf1;color:#0d9488"><i class="fa-solid fa-door-open"></i></span><span>Gate Pass</span></button>
         <button class="req-tile hidden" id="tilWfh" data-rs="wfh"><span class="rt-ic" style="background:#f3e8ff;color:#7e22ce"><i class="fa-solid fa-house-laptop"></i></span><span>WFH</span></button>
         <button class="req-tile" data-rs="visitor"><span class="rt-ic" style="background:#cffafe;color:#0891b2"><i class="fa-solid fa-user-plus"></i></span><span>Visitor</span></button>
@@ -2002,6 +2002,7 @@ async function loadFieldReqs(){
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('#fldBtn'); if(!b) return;
+  if(!essIsStaff()) return notify(L('Field duty can be requested by staff only.', 'फ़ील्ड ड्यूटी सिर्फ़ स्टाफ़ के लिए है।'));
   const codeU = String(CODE||'').trim().toUpperCase();
   const from = $('fldFrom').value;
   if(!from) return notify('Select a date');
@@ -3294,6 +3295,7 @@ document.addEventListener('click', async e => {
   }catch(err){ notify(err.message || 'Request failed'); }
 });
 async function essAttRequest(){
+  if(!essIsStaff()) return notify(L('Field duty can be requested by staff only.', 'फ़ील्ड ड्यूटी सिर्फ़ स्टाफ़ के लिए है।'));
   const codeU = String(CODE||'').trim().toUpperCase();
   const today = new Date().toISOString().slice(0,10);
   try{
@@ -4479,6 +4481,8 @@ function render(){
   $('stPresent').innerText = att.filter(a => a.date && a.date.startsWith(ym)).length;
   // WFH sirf STAFF ke liye — worker ke paas ye option nahi hai.
   try{ if($('tilWfh')) $('tilWfh').classList.toggle('hidden', !essIsStaff()); }catch(e){}
+  // Field Duty (OD) bhi sirf STAFF ke liye — worker ka bahar ka din leave hai, OD nahi. Asli rok DB trigger me hai.
+  try{ if($('tilField')) $('tilField').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // Asset management ka tile: ADMIN department ya super admin. Server se poochhte hain,
   // kyonki super admin ka pata sirf settings me hai, employee ke department me nahi.
   try{ if($('tilAmgr')) $('tilAmgr').classList.toggle('hidden', !amIsAdminDept()); }catch(e){}
