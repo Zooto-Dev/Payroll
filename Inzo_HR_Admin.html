@@ -916,7 +916,15 @@ body.no-confidential .confidential-col{display:none!important}
     <div class="card lg:col-span-3" style="padding:0;overflow:hidden">
       <div class="p-4 border-b flex items-center justify-between" style="border-color:var(--line)">
         <h3 class="display font-bold m-0">Leave Records</h3>
-        <input type="month" id="lvMonth" class="inp" style="max-width:170px">
+        <div class="flex items-center gap-2">
+          <select id="lvView" class="inp" style="max-width:300px" title="Emergency views list every month, not just the selected one">
+            <option value="MONTH">All leaves — selected month</option>
+            <option value="EMG_HR">Emergency — waiting for HR (manager approved)</option>
+            <option value="EMG_MGR">Emergency — waiting for manager</option>
+            <option value="EMG_FINAL">Emergency — fully approved</option>
+          </select>
+          <input type="month" id="lvMonth" class="inp" style="max-width:170px">
+        </div>
       </div>
       <div style="overflow-x:auto">
         <table class="tbl" id="lvTable">
@@ -13605,6 +13613,7 @@ $('rgTable') && $('rgTable').addEventListener('click', e => {
 /* ---------------- LEAVES ---------------- */
 $('lvMonth').value = todayISO().slice(0,7);
 $('lvMonth').addEventListener('change', loadLeaves);
+$('lvView').addEventListener('change', loadLeaves);
 $('plgMonth').value = todayISO().slice(0,7);
 $('plgMonth').addEventListener('change', loadPaidLeaveGrants);
 $('plgReload').addEventListener('click', loadPaidLeaveGrants);
@@ -14081,10 +14090,32 @@ async function loadLeaves(){
   try{
     const ym = $('lvMonth').value;
     const dim = daysInMonth(ym);
-    const { data, error } = await sb.from('leaves').select('*')
-      .lte('from_date', ym + '-' + String(dim).padStart(2,'0')).gte('to_date', ym + '-01')
-      .order('from_date', { ascending:false });
+    // View: poore mahine ki leaves, YA emergency leaves jo kisi ek step par atki hain (saare mahine).
+    // "Waiting for HR" = manager (Step 1) approve kar chuka, HOD/HR (Step 2) baaki.
+    const view = String(($('lvView') || {}).value || 'MONTH').toUpperCase();
+    if($('lvMonth')) $('lvMonth').disabled = (view !== 'MONTH');
+    let data, error;
+    if(view === 'MONTH'){
+      ({ data, error } = await sb.from('leaves').select('*')
+        .lte('from_date', ym + '-' + String(dim).padStart(2,'0')).gte('to_date', ym + '-01')
+        .order('from_date', { ascending:false }));
+    } else {
+      ({ data, error } = await sb.from('leaves').select('*').eq('is_emergency', true).neq('status', 'REJECTED')
+        .order('from_date', { ascending:false }));
+      const _st = v => String(v || 'PENDING').toUpperCase();
+      data = (data || []).filter(L => {
+        const l1 = _st(L.l1_status), l2 = _st(L.l2_status);
+        if(view === 'EMG_HR')    return l1 === 'APPROVED' && l2 !== 'APPROVED';
+        if(view === 'EMG_MGR')   return l1 !== 'APPROVED';
+        if(view === 'EMG_FINAL') return l1 === 'APPROVED' && l2 === 'APPROVED';
+        return true;
+      });
+    }
     if(error) throw error;
+    const _empty = view === 'MONTH' ? 'No leave records for this month.'
+                 : view === 'EMG_HR' ? 'No emergency leave is waiting for HR. (Step 2 opens only after the manager has approved Step 1.)'
+                 : view === 'EMG_MGR' ? 'No emergency leave is waiting for the manager.'
+                 : 'No emergency leave has completed both approval steps yet.';
     const tb = $('lvTable').querySelector('tbody');
     tb.innerHTML = (data && data.length) ? data.map(L => {
       const emp = EMP.find(e => e['Employee code'] === L.employee_code);
@@ -14106,7 +14137,7 @@ async function loadLeaves(){
           : (L.status === 'PENDING' ? `<button class="btn btn-ghost btn-sm" data-act="appr-leave" data-id="${L.id}"><i class="fa-solid fa-check"></i></button> <button class="btn btn-danger btn-sm" data-act="cancel-leave" data-id="${L.id}"><i class="fa-solid fa-xmark"></i></button>`
           : (ok ? `<button class="btn btn-danger btn-sm" data-act="cancel-leave" data-id="${L.id}"><i class="fa-solid fa-ban"></i></button>` : ''))}</td>
       </tr>`;
-    }).join('') : '<tr><td colspan="8" class="text-center py-8" style="color:var(--muted)">No leave records for this month.</td></tr>';
+    }).join('') : '<tr><td colspan="8" class="text-center py-8" style="color:var(--muted)">' + _empty + '</td></tr>';
   }catch(err){ notify(err.message, 'error'); }
 }
 // Leave ka hisaab: koi balance nahi — bas "is mahine kitni li, kitni paid".
