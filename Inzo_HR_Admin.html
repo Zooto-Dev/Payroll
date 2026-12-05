@@ -8855,25 +8855,39 @@ async function loadMissingOut(ctx, from, to){
                ex };
     });
     if(ctx === MO_PAY) MISS_OUT_ROWS = ctx.rows;
-    const open = ctx.rows.filter(r => !r.ex);
-    const sent = ctx.rows.filter(r => r.ex && r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING');
-    const blocked = ctx.rows.filter(r => r.ex && !(r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING'));
-    $(ctx.cnt).innerText = ctx.rows.length + ' day(s)'
+    // Jis din ki correction request (ATT_FIX) pehle se hai — approved, pending ya rejected —
+    // wo row yahan NAHI dikhti (rule: HR, 5 Dec 2026). Chip me sirf ginti rehti hai.
+    // Dikhti hain: (a) jin dino koi request nahi (bharne ke liye), (b) jin dino koi DOOSRI
+    // request (gate pass / WFH / field) hai — wahan ATT_FIX ban nahi sakta, isliye 'blocked'.
+    const _isFix = r => !!(r.ex && r.ex.req_type === 'ATT_FIX');
+    const _fixSt = r => String((r.ex && r.ex.status) || '').toUpperCase();
+    const open     = ctx.rows.filter(r => !r.ex);
+    const sent     = ctx.rows.filter(r => _isFix(r) && _fixSt(r) === 'PENDING');
+    const approved = ctx.rows.filter(r => _isFix(r) && _fixSt(r) === 'APPROVED');
+    const rejected = ctx.rows.filter(r => _isFix(r) && _fixSt(r) === 'REJECTED');
+    const blocked  = ctx.rows.filter(r => r.ex && !_isFix(r));
+    $(ctx.cnt).innerText = open.length + ' day(s) to fill'
       + (sent.length ? ' • ' + sent.length + ' awaiting approval' : '')
-      + (blocked.length ? ' • ' + blocked.length + ' blocked' : '');
+      + (approved.length ? ' • ' + approved.length + ' approved earlier' : '')
+      + (rejected.length ? ' • ' + rejected.length + ' rejected' : '')
+      + (blocked.length ? ' • ' + blocked.length + ' blocked by another request' : '');
     if(!ctx.rows.length){
       $(ctx.cnt).className = 'chip chip-ok';
       tbl.innerHTML = '<tbody><tr><td style="padding:12px;color:var(--muted)">Every OUT punch is present for these dates \u2713</td></tr></tbody>';
+      return;
+    }
+    if(!open.length && !blocked.length){
+      $(ctx.cnt).className = 'chip chip-ok';
+      tbl.innerHTML = '<tbody><tr><td style="padding:12px;color:var(--muted)">Nothing left to fill here \u2014 every remaining day already has a correction request'
+        + (sent.length ? ' (' + sent.length + ' awaiting approval)' : '') + '.</td></tr></tbody>';
       return;
     }
     $(ctx.cnt).className = 'chip chip-warn';
     const rowHtml = r => {
       const key = r.code + '|' + r.date;
       let cells;
-      if(r.ex && r.ex.req_type === 'ATT_FIX' && String(r.ex.status).toUpperCase() === 'PENDING'){
-        cells = `<td colspan="3"><span class="chip chip-warn" style="font-size:9px">awaiting approval${r.ex.fix_out ? ' \u00b7 ' + esc(String(r.ex.fix_out).substring(0,5)) : ''}</span></td>`;
-      } else if(r.ex){
-        cells = `<td colspan="3"><span class="chip chip-gray" style="font-size:9px" title="Only one request is allowed per day">${esc(r.ex.req_type||'request')} exists for that day</span></td>`;
+      if(r.ex){
+        cells = `<td colspan="3"><span class="chip chip-gray" style="font-size:9px" title="Only one request is allowed per day, so a correction cannot be raised here">${esc(r.ex.req_type||'request')} exists for that day</span></td>`;
       } else {
         // IN pehle se bhara aata hai (jo punch hua tha). Swap button use OUT me le jaata
         // hai aur IN khali kar deta hai \u2014 un dino ke liye jab subah ka punch chhoot gaya ho.
@@ -8889,7 +8903,7 @@ async function loadMissingOut(ctx, from, to){
         <td style="color:var(--muted)">${esc(r.shift||'')}</td>${cells}</tr>`;
     };
     tbl.innerHTML = '<thead><tr><th>Code</th><th>Name</th><th>Section</th><th>Date</th><th>Punch</th><th>Shift</th><th>IN</th><th>OUT</th><th></th></tr></thead>'
-      + '<tbody>' + open.concat(sent, blocked).map(rowHtml).join('') + '</tbody>';
+      + '<tbody>' + open.concat(blocked).map(rowHtml).join('') + '</tbody>';
     missOutApplySearch(ctx);
   }catch(err){
     tbl.innerHTML = '<tbody><tr><td style="padding:12px;color:var(--muted)">Could not load: ' + esc(err.message || err) + '</td></tr></tbody>';
