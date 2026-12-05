@@ -8618,14 +8618,15 @@ async function loadRegister(){
     const { attMap, dayMeta } = buildDayStatus(ym, rows);
     const lvMap = await fetchMonthLeaves(ym);
     // WFH / gate-pass maps (approved) — register mein WFH/SL/HD dikhane ke liye
-    const wfhRegMap = {}, gateSLRegMap = {}, gateHDRegMap = {};
+    const wfhRegMap = {}, gateSLRegMap = {}, gateHDRegMap = {}, fieldRegMap = {};
     try{
       const { data: reqData } = await sb.from('ess_att_requests')
         .select('employee_code, date, req_type').eq('status','APPROVED')
-        .in('req_type',['WFH','GATE_SL','GATE_HD'])
+        .in('req_type',['WFH','FIELD','GATE_SL','GATE_HD'])
         .gte('date', ym + '-01').lte('date', _lastDay(ym));
       (reqData||[]).forEach(w => {
         if(w.req_type === 'WFH') (wfhRegMap[w.employee_code] = wfhRegMap[w.employee_code] || new Set()).add(w.date);
+        if(w.req_type === 'FIELD') (fieldRegMap[w.employee_code] = fieldRegMap[w.employee_code] || new Set()).add(w.date);
         if(w.req_type === 'GATE_SL') (gateSLRegMap[w.employee_code] = gateSLRegMap[w.employee_code] || new Set()).add(w.date);
         if(w.req_type === 'GATE_HD') (gateHDRegMap[w.employee_code] = gateHDRegMap[w.employee_code] || new Set()).add(w.date);
       });
@@ -8647,12 +8648,14 @@ async function loadRegister(){
         if(r){
           const hasSL = (gateSLRegMap[code]||new Set()).has(x.iso);
           const hasHD = (gateHDRegMap[code]||new Set()).has(x.iso);
-          const isL = nxIsLateOn(code, x.iso, r) && !hasHD;   // is_late already accounts for morning short-leave grace; half-day fully excused
-          cls = hasHD ? 'c-HD' : (isL ? 'c-L' : 'c-P');
-          txt = hasHD ? 'HD' : (hasSL ? 'SL' : (isL ? 'L' : 'P'));
+          const hasOD = (fieldRegMap[code]||new Set()).has(x.iso);   // On Duty (field work) — late excused
+          const isL = nxIsLateOn(code, x.iso, r) && !hasHD && !hasOD;   // is_late already accounts for morning short-leave grace; half-day fully excused
+          cls = hasOD ? 'c-P' : hasHD ? 'c-HD' : (isL ? 'c-L' : 'c-P');
+          txt = hasOD ? 'OD' : hasHD ? 'HD' : (hasSL ? 'SL' : (isL ? 'L' : 'P'));
           p++; if(isL) l++;
         }
         else if((wfhRegMap[code]||new Set()).has(x.iso) && !x.isWO && !x.isH){ cls = 'c-WFH'; txt = 'WFH'; p++; wfh++; }
+        else if((fieldRegMap[code]||new Set()).has(x.iso) && !x.isWO && !x.isH){ cls = 'c-WFH'; txt = 'OD'; p++; }
         else if(lvSet.has(x.iso) && !x.isWO && !x.isH){ cls = 'c-LV'; txt = 'LV'; lv++; }
         else if(x.isH){ cls = 'c-H'; txt = 'H'; }
         else if(x.isWO){ cls = 'c-WO'; txt = 'WO'; }
@@ -8702,7 +8705,7 @@ $('attGridCsvBtn').addEventListener('click', () => {
 
   const lines = [];
   lines.push([`Attendance Register — ${ym}`].map(esc2).join(','));
-  lines.push(['P = Present, L = Late (present), A = Absent, WO = Week Off, H = Holiday, LV = Leave, WFH = Work From Home, SL = Short Leave, HD = Half Day. Blank = the day has not come yet.'].map(esc2).join(','));
+  lines.push(['P = Present, L = Late (present), A = Absent, WO = Week Off, H = Holiday, LV = Leave, WFH = Work From Home, SL = Short Leave, HD = Half Day, OD = On Duty (field work). Blank = the day has not come yet.'].map(esc2).join(','));
   lines.push('');
   // do header lines: pehle din ka naam (Mon/Tue…), phir tareekh ka number
   lines.push([...lead.map(() => ''), ...REG_DAYS.map(x => DOW[new Date(x.iso + 'T12:00:00').getDay()]), '', '', '', ''].map(esc2).join(','));
@@ -9101,11 +9104,15 @@ async function runPayroll(){
       sb.from('leaves').select('employee_code, leave_type, from_date, to_date, days, status').eq('status','APPROVED').gte('from_date', ym.slice(0,4) + '-01-01').lte('from_date', _lastDay(ym)),
       // OT PAID sirf tab jab security ne ViziTrack se VERIFY kiya ho (ot_verified=true). Bina verify OT paid nahi.
       sb.from('ot_requests').select('employee_code, ot_date, hours').eq('status','APPROVED').eq('ot_verified', true).gte('ot_date', ym + '-01').lte('ot_date', _lastDay(ym)),
-      sb.from('ess_att_requests').select('employee_code, date, req_type, gp_purpose').eq('status','APPROVED').in('req_type',['WFH','GATE_SL','GATE_HD']).gte('date', ym + '-01').lte('date', _lastDay(ym)),
+      sb.from('ess_att_requests').select('employee_code, date, req_type, gp_purpose').eq('status','APPROVED').in('req_type',['WFH','FIELD','GATE_SL','GATE_HD']).gte('date', ym + '-01').lte('date', _lastDay(ym)),
       sb.from('paid_leave_grants').select('employee_code, date, days').gte('date', ym + '-01').lte('date', _lastDay(ym))
     ]);
     // approved WFH days: paid like present, but shown as WFH (no punch needed)
     const wfhMap = {};      // code -> Set of WFH dates
+    // On Duty (FIELD): company ke kaam se bahar. Punch na ho to WFH jaisa paid din;
+    // punch ho (jaise vendor visit ke baad dopahar aaya) to gate pass jaisa — us din
+    // late / jaldi-jaana / aadha-din / 4-ghante ke niyam nahi lagte. Quota nahi kharch hota.
+    const fieldMap = {};    // code -> Set of approved FIELD (on duty) dates
     const gateSLMap = {};   // code -> Set of approved SHORT-LEAVE dates (late excused, pura paisa)
     const apprReqDays = {};  // code -> Set of ALL approved request dates (WFH/GATE_SL/GATE_HD) — unauthorised-absence check
     // Gate pass do kaam karta hai: (1) us din ka late maaf, (2) mahine ka quota kharch.
@@ -9116,6 +9123,7 @@ async function runPayroll(){
     const _isPersonalGP = w => String(w.gp_purpose || 'PERSONAL').toUpperCase() !== 'OFFICIAL';
     (wfhRes.data || []).forEach(w => {
       if(w.req_type === 'WFH') (wfhMap[w.employee_code] = wfhMap[w.employee_code] || new Set()).add(w.date);
+      if(w.req_type === 'FIELD') (fieldMap[w.employee_code] = fieldMap[w.employee_code] || new Set()).add(w.date);
       if(w.req_type === 'GATE_SL') (gateSLMap[w.employee_code] = gateSLMap[w.employee_code] || new Set()).add(w.date);
       if(w.req_type === 'GATE_HD') (window._gateHDMap = window._gateHDMap || {}, (window._gateHDMap[w.employee_code] = window._gateHDMap[w.employee_code] || new Set()).add(w.date));
       if(w.req_type === 'GATE_SL' && _isPersonalGP(w)) (gatePersSLMap[w.employee_code] = gatePersSLMap[w.employee_code] || new Set()).add(w.date);
@@ -9190,7 +9198,7 @@ async function runPayroll(){
           if(m && (m.isWO || m.isH)) return; t += nxShiftHrsOf(code, iso); n++; });
         return n ? (t / n) : nxShiftHrsOf(code);
       })();
-      let present = 0, lates = 0, otHours = 0, wfhDays = 0;
+      let present = 0, lates = 0, otHours = 0, wfhDays = 0, fieldDays = 0;
       let shortDayLeave = 0, earlyOuts = 0, hoursUnknown = 0, shiftMismatch = 0, halfDays = 0;
       const shortDays = [], unknownDays = [], earlyDays = [], mismatchDays = [], halfDayList = [];
       const _SHORT_HRS = nxShortDayHrs();        // 4 ghante -> leave
@@ -9205,14 +9213,18 @@ async function runPayroll(){
       // kar raha). Aise din par late mark nahi lagate — unhe alag ginte hain.
 
       const myWfh = wfhMap[code] || new Set();
+      const myField = fieldMap[code] || new Set();
       dayMeta.forEach(x => {
         // approved WFH day without a punch = paid working day
         if(!days[x.iso] && myWfh.has(x.iso) && !x.isWO && !x.isH){ present++; wfhDays++; return; }
+        // approved On Duty (field) day without a punch = paid working day (poora din bahar tha)
+        if(!days[x.iso] && myField.has(x.iso) && !x.isWO && !x.isH){ present++; fieldDays++; return; }
         const r = days[x.iso];
         if(r && !x.isWO && !x.isH){
           // approved gate pass (short leave / half day) = us din ke dono niyam maaf
           const _gp = ((gateSLMap[code]||new Set()).has(x.iso))
-                   || (((window._gateHDMap||{})[code]||new Set()).has(x.iso));
+                   || (((window._gateHDMap||{})[code]||new Set()).has(x.iso))
+                   || myField.has(x.iso);   // On Duty: baaki waqt company ke kaam par tha
           const _hrsKnown = !!(r.in_time && r.out_time);
           const _wh = _hrsKnown ? nxWorkedHrs(r) : 0;
           // us DIN ki shift ke ghante (roster se badal sakti hai)
@@ -9478,7 +9490,7 @@ async function runPayroll(){
         halfPctRule: _HALF_PCT,
         shortHrsRule: _SHORT_HRS, earlyMinRule: _EARLY_MIN, lateArrivalNoGrace: true,
         leaveDays, unauthAbs, outsideDays, lwpDays, paidDays: +paidDays.toFixed(1), lop,
-        earnedWO, earnedH, wfhDays, offNotEarned, absentWorking: (unauthAbs + trailingAbs), trailingAbs,
+        earnedWO, earnedH, wfhDays, fieldDays, offNotEarned, absentWorking: (unauthAbs + trailingAbs), trailingAbs,
         shiftName: sh.name, shHrs, perHour,
         basic: Math.round(basic), comps, dedBreak, customDed,
         earnedGross: Math.round(earnedGross), pf, esi, pt, lwf,
@@ -9494,7 +9506,7 @@ async function runPayroll(){
         fullCTC: Math.round(fullGross) + fullErPF + fullErESI + fullErLWF,
         advDed: Math.round(advDed), advRefs: advs.map(a => a.id),
         otherDed: 0, bonus: 0, fullGross: Math.round(fullGross), hasSalary: fullGross > 0,
-        hasActivity: (present + leaveDays + (lwpDays||0) + (wfhDays||0)) > 0 };
+        hasActivity: (present + leaveDays + (lwpDays||0) + (wfhDays||0) + (fieldDays||0)) > 0 };
     });
     // 0 attendance wale (na present, na paid-leave, na WFH/LWP) -> payroll se hata do
     const _zeroAtt = _payAll.filter(r => !r.hasActivity);
