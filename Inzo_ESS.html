@@ -4816,6 +4816,7 @@ async function renderCalendar(){
       const half  = !noOut && !hasG && !hasF && essHalfDay(r);
       const shortD = !noOut && !hasG && !hasF && !essOffDayLite(iso) && essShortDay(r);
       cls = noOut ? 'd-MO' : (shortD ? 'd-LV' : (half ? 'd-HD' : (late ? 'd-L' : 'd-P')));
+      if(late && !noOut && !shortD && !half) tip += ' | ' + L('Late — came after the shift start, or left before completing the shift hours', 'लेट — शिफ़्ट शुरू होने के बाद आए, या शिफ़्ट के पूरे घंटे किए बिना गए');
       if(shortD) tip += ' | Leave — worked under ' + essShortDayHrs() + ' hours';
       tip += ` | IN ${(r.in_time||'').substring(0,5)}${r.out_time ? ' OUT ' + r.out_time.substring(0,5) : ''}`;
       if(noOut) tip += ' | OUT missing — hours unknown, short-hours/half-day rules skipped'
@@ -6250,7 +6251,7 @@ function printSlip(s){
     </table>
     <p style="font-size:9.5px;color:#64748b;margin:0 0 10px;line-height:1.55">
       ${L('Paid days','वेतन वाले दिन')} ${_d(r.paidDays)} + ${L('days cut','कटे दिन')} ${_d(_lopAll)} = ${L('days in month','महीने के दिन')} ${r.dim||0}.
-      &nbsp;•&nbsp; ${L('Late arrivals','देर से आना')}: ${r.lates||0} ${L('time(s) — these are arrivals, not days','बार — यह दिन नहीं, आने की गिनती है')}.
+      &nbsp;•&nbsp; ${L('Late marks','लेट मार्क')}: ${r.lates||0} ${L('time(s) — late arrival or shift hours not completed; these are marks, not days','बार — देर से आना या शिफ़्ट के घंटे पूरे न करना; यह दिन नहीं, मार्क की गिनती है')}.
       ${_otherCut ? '&nbsp;•&nbsp; ' + L('“Other days not payable” includes days before joining or after leaving.','“बाकी बिना वेतन दिन” में नौकरी शुरू होने से पहले या छोड़ने के बाद के दिन भी शामिल हैं।') : ''}
     </p>
     <table style="width:100%;border-collapse:collapse">

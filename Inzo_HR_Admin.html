@@ -10280,7 +10280,7 @@ function slipHTML(r){
     </table>
     <p style="font-size:9px;color:#64748b;margin:0 0 10px;line-height:1.55">
       ${L('Paid days','वेतन वाले दिन')} ${_d(r.paidDays)} + ${L('days cut','कटे दिन')} ${_d(_lopAll)} = ${L('days in month','महीने के दिन')} ${r.dim}.
-      &nbsp;•&nbsp; ${L('Late arrivals','देर से आना')}: ${r.lates||0} ${L('time(s) — these are arrivals, not days','बार — यह दिन नहीं, आने की गिनती है')}.
+      &nbsp;•&nbsp; ${L('Late marks','लेट मार्क')}: ${r.lates||0} ${L('time(s) — late arrival or shift hours not completed; these are marks, not days','बार — देर से आना या शिफ़्ट के घंटे पूरे न करना; यह दिन नहीं, मार्क की गिनती है')}.
       ${_otherCut ? '&nbsp;•&nbsp; ' + L('“Other days not payable” includes days before joining or after leaving.','“बाकी बिना वेतन दिन” में नौकरी शुरू होने से पहले या छोड़ने के बाद के दिन भी शामिल हैं।') : ''}
     </p>
     <table class="ann">
@@ -17078,9 +17078,9 @@ async function loadCeoApprovals(){
     return ceoCard({
       accent:'#b3443c',
       title: esc(nameOf(r.employee_code)) + codeTag(r.employee_code),
-      sub: 'Late arrivals in ' + esc(monthLabel(r.month)),
+      sub: 'Late marks in ' + esc(monthLabel(r.month)),
       facts: [
-        ['Late arrivals', (r.lates || 0) + ' times'],
+        ['Late marks (late arrival or shift hours not completed)', (r.lates || 0) + ' times'],
         ['Days to be cut', '<b style="color:var(--bad)">' + lop + '</b>'],
         ['Approx. amount', g ? '<b>' + _ceoINR(g / dim * lop) + '</b>' : '—'],
         ['Monthly gross', g ? _ceoINR(g) : '—'],
@@ -17105,7 +17105,7 @@ async function loadCeoApprovals(){
     { key:'loans', title:'Loans &amp; Advances', icon:'fa-hand-holding-dollar', cards: mlCards,
       hint:'Money paid out before it is earned, recovered from salary later.', empty:'No loan or advance requests are waiting.' },
     { key:'late', title:'Late Deductions', icon:'fa-user-clock', cards: lateCards,
-      hint:'Staff who would lose pay for late arrivals this month.', empty:'No late deductions are waiting for a decision.' }
+      hint:'Staff who would lose pay for late marks (late arrival or shift hours not completed) this month.', empty:'No late deductions are waiting for a decision.' }
   ];
   const total = CEO_TABS.reduce((a, t) => a + t.cards.length, 0);
   if($('ceoTotal')) $('ceoTotal').innerText = total;
