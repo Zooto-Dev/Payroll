@@ -1118,6 +1118,24 @@ async function nxFileHash(file){
 }
 // duplicate check — pehle upload hua to true (aur message dikhao)
 // returns { blocked: bool }
+/* Proof photo ko upload se pehle chhota karo. Phone ki photo 3-8 MB hoti hai; 1280 px JPEG
+   ~200-400 KB ban jaati hai — padhne me koi farak nahi, upload 10-20x tez. Image na ho ya
+   browser support na kare to asli file hi jaati hai. */
+async function nxShrinkProof(file, maxPx, quality){
+  try{
+    if(!file || !/^image\//i.test(file.type) || /gif|svg/i.test(file.type)) return file;
+    if(file.size < 350 * 1024) return file;
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, (maxPx || 1280) / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(bmp.width * scale)); cv.height = Math.max(1, Math.round(bmp.height * scale));
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', quality || 0.8));
+    if(!blob || blob.size >= file.size) return file;
+    const nm = String(file.name || 'proof').replace(/\.[A-Za-z0-9]+$/, '') + '.jpg';
+    return new File([blob], nm, { type: 'image/jpeg', lastModified: Date.now() });
+  }catch(e){ return file; }
+}
 async function nxCheckProofDuplicate(file, kind){
   try{
     const hash = await nxFileHash(file);
@@ -2709,16 +2727,25 @@ async function essArtSubmit(){
   const btn = $('artEssSend'), html = btn.innerHTML;
   btn.innerHTML = '<i class="fa-solid fa-spinner"></i> Bhej rahe hain…'; btn.disabled = true;
   try{
-    // har row ka proof: pehle duplicate check, phir upload
-    for(let n = 0; n < files.length; n++){
-      const dup = await nxCheckProofDuplicate(files[n].file, 'attfix');
-      if(dup.blocked){ btn.innerHTML = html; btn.disabled = false; return; }
-      const nm = files[n].file.name.replace(/[^A-Za-z0-9._-]/g, '_');
-      const path = 'attfix/' + rows[n].code + '_' + Date.now() + '_' + n + '_' + nm;
-      const { error: upErr } = await sb.storage.from('expense-bills').upload(path, files[n].file);
+    // Har row ka proof: photo chhoti karo, duplicate check, upload — SAB ROWS EK SAATH (parallel).
+    // Pehle ek-ek karke poori 5 MB photo jaati thi; 4 rows = 20 MB mobile data par = minutes.
+    let done = 0; const stamp = Date.now();
+    const prog = () => { btn.innerHTML = '<i class="fa-solid fa-spinner"></i> Proof upload ' + done + '/' + files.length + '…'; };
+    prog();
+    const results = await Promise.all(files.map(async (fx, n) => {
+      const small = await nxShrinkProof(fx.file, 1280, 0.8);
+      const dup = await nxCheckProofDuplicate(small, 'attfix');
+      if(dup.blocked) return { blocked: true };
+      const nm = String(small.name || 'proof.jpg').replace(/[^A-Za-z0-9._-]/g, '_');
+      const path = 'attfix/' + rows[n].code + '_' + stamp + '_' + n + '_' + nm;
+      const { error: upErr } = await sb.storage.from('expense-bills').upload(path, small, { contentType: small.type || undefined });
       if(upErr) throw upErr;
-      rows[n].proof = path;
-    }
+      done++; prog();
+      return { path };
+    }));
+    if(results.some(r => r.blocked)){ btn.innerHTML = html; btn.disabled = false; return; }
+    results.forEach((r, n) => { rows[n].proof = r.path; });
+    btn.innerHTML = '<i class="fa-solid fa-spinner"></i> Bhej rahe hain…';
     const { data, error } = await sb.rpc('ess_art_submit', {
       p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE, p_rows: rows });
     if(error) throw error;
