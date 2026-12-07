@@ -9269,6 +9269,17 @@ async function runPayroll(){
     window._adjAttDays = _adjAttDays;
     const { attMap, dayMeta, dim } = buildDayStatus(ym, rows);
     const { data: advData } = await sb.from('advances').select('*').eq('status', 'OPEN');
+    /* Re-run of a month that was already finalized once: that run closed advances, cleared
+       pending arrears and marked kaizen rewards as paid. Recomputing from today's tables
+       would silently drop all three (Nov 2026: two advances vanished from the payslips and an
+       open loan was cut twice). So the saved payslip of this month is the source for those
+       three amounts; only employees without a saved slip are computed fresh. */
+    const _prevSlipMap = {};
+    try{
+      const _ps = await sb.from('payslips').select('employee_code, data').eq('month', ym);
+      (_ps.data || []).forEach(x => { if(x && x.data) _prevSlipMap[String(x.employee_code).toUpperCase()] = x.data; });
+    }catch(e){}
+    window._prevSlipMap = _prevSlipMap;
     const advMap = {};
     (advData || []).forEach(a => { advMap[a.employee_code] = advMap[a.employee_code] || []; advMap[a.employee_code].push(a); });
 
@@ -9368,7 +9379,7 @@ async function runPayroll(){
     // COMPLETED + reward>0 + credited + abhi tak kisi payroll me pay nahi hua (reward_paid_month null).
     const rewardMap = {};
     const _rwRes = await sb.from('feedback').select('employee_code, reward')
-      .gt('reward', 0).eq('reward_credited', true).is('reward_paid_month', null);
+      .gt('reward', 0).eq('reward_credited', true).or('reward_paid_month.is.null,reward_paid_month.eq.' + ym);
     (_rwRes.data || []).forEach(f => { rewardMap[f.employee_code] = (rewardMap[f.employee_code]||0) + (Number(f.reward)||0); });
     const otApproved = {};
     const otApprovedDays = {};   // employee_code -> Set of approved OT dates (for Sunday/holiday work OT)
@@ -9669,11 +9680,17 @@ async function runPayroll(){
       const fullErESI = (p.esi_applicable !== false && fullGross > 0 && fullGross <= Number(S.esiLimit))
                           ? Math.ceil(fullGross * 3.25 / 100) : 0;
       const fullErLWF = (p.lwf_applicable !== false && fullGross > 0) ? lwfER(fullGross) : 0;
-      const arrears = Math.round(Number((p.salary || {}).pendingArrear) || 0);
+      const _prevSlip = (window._prevSlipMap || {})[String(code).toUpperCase()] || null;
+      // Arrears were cleared from the profile when this month was first finalized — keep what that run paid.
+      const arrears = Math.round(Number((p.salary || {}).pendingArrear) || 0) || Math.round(Number((_prevSlip || {}).arrears) || 0);
       const reward = Math.round((rewardMap[code] || 0) + (Number((p.salary || {}).pendingReward) || 0));
 
       const advs = advMap[code] || [];
-      const advDed = advs.reduce((a,x) => a + Math.min(Number(x.emi)||0, Number(x.balance)||0), 0);
+      // Already recovered by the first finalize of this month -> the advance is CLOSED or its balance
+      // is lower now; reuse the recovery that run booked instead of recomputing from today's balance.
+      const _prevAdv = _prevSlip && Number(_prevSlip.advDed) > 0 ? _prevSlip : null;
+      const advDed = _prevAdv ? Number(_prevAdv.advDed) : advs.reduce((a,x) => a + Math.min(Number(x.emi)||0, Number(x.balance)||0), 0);
+      const advRefs = _prevAdv ? (_prevAdv.advRefs || []) : advs.map(a => a.id);
 
       const perHour = fullGross > 0 ? fullGross / (dim * shHrs) : 0;
 
@@ -9702,7 +9719,7 @@ async function runPayroll(){
         rollType: String(p.roll_type || '').trim().toUpperCase(),
         fullErPF, fullErESI, fullErLWF,
         fullCTC: Math.round(fullGross) + fullErPF + fullErESI + fullErLWF,
-        advDed: Math.round(advDed), advRefs: advs.map(a => a.id),
+        advDed: Math.round(advDed), advRefs,
         otherDed: 0, bonus: 0, fullGross: Math.round(fullGross), hasSalary: fullGross > 0,
         hasActivity: (present + leaveDays + (lwpDays||0) + (wfhDays||0) + (fieldDays||0)) > 0 };
     });
@@ -9974,7 +9991,7 @@ $('payLockBtn').addEventListener('click', async () => {
 $('payUnlockBtn').addEventListener('click', async () => {
   if(!canFinalize()) return notify('You do not have permission to unlock', 'error');
   if(PAY_LOCK && String(PAY_LOCK.status).toUpperCase() === 'FINALIZED'
-     && !(await nxConfirm('This month is FINALIZED. Unlock it for editing anyway?', 'Unlock finalized?'))) return;
+     && !(await nxConfirm('This month is FINALIZED. Unlock it for editing anyway? If you run payroll and finalize again, every payslip is recalculated from today\'s attendance, leave and profile data; advances, arrears and rewards already paid by the first run are kept.', 'Unlock finalized?'))) return;
   const { error } = await sb.from('payroll_locks').upsert(
     { month: PAY_MONTH, status: 'UNLOCKED', locked_by: ME_EMAIL || '', updated_at: new Date().toISOString() },
     { onConflict: 'month' });
@@ -10025,9 +10042,11 @@ $('payFinalizeBtn').addEventListener('click', async () => {
     }));
     const { error: erErr } = await sb.from('employer_contributions').upsert(erRows, { onConflict: 'employee_code,month' });
     if(erErr) notify('Employer contribution record: ' + erErr.message + ' — have you run the V8 migration SQL?', 'error');
-    // Advance balance update
+    // Advance balance update — skipped for employees whose saved slip of this month already
+    // recovered an advance (second finalize of the same month), otherwise the loan is cut twice.
+    const _prevSlips = window._prevSlipMap || {};
     for(const r of PAY_ROWS){
-      if(r.advDed > 0){
+      if(r.advDed > 0 && !(Number((_prevSlips[String(r.code).toUpperCase()] || {}).advDed) > 0)){
         const { data: advs } = await sb.from('advances').select('*').eq('employee_code', r.code).eq('status', 'OPEN');
         let remaining = r.advDed;
         for(const a of (advs || [])){
