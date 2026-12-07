@@ -5557,7 +5557,7 @@ async function openEmpModal(code){
   checkFaceStatus(code);
   $('epBank').value = p.bank_name || ''; $('epAcc').value = p.account_no || ''; $('epIFSC').value = p.ifsc || '';
   $('epPAN').value = p.pan || ''; $('epUAN').value = p.uan || ''; $('epESINo').value = p.esi_no || '';
-  if(p.shift_id) $('epShift').value = p.shift_id;
+  nxEpShowShift(p.shift_id);          // saved shift dikhao — list me na ho to bhi (default General par mat girao)
   $('epGrade').value = p.grade || ''; $('epType').value = p.employment_type || 'Permanent';
   if($('epRoll')) $('epRoll').value = p.roll_type || '';
   $('epCatSel').value = (p.category === 'WORKER') ? 'WORKER' : 'STAFF';
@@ -6303,6 +6303,38 @@ function nxCanonSal(sal){
   return JSON.stringify({ earn: clean(sal.earn), ded: clean(sal.ded),
     wageType: String(sal.wageType || ''), skill: String(sal.skill || '') });
 }
+// ===== SHIFT DROPDOWN — jo DB me hai wahi dikhe, aur sirf admin ke badalne par hi likha jaaye =====
+// 3 Dec 2026: ek profile me sirf bank details badli gayi thi, par save ke saath shift bhi
+// NIGHT C se General ho gayi — dropdown saved shift dikha hi nahi paaya aur pehle option
+// (General) par gir gaya; save ne use "badla hua" maan kar likh diya. Isliye:
+//   (a) saved shift list me na mile to uska option jod kar dikhao, General par mat girao;
+//   (b) shift_id tabhi DB par jaaye jab admin ne khud dropdown chheda ho (ya nayi profile ho).
+function nxEpShowShift(shiftId){
+  const sel = $('epShift'); if(!sel) return;
+  window._epShiftTouched = false;
+  const v = (shiftId === null || shiftId === undefined || shiftId === '') ? '' : String(shiftId);
+  if(!v){
+    // Purani profile me shift hi nahi — "Unassigned" dikhao; naye employee ke liye pehla option (General) hi rahe.
+    if(!window._epNewMode){
+      if(![...sel.options].some(o => o.value === '')) sel.insertAdjacentHTML('afterbegin', '<option value="">— Not assigned —</option>');
+      sel.value = '';
+    } else { const first = [...sel.options].find(o => o.value !== ''); if(first) sel.value = first.value; }
+    return;
+  }
+  if(![...sel.options].some(o => o.value === v)){
+    const sh = (SHIFTS || []).find(x => String(x.id) === v);
+    const label = sh ? `${sh.name} (${sh.start_time}–${sh.end_time})` : `Shift #${v} (not in the shift list)`;
+    sel.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">${esc(label)}</option>`);
+  }
+  sel.value = v;
+}
+// Save ke waqt: shift_id likhna hai ya nahi?
+function nxEpShiftWritable(isNewProfile, forceFull){
+  return !!(isNewProfile || forceFull || window._epShiftTouched);
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const sel = $('epShift'); if(sel) sel.addEventListener('change', () => { window._epShiftTouched = true; });
+});
 // Profile form ke saare (non-salary) field ek object me — open par snapshot ke liye
 // aur save par compare ke liye, dono jagah YAHI function use hota hai.
 function epFormRow(){
@@ -6586,6 +6618,9 @@ $('epSaveBtn').addEventListener('click', async () => {
     Object.keys(_nowRow).forEach(k => {
       if(_forceFull || !_snapRow || _epValChanged(_snapRow[k], _nowRow[k])) row[k] = _nowRow[k];
     });
+    // Shift sirf tab likhi jaaye jab admin ne dropdown khud badla ho (ya nayi profile / force-full save).
+    // Warna dropdown ki koi bhi galti (saved shift list me na milna, adhoora load) DB ki shift uda deti hai.
+    if(('shift_id' in row) && !nxEpShiftWritable(!PROFILES[_epCode], _forceFull)) delete row.shift_id;
     // Snapshot tha hi nahi, yaani ye screen theek se khuli hi nahi thi. Aise me khali
     // dikhne wale field par bharosa nahi kiya ja sakta — ho sakta hai wo kabhi load hi
     // na hue hon. Jo DB me bhara hua hai use khali mat karo; jaan-boojh kar khali karna
