@@ -2942,8 +2942,9 @@ function nxHalfDayPct(){
   if(raw === 0 || raw === '0') return 0;                 // niyam band
   const v = Number(raw); return (isFinite(v) && v > 0 && v < 1) ? v : 0.75;
 }
-// Jin dinon par company ne khud jaldi chhutti kar di thi, un dinon AADHA DIN ka
-// niyam nahi lagta — galti employee ki nahi thi. Dates Settings me rakhi jaati hain.
+// Jin dinon par company ne khud jaldi chhutti kar di thi, un dinon AADHA DIN aur
+// 4-GHANTE (leave) ka niyam nahi lagta — punch hai to poora din. Galti employee ki
+// nahi thi. Dates Settings me rakhi jaati hain (halfDayWaiveDates).
 function nxHalfWaiveSet(){
   const a = (getSettings()||{}).halfDayWaiveDates;
   return new Set(Array.isArray(a) ? a.map(x => String(x).slice(0,10)) : []);
@@ -9445,7 +9446,9 @@ async function runPayroll(){
           // NIYAM: 4 ghante se kam kaam + us din gate pass nahi -> wo din LEAVE gina jayega
           // (present nahi). Ghante pata na hon (OUT punch missing) to ye niyam NAHI lagta —
           // "pata nahi" aur "zero" ek cheez nahi hai, warna OUT bhoolne par poora din kat jata.
-          if(_SHORT_HRS > 0 && _hrsKnown && _wh > 0 && _wh < _SHORT_HRS && !_gp){
+          // Jin dinon company ne khud jaldi chhutti di (halfDayWaiveDates, jaise 7 Nov 2026 Diwali se pehle):
+          // us din PUNCH hai to poora din — chaahe kitne bhi ghante hon. 4-ghante wala niyam bhi nahi lagta.
+          if(_SHORT_HRS > 0 && _hrsKnown && _wh > 0 && _wh < _SHORT_HRS && !_gp && !_HALF_WAIVE.has(x.iso)){
             shortDayLeave++; shortDays.push(x.iso); return;
           }
           if(!_hrsKnown){ hoursUnknown++; unknownDays.push(x.iso); }

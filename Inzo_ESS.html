@@ -4711,6 +4711,10 @@ function essShortDayHrs(){
 }
 function essShortDay(r){
   const sd = essShortDayHrs(), w = essWorkedHrs(r);
+  // Company ki jaldi-chhutti wale din (halfDayWaiveDates) punch = poora din, 4-ghante ka niyam nahi
+  const S = (D && D.company) || {};
+  const _wv = Array.isArray(S.halfDayWaiveDates) ? S.halfDayWaiveDates.map(x => String(x).slice(0,10)) : [];
+  if(r && r.date && _wv.indexOf(String(r.date).slice(0,10)) > -1) return false;
   return sd > 0 && !!(r && r.out_time) && w > 0 && w < sd;
 }
 function essOffDayLite(iso){
