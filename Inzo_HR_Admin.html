@@ -4915,6 +4915,12 @@ function openAddEmpForm(){
   $('addEmpModal').classList.add('show');
 }
 // ===== NEW EMPLOYEE — sidha Profile (second) screen, ek hi jagah saari details =====
+// Bank account numbers are typed in from Excel with a leading apostrophe (the Excel
+// habit that stops a long number turning into 9.2E+14). Stored that way, the Bank
+// Advice treats the account as invalid and the employee is left out of the file.
+// Keep digits only; IFSC is upper-cased with spaces removed.
+function nxCleanAcct(v){ return String(v || '').replace(/^[\s'\u2018\u2019`]+/, '').replace(/\s+/g, ''); }
+function nxCleanIfsc(v){ return String(v || '').replace(/\s+/g, '').toUpperCase(); }
 function openNewEmpModal(){
   window._convertingWorkPass = null;
   window._convertingCandidate = null;
@@ -5064,8 +5070,8 @@ $('aeSaveBtn').addEventListener('click', async () => {
       contractor_name: ($('aeEmpType').value === 'Contract' ? ($('aeContractor').value.trim() || null) : null),
       contractor_phone: ($('aeEmpType').value === 'Contract' ? (($('aeContractorPh').value||'').replace(/\D/g,'') || null) : null),
       bank_name: $('aeBank').value.trim() || null,
-      account_no: $('aeAcc').value.trim() || null,
-      ifsc: $('aeIFSC').value.trim().toUpperCase() || null,
+      account_no: nxCleanAcct($('aeAcc').value) || null,
+      ifsc: nxCleanIfsc($('aeIFSC').value) || null,
       pan: $('aePAN').value.trim().toUpperCase() || null,
       uan: $('aeUAN').value.trim() || null,
       esi_no: $('aeESI').value.trim() || null };
@@ -6378,7 +6384,7 @@ function epFormRow(){
     pf_applicable: $('epPF').checked, esi_applicable: $('epESI').checked, pt_applicable: $('epPT').checked,
     lwf_applicable: $('epLWF').checked,
     tax_regime: $('epRegime').value, tax_declarations: Number($('epDecl').value)||0,
-    bank_name: $('epBank').value, account_no: $('epAcc').value, ifsc: $('epIFSC').value,
+    bank_name: $('epBank').value.trim(), account_no: nxCleanAcct($('epAcc').value), ifsc: nxCleanIfsc($('epIFSC').value),
     pan: $('epPAN').value, uan: $('epUAN').value, esi_no: $('epESINo').value,
     shift_id: Number($('epShift').value) || null,
     grade: $('epGrade').value, category: $('epCatSel').value || null, employment_type: $('epType').value,
