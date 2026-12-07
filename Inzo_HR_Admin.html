@@ -4952,6 +4952,7 @@ function openNewEmpModal(){
   $('epGrade').value = ''; $('epType').value = 'Permanent';
   if($('epRoll')) $('epRoll').value = '';
   $('epCatSel').value = 'STAFF';
+  window._epTouched = new Set();
   $('epContractor').value = ''; $('epContractorPh').value = ''; epContractorToggle();
   $('epSkill').value = '';
   $('epLine').value = '';
@@ -5482,6 +5483,7 @@ async function openEmpModal(code){
   // snapshot bacha reh jaata aur agle Save par is employee ke field uske hisaab se
   // likhe jaate the — isi se bhari hui details khali ho jaati thin.
   window._epRowSnap = null; window._epRowSnapCode = null;
+  window._epTouched = new Set();     // naya modal — pichhle employee ke 'touched' controls bhool jao
   const e = EMP.find(x => x['Employee code'] === code); if(!e) return;
   const p = PROFILES[code] || {};
   $('epCode').value = code;
@@ -5503,7 +5505,9 @@ async function openEmpModal(code){
     const us = (SETTINGS && SETTINGS.units) || [];
     $('epUnitSel').innerHTML = us.length
       ? us.map(u => `<option value="${esc(u.code)}" ${u.code === curU ? 'selected' : ''}>${esc(u.code)} — ${esc(u.name||'')}</option>`).join('')
+        + (us.some(u => u.code === curU) ? '' : `<option value="${esc(curU)}" selected>${esc(curU)} (not in the Units list)</option>`)
       : `<option value="${esc(curU)}" selected>${esc(curU)}</option>`;
+    window._epTouched.delete('epUnitSel'); window._epTouched.delete('epDeptSel'); window._epTouched.delete('epDesigSel');
     window._epOrigUnit = curU;
     $('epCodeChg').classList.add('hidden');
     $('epCodeChgChk').checked = false;
@@ -5520,7 +5524,7 @@ async function openEmpModal(code){
       }
     };
   }
-  $('epFather').value = p.father_name || ''; $('epDOB').value = p.dob || ''; $('epGender').value = p.gender || '';
+  $('epFather').value = p.father_name || ''; $('epDOB').value = p.dob || ''; nxEpSelSet('epGender', p.gender);
   $('epStatus').value = String(e.Status).toUpperCase() === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
   const salSt = String(p.salary_status || 'APPROVED').toUpperCase();
   if($('epSalStatus')){
@@ -5550,7 +5554,7 @@ async function openEmpModal(code){
   if($('epSalaryHidden')) $('epSalaryHidden').classList.toggle('hidden', showSal);
   $('epPF').checked = p.pf_applicable !== false; $('epESI').checked = p.esi_applicable !== false; $('epPT').checked = p.pt_applicable !== false;
   $('epLWF').checked = p.lwf_applicable !== false;
-  $('epRegime').value = p.tax_regime || 'none'; $('epDecl').value = p.tax_declarations || 0;
+  nxEpSelSet('epRegime', p.tax_regime || 'none'); $('epDecl').value = p.tax_declarations || 0;
   $('epOT').checked = (p.salary && p.salary.otAllowed) !== false;
   $('epEssAtt').checked = p.ess_attendance === true;
   loadRevisions(code);
@@ -5558,15 +5562,16 @@ async function openEmpModal(code){
   $('epBank').value = p.bank_name || ''; $('epAcc').value = p.account_no || ''; $('epIFSC').value = p.ifsc || '';
   $('epPAN').value = p.pan || ''; $('epUAN').value = p.uan || ''; $('epESINo').value = p.esi_no || '';
   nxEpShowShift(p.shift_id);          // saved shift dikhao — list me na ho to bhi (default General par mat girao)
-  $('epGrade').value = p.grade || ''; $('epType').value = p.employment_type || 'Permanent';
-  if($('epRoll')) $('epRoll').value = p.roll_type || '';
-  $('epCatSel').value = (p.category === 'WORKER') ? 'WORKER' : 'STAFF';
+  $('epGrade').value = p.grade || ''; nxEpSelSet('epType', p.employment_type || 'Permanent');
+  nxEpSelSet('epRoll', p.roll_type);
+  // Category khali ho to khali hi dikhao (payroll ise Worker maanta hai) — chup-chaap Staff mat bana do
+  nxEpSelSet('epCatSel', p.category ? String(p.category).toUpperCase() : '', 'Not set (paid as Worker)');
   $('epContractor').value = p.contractor_name || ''; $('epContractorPh').value = p.contractor_phone || '';
   epContractorToggle();
   renderLines(); $('epLine').value = e.LINE || '';
   $('epManager').value = p.reporting_manager || '';
   $('epEmName').value = p.emergency_name || ''; $('epEmPhone').value = p.emergency_phone || '';
-  if($('epMarital')) $('epMarital').value = p.marital_status || '';
+  nxEpSelSet('epMarital', p.marital_status);
   if($('epAadhaar')) $('epAadhaar').value = p.aadhaar || '';
   if($('epIdNo')) $('epIdNo').value = p.id_number || '';
   if($('epSection')){ if(window.nxSectionOpts) $('epSection').innerHTML = window.nxSectionOpts(p.section || ''); $('epSection').value = String(p.section || '').trim().toUpperCase(); try{ epSectionCapHint(); }catch(e){} }
@@ -6309,16 +6314,39 @@ function nxCanonSal(sal){
 // (General) par gir gaya; save ne use "badla hua" maan kar likh diya. Isliye:
 //   (a) saved shift list me na mile to uska option jod kar dikhao, General par mat girao;
 //   (b) shift_id tabhi DB par jaaye jab admin ne khud dropdown chheda ho (ya nayi profile ho).
+// Yahi niyam profile ke HAR dropdown par lagta hai (Shift, Category, Employment Type, Roll Type,
+// Tax Regime, Gender, Marital Status, Section; aur employees ke Department / Designation / Unit / Status):
+// dropdown jo bhi dikhaye, DB par wahi field jaata hai jo admin ne khud chheda ho.
+window._epTouched = new Set();                       // is modal-open me admin ne kaun se control badle
+const NX_EP_SELECT_KEYS = { epShift: 'shift_id', epCatSel: 'category', epType: 'employment_type', epRoll: 'roll_type',
+  epRegime: 'tax_regime', epGender: 'gender', epMarital: 'marital_status', epSection: 'section' };
+document.addEventListener('change', ev => {
+  const t = ev.target; if(!t || !t.id || !t.closest || !t.closest('#empModal')) return;
+  window._epTouched.add(t.id);
+});
+// Dropdown par DB wali value dikhao. Option list me na ho to option jod do (General/pehle option par mat giro).
+// Value khali ho aur `emptyLabel` diya ho to "— emptyLabel —" wala khali option dikhao.
+function nxEpSelSet(id, value, emptyLabel){
+  const sel = $(id); if(!sel) return;
+  window._epTouched.delete(id);
+  const v = (value === null || value === undefined) ? '' : String(value);
+  if(!v){
+    if(![...sel.options].some(o => o.value === '')){
+      if(emptyLabel) sel.insertAdjacentHTML('afterbegin', `<option value="">— ${esc(emptyLabel)} —</option>`);
+      else { const first = [...sel.options].find(o => o.value !== ''); if(first){ sel.value = first.value; } return; }
+    }
+    sel.value = ''; return;
+  }
+  if(![...sel.options].some(o => o.value === v)) sel.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">${esc(v)}</option>`);
+  sel.value = v;
+}
 function nxEpShowShift(shiftId){
   const sel = $('epShift'); if(!sel) return;
-  window._epShiftTouched = false;
   const v = (shiftId === null || shiftId === undefined || shiftId === '') ? '' : String(shiftId);
   if(!v){
-    // Purani profile me shift hi nahi — "Unassigned" dikhao; naye employee ke liye pehla option (General) hi rahe.
-    if(!window._epNewMode){
-      if(![...sel.options].some(o => o.value === '')) sel.insertAdjacentHTML('afterbegin', '<option value="">— Not assigned —</option>');
-      sel.value = '';
-    } else { const first = [...sel.options].find(o => o.value !== ''); if(first) sel.value = first.value; }
+    // Purani profile me shift hi nahi — "Not assigned" dikhao; naye employee ke liye pehla option (General) hi rahe.
+    if(!window._epNewMode) nxEpSelSet('epShift', '', 'Not assigned');
+    else { window._epTouched.delete('epShift'); const first = [...sel.options].find(o => o.value !== ''); if(first) sel.value = first.value; }
     return;
   }
   if(![...sel.options].some(o => o.value === v)){
@@ -6326,15 +6354,15 @@ function nxEpShowShift(shiftId){
     const label = sh ? `${sh.name} (${sh.start_time}–${sh.end_time})` : `Shift #${v} (not in the shift list)`;
     sel.insertAdjacentHTML('beforeend', `<option value="${esc(v)}">${esc(label)}</option>`);
   }
-  sel.value = v;
+  nxEpSelSet('epShift', v);
 }
-// Save ke waqt: shift_id likhna hai ya nahi?
-function nxEpShiftWritable(isNewProfile, forceFull){
-  return !!(isNewProfile || forceFull || window._epShiftTouched);
+// Save ke waqt: ye dropdown wala field DB par likhna hai ya nahi?
+function nxEpFieldWritable(id, isNewProfile, forceFull){
+  return !!(isNewProfile || forceFull || window._epTouched.has(id));
 }
-document.addEventListener('DOMContentLoaded', () => {
-  const sel = $('epShift'); if(sel) sel.addEventListener('change', () => { window._epShiftTouched = true; });
-});
+function nxEpShiftWritable(isNewProfile, forceFull){ return nxEpFieldWritable('epShift', isNewProfile, forceFull); }
+Object.defineProperty(window, '_epShiftTouched', { get(){ return window._epTouched.has('epShift'); },
+  set(v){ if(v) window._epTouched.add('epShift'); else window._epTouched.delete('epShift'); } });
 // Profile form ke saare (non-salary) field ek object me — open par snapshot ke liye
 // aur save par compare ke liye, dono jagah YAHI function use hota hai.
 function epFormRow(){
@@ -6347,7 +6375,7 @@ function epFormRow(){
     bank_name: $('epBank').value, account_no: $('epAcc').value, ifsc: $('epIFSC').value,
     pan: $('epPAN').value, uan: $('epUAN').value, esi_no: $('epESINo').value,
     shift_id: Number($('epShift').value) || null,
-    grade: $('epGrade').value, category: $('epCatSel').value, employment_type: $('epType').value,
+    grade: $('epGrade').value, category: $('epCatSel').value || null, employment_type: $('epType').value,
     roll_type: (($('epRoll')||{}).value) || null,
     contractor_name: ($('epType').value === 'Contract' ? ($('epContractor').value.trim() || null) : null),
     contractor_phone: ($('epType').value === 'Contract' ? (($('epContractorPh').value||'').replace(/\D/g,'') || null) : null),
@@ -6618,9 +6646,14 @@ $('epSaveBtn').addEventListener('click', async () => {
     Object.keys(_nowRow).forEach(k => {
       if(_forceFull || !_snapRow || _epValChanged(_snapRow[k], _nowRow[k])) row[k] = _nowRow[k];
     });
-    // Shift sirf tab likhi jaaye jab admin ne dropdown khud badla ho (ya nayi profile / force-full save).
-    // Warna dropdown ki koi bhi galti (saved shift list me na milna, adhoora load) DB ki shift uda deti hai.
-    if(('shift_id' in row) && !nxEpShiftWritable(!PROFILES[_epCode], _forceFull)) delete row.shift_id;
+    // Dropdown wale field (shift, category, employment type, roll type, tax regime, gender, marital status,
+    // section) sirf tab likhe jaayein jab admin ne wo dropdown khud badla ho (ya nayi profile / force-full save).
+    // Warna dropdown ki koi bhi galti (saved value list me na milna, adhoora load, pehle option par girna)
+    // DB ki sahi value uda deti hai — 3 Dec 2026 ko isi se ek employee ki shift NIGHT se General ho gayi thi.
+    Object.keys(NX_EP_SELECT_KEYS).forEach(id => {
+      const k = NX_EP_SELECT_KEYS[id];
+      if((k in row) && !nxEpFieldWritable(id, !PROFILES[_epCode], _forceFull)) delete row[k];
+    });
     // Snapshot tha hi nahi, yaani ye screen theek se khuli hi nahi thi. Aise me khali
     // dikhne wale field par bharosa nahi kiya ja sakta — ho sakta hai wo kabhi load hi
     // na hue hon. Jo DB me bhara hua hai use khali mat karo; jaan-boojh kar khali karna
@@ -6717,19 +6750,35 @@ $('epSaveBtn').addEventListener('click', async () => {
       $('epCodeChg').classList.add('hidden'); $('epCodeChgChk').checked = false;
     }
     const _uc = v => { v = String(v || '').trim().toUpperCase(); return v || null; };
-    const empUpd = { DEPARTMENT: _uc($('epDeptSel').value), DESIGNATION: _uc($('epDesigSel').value), UNIT: _uc($('epUnitSel').value), Status: newStatus };
+    // employees master bhi SIRF badle hue column likhe — aur dropdown wale (Department / Designation /
+    // Unit / Status) tabhi jab admin ne wo dropdown khud chheda ho. Pehle har Save par chaaron dobara
+    // likhe jaate the, to Units list me na milne par Unit chup-chaap pehli unit ban jaata.
+    const _emp0 = EMP.find(x => x['Employee code'] === $('epCode').value) || {};
+    const empUpd = {};
+    const _putSel = (id, key, val) => {
+      if(!nxEpFieldWritable(id, _isNew, _forceFull)) return;
+      if(_epValChanged(_uc(_emp0[key]), val)) empUpd[key] = val;
+    };
+    _putSel('epDeptSel', 'DEPARTMENT', _uc($('epDeptSel').value));
+    _putSel('epDesigSel', 'DESIGNATION', _uc($('epDesigSel').value));
+    _putSel('epUnitSel', 'UNIT', _uc($('epUnitSel').value));
+    // Status: exit date bhari ho to INACTIVE pakka; warna sirf tab jab Status dropdown chheda gaya ho
+    if($('epExitDate').value){ if(_uc(_emp0.Status) !== 'INACTIVE') empUpd.Status = 'INACTIVE'; }
+    else if(nxEpFieldWritable('epStatus', _isNew, _forceFull) && _uc(_emp0.Status) !== newStatus) empUpd.Status = newStatus;
     // WORKER jiska department hi ek line hai -> LINE = DEPARTMENT (auto)
     {
       const deptV = String($('epDeptSel').value || '').trim();
       const isLineDept = deptV && (/LINE/i.test(deptV) || /^CUTTING|^STITCHING|HF.*PRINT/i.test(deptV) || (typeof LINES !== 'undefined' && (LINES||[]).some(l => String(l.name).trim().toUpperCase() === deptV.toUpperCase())));
-      if($('epCatSel').value === 'WORKER' && isLineDept) empUpd.LINE = deptV.toUpperCase();
+      if($('epCatSel').value === 'WORKER' && isLineDept && _uc(_emp0.LINE) !== deptV.toUpperCase()) empUpd.LINE = deptV.toUpperCase();
     }
-    // Name + DOJ corrections
+    // Name + DOJ corrections — sirf badle hon to
     const newName = $('epName').value.trim().toUpperCase();
-    if(newName) empUpd.Name = newName;
-    if($('epDOJ').value) empUpd.DOJ = $('epDOJ').value;
-    const { error: e2 } = await sb.from('employees').update(empUpd).eq('Employee code', $('epCode').value);
-    if(e2) throw e2;
+    if(newName && newName !== String(_emp0.Name || '').trim().toUpperCase()) empUpd.Name = newName;
+    if($('epDOJ').value && $('epDOJ').value !== String(_emp0.DOJ || '').slice(0,10)) empUpd.DOJ = $('epDOJ').value;
+    if(Object.keys(empUpd).length){
+      const { error: e2 } = await sb.from('employees').update(empUpd).eq('Employee code', $('epCode').value);
+      if(e2) throw e2;
+    }
     const empRow = EMP.find(x => x['Employee code'] === $('epCode').value);
     if(empRow) Object.assign(empRow, empUpd);
     // merge (replace nahi) -> salary same hone par purani salary_status/approval local me bani rahe
