@@ -2883,7 +2883,11 @@ function nxShiftLabel(code, isoList){
 // kiosk ne jo is_late likha tha wo assigned shift ke hisaab se tha.
 function nxIsLateOn(code, iso, r){
   if(!r) return false;
-  if(nxRosterShiftId(code, iso) === null) return isRowLate(r);   // roster nahi -> kiosk ka flag
+  // Record par late ka flag laga hai to wo FINAL hai — kiosk ne der se aane par lagaya ho, ya
+  // DB trigger (trg_att_short_is_late) ne shift ke poore ghante kiye bina jaane par (Dec 2026 niyam:
+  // bina 8.5 ghante poore kiye gaya = late). Neeche ka hisaab sirf tab jab flag na laga ho.
+  if(isRowLate(r)) return true;
+  if(nxRosterShiftId(code, iso) === null) return false;          // roster nahi -> flag hi sab kuch tha
   const t = String(r.in_time || '').match(/(\d{1,2}:\d{2})/);
   if(!t) return isRowLate(r);
   const sh = shiftOf(code, iso);
@@ -9461,6 +9465,8 @@ async function runPayroll(){
           // Us din late/jaldi-jaana ginna hi nahi — poora present rahega
           if(_LATE_WAIVE.has(x.iso)) return;
           // NIYAM: late = der se aaya, YA shift khatam hone se 20+ minute pehle chala gaya
+          // (Dec 2026 se DB trigger shift ke poore ghante na hone par is_late khud laga deta hai,
+          //  to ye hisaab ab zyadatar un purane rows ke liye hai jin par flag nahi hai.)
           const _eMin  = (_EARLY_MIN > 0 && _hrsKnown) ? nxShortfallMins(code, r, x.iso) : 0;
           const _shiftMismatch = _eMin > _earlyCap;
           // Time par aaya -> 20 minute ki chhoot. Shift start ke baad aaya -> chhoot 0,
