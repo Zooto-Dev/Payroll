@@ -13953,13 +13953,15 @@ function plgCompute(){
     // Yahan dikhane ke liye: pehle har grant apne din ko paid karta hai, phir mahine wali
     // 1 paid leave sabse pehle wale bache hue leave/short din par lagti hai.
     days.forEach(d => { if(d.g){ d.paid = Math.min(d.need, Number(d.g.days) || 1); d.paidBy = 'grant'; } });
+    // Mahine wali 1 paid leave pehle APPLIED leave (EL/CL…) par lagti hai, date ke kram me;
+    // short days (kam ghante) par tab, jab koi leave bachi na ho — short day saza hai, employee
+    // ki apni leave use nahi khaani chahiye. Payroll ki ginti dono tarah ek hi hai.
     let budget = 1;
-    days.forEach(d => {
-      if(d.g || (d.kind !== 'leave' && d.kind !== 'short')) return;
-      if(budget <= 0) return;
+    ['leave', 'short'].forEach(kind => days.forEach(d => {
+      if(d.g || d.kind !== kind || budget <= 0) return;
       const take = Math.min(d.need, budget); budget -= take;
       d.paid = take; d.paidBy = 'rule';
-    });
+    }));
     // Total = har wo din jo salary se kat sakta hai (leave, LWP, short day, bina-leave absent).
     // Unpaid = jo sach me kat raha hai. "absent" alag se sirf ye batata hai ki unme kitne bina leave ke hain.
     let total = 0, paid = 0, absent = 0;
