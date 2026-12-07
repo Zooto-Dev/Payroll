@@ -908,7 +908,8 @@ body.no-confidential .confidential-col{display:none!important}
       <p class="text-[11px] mt-0 mb-3" style="color:var(--muted)">
         Rule: <b>staff get only 1 paid leave per month</b> — any approved leave beyond that is unpaid (LOP).
         Here you can mark <b>any day</b> of a staff member as paid for a <b>Full day</b> or <b>½ day</b> — the paid-leave limit for that month increases by the same amount.
-        Only the days <b>that are being deducted</b> are listed below. Leave that is already paid (the 1 monthly leave) is not shown, as there is nothing to decide. Present days, Sundays, holidays, WFH and field duty are not shown either.
+        Every leave day, short day (punched but worked under the short-day limit — payroll counts it as leave) and absence is listed below:
+        <b style="color:#166534">green = paid</b>, <b style="color:#b91c1c">red = being deducted</b>. Present days, Sundays, holidays, WFH, field duty and gate-pass days are not shown.
         <b>Workers are not included</b> — their leave is never paid.
       </p>
       <div id="plgBox"><div class="text-center py-6 text-xs" style="color:var(--muted)">Loading…</div></div>
@@ -9521,8 +9522,10 @@ async function runPayroll(){
       // ka koi matlab nahi.
       const _isStaffCat = String(p.category || 'WORKER').toUpperCase() === 'STAFF';
       const _myGrants = plGrantMap[String(code).toUpperCase()] || {};
+      // Grant un dinon par ginta hai jin par punch nahi (leave/absent) YA jo SHORT day hain
+      // (punch hai par 4 ghante se kam — payroll unhe bhi leave ginta hai). Poore present din par nahi.
       const extraPaidLeave = _isStaffCat
-        ? Object.keys(_myGrants).reduce((a, iso) => a + (days[iso] ? 0 : (Number(_myGrants[iso]) || 0)), 0)
+        ? Object.keys(_myGrants).reduce((a, iso) => a + ((days[iso] && !shortDays.includes(iso)) ? 0 : (Number(_myGrants[iso]) || 0)), 0)
         : 0;
       const MAX_PAID_LEAVE = (_isStaffCat ? 1 : 0) + extraPaidLeave;
       const leaveDays = Math.min(leaveDaysRaw, MAX_PAID_LEAVE);
@@ -13830,38 +13833,59 @@ function nxDecidedNow(){ return { approved_by: ME_EMAIL, decided_at: new Date().
      • din par LWP lagi hai     -> LWP se EL ho jaati hai + grant
      • din par paid leave hai   -> sirf grant
    "Hatao" sirf grant hatata hai — leave waisi hi rehti hai, bas phir se unpaid gini jayegi. */
-let PLG_ROWS = [];
+let PLG_ROWS = [], PLG_SRC = null, PLG_SKIP_NEXT = false;
+
+// Attendance sirf STAFF ki, chunks me parallel — poore mahine ki 6000 rows ek-ek page karke
+// laane me 5-6 second lagte the; staff ki ~1000 rows 2-3 parallel request me aa jaati hain.
+async function plgFetchStaffAtt(codes, first, last){
+  const out = []; const CH = 60;
+  const jobs = [];
+  for(let i = 0; i < codes.length; i += CH){
+    const chunk = codes.slice(i, i + CH);
+    jobs.push((async () => {
+      let from = 0;
+      for(let g = 0; g < 20; g++){
+        const { data, error } = await sb.from('attendance').select('employee_code, date, in_time, out_time, total_hours')
+          .in('employee_code', chunk).gte('date', first).lte('date', last).range(from, from + 999);
+        if(error) throw error;
+        (data || []).forEach(r => out.push(r));
+        if(!data || data.length < 1000) break;
+        from += 1000;
+      }
+    })());
+  }
+  await Promise.all(jobs);
+  return out;
+}
 
 async function loadPaidLeaveGrants(){
   const card = $('plgCard'); if(!card) return;
   if(!isSuper()){ card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
+  if(PLG_SKIP_NEXT){ PLG_SKIP_NEXT = false; return; }   // abhi-abhi local update kiya hai — dobara mat laao
   const box = $('plgBox');
   if(!$('plgMonth').value) $('plgMonth').value = todayISO().slice(0, 7);
   const ym = $('plgMonth').value;
   box.innerHTML = '<div class="text-center py-6 text-xs" style="color:var(--muted)"><div class="loader-ring"></div> Loading…</div>';
   try{
     const S = getSettings(), last = _lastDay(ym), today = todayISO();
-    const [attAll, lvRes, grRes, wfRes] = await Promise.all([
-      // Supabase ek request me sirf 1000 row deta hai — mahine ki attendance 8000+ hoti hai,
-      // isliye paginated helper se SAARI laao, warna adhi attendance gayab aur har din "absent" dikhega
-      sbFetchAllAtt('employee_code, date', ym + '-01', last),
+    const U = c => String(c || '').trim().toUpperCase();
+    const staff = EMP.filter(e => String(e.Status).toUpperCase() === 'ACTIVE'
+                               && String((PROFILES[e['Employee code']] || {}).category || 'WORKER').toUpperCase() === 'STAFF');
+    const codes = staff.map(e => e['Employee code']);
+    const [attAll, lvRes, grRes, rqRes] = await Promise.all([
+      codes.length ? plgFetchStaffAtt(codes, ym + '-01', last) : Promise.resolve([]),
       sb.from('leaves').select('id, employee_code, leave_type, from_date, to_date, days, reason').eq('status','APPROVED').lte('from_date', last).gte('to_date', ym + '-01'),
       sb.from('paid_leave_grants').select('id, employee_code, date, days, granted_by, created_at').gte('date', ym + '-01').lte('date', last),
-      sb.from('ess_att_requests').select('employee_code, date, req_type').eq('status','APPROVED').in('req_type',['WFH','FIELD']).gte('date', ym + '-01').lte('date', last)
+      sb.from('ess_att_requests').select('employee_code, date, req_type').eq('status','APPROVED').in('req_type',['WFH','FIELD','GATE_SL','GATE_HD']).gte('date', ym + '-01').lte('date', last)
     ]);
-    if(lvRes.error)  throw lvRes.error;
-    if(grRes.error)  throw grRes.error;
-    if(wfRes.error)  throw wfRes.error;
+    if(lvRes.error) throw lvRes.error;
+    if(grRes.error) throw grRes.error;
+    if(rqRes.error) throw rqRes.error;
 
-    const U = c => String(c || '').trim().toUpperCase();
-    const attSet = new Set((attAll || []).map(r => U(r.employee_code) + '|' + r.date));
-    // din -> leave row (us employee ka)
-    // DHYAN: yahan toISOString() kabhi mat lagana. new Date('2026-10-03T00:00:00')
-    // local midnight banata hai, aur IST (UTC+5:30) me uska toISOString() '2026-10-02'
-    // deta hai — har leave ek din peeche khisak jaati hai. Isliye date ko string me
-    // aage badhate hain, aur Date sirf agla din nikalne ke liye (dopahar 12 baje,
-    // taaki DST/timezone se farak na pade).
+    const attMap = {};
+    (attAll || []).forEach(r => { attMap[U(r.employee_code) + '|' + r.date] = r; });
+    // din -> leave row. DHYAN: toISOString() nahi — IST me ek din peeche khisak jaata hai.
     const lvByDay = {};
     (lvRes.data || []).forEach(L => {
       const end = String(L.to_date || L.from_date).slice(0, 10);
@@ -13873,11 +13897,10 @@ async function loadPaidLeaveGrants(){
     });
     const grByDay = {};
     (grRes.data || []).forEach(g => { grByDay[U(g.employee_code) + '|' + g.date] = g; });
-    // WFH aur field duty wale din ABSENT nahi hain — punch nahi hota par poora paid hote hain.
-    // Inhe yahan dikhana galat hai, isliye nikal dete hain.
-    const okDay = new Set((wfRes.data || []).map(w => U(w.employee_code) + '|' + w.date));
+    // WFH / field duty = absent nahi (poora paid). Gate pass = us din ke kam ghante maaf.
+    const awayOk = new Set(), gateOk = new Set();
+    (rqRes.data || []).forEach(w => { (w.req_type === 'WFH' || w.req_type === 'FIELD' ? awayOk : gateOk).add(U(w.employee_code) + '|' + w.date); });
 
-    // mahine ke off-days (Sunday setting + chutti + day overrides) — payroll jaisa hi
     const holSet = new Set((HOLIDAYS || []).filter(h => h.date).map(h => h.date));
     const ovr = {}; (window.DAY_OVERRIDES || []).forEach(o => { ovr[o.date] = o.otype; });
     const dim = daysInMonth(ym), [yy, mm] = ym.split('-').map(Number);
@@ -13889,141 +13912,171 @@ async function loadPaidLeaveGrants(){
       const isH  = (holSet.has(iso) || ovr[iso] === 'OFF') && !working;
       if(!isWO && !isH && iso <= today) workDays.push({ iso, dow: new Date(yy, mm - 1, i).toLocaleDateString('en-IN', { weekday:'short' }) });
     }
-
-    PLG_ROWS = [];
-    EMP.forEach(e => {
-      const code = e['Employee code'], CU = U(code);
-      if(String((PROFILES[code] || {}).category || 'WORKER').toUpperCase() !== 'STAFF') return;
-      // Sirf ACTIVE. Jo chhod kar ja chuke hain unka yahan kaam nahi — unka hisaab
-      // F&F me hota hai, aur unhe ab paid leave dene ka sawaal hi nahi.
-      if(String(e.Status).toUpperCase() !== 'ACTIVE') return;
-      const doj = String(e.DOJ || '').slice(0, 10);
-      const days = [];
-      let rawPaid = 0, grants = 0;
-      workDays.forEach(w => {
-        if(doj && w.iso < doj) return;
-        if(attSet.has(CU + '|' + w.iso)) return;        // punch hai -> present, yahan nahi
-        if(okDay.has(CU + '|' + w.iso)) return;        // WFH / field duty -> absent hai hi nahi
-        const L = lvByDay[CU + '|' + w.iso] || null;
-        const g = grByDay[CU + '|' + w.iso] || null;
-        const isPaidType = !!L && PAID_LEAVES.includes(L.leave_type);
-        if(isPaidType) rawPaid += (Number(L.days) === 0.5 ? 0.5 : 1);
-        if(g) grants += (Number(g.days) || 1);
-        days.push({ iso: w.iso, dow: w.dow, lv: L, g, isPaidType });
-      });
-      if(!days.length) return;
-      const cap = 1 + grants;
-      const paidNow = Math.min(rawPaid, cap);
-
-      // ===== Kaun sa din pehle se PAID hai =====
-      // Payroll sirf GINTI karta hai, ye nahi batata ki kaun sa din paid hai. To yahan
-      // seedha niyam: pehle har grant apne hi din ko paid karta hai, phir mahine wali
-      // 1 paid leave sabse PEHLE wale bache hue din par lagti hai.
-      // Jo din is tarah pura paid ho gaya, uspar faisla karne ko kuch hai nahi — use
-      // list me dikhate hi nahi. Grant wala din hamesha dikhta hai taaki hataya ja sake.
-      let budget = 1;
-      days.forEach(d => { if(d.g) d.paidBy = 'grant'; });
-      days.forEach(d => {                       // days pehle se date-wise sorted hain
-        if(d.paidBy || !d.isPaidType) return;
-        const need = (Number(d.lv.days) === 0.5 ? 0.5 : 1);
-        if(budget >= need){ budget -= need; d.paidBy = 'rule'; }
-        else if(budget > 0){ budget = 0; d.paidBy = 'part'; }
-      });
-      const show = days.filter(d => d.g || d.paidBy !== 'rule');
-      if(!show.length) return;                  // sab kuch pehle se paid — kuch dikhane ko nahi
-
-      PLG_ROWS.push({ code, name: e.Name, dept: e.DEPARTMENT || '', days: show, allDays: days.length,
-                      rawPaid, grants, cap, paidNow, unpaid: +(rawPaid - paidNow).toFixed(1) });
-    });
-    PLG_ROWS.sort((a, b) => (b.grants - a.grants) || (b.unpaid - a.unpaid) || String(a.name).localeCompare(String(b.name)));
-    plgRender();
+    PLG_SRC = { ym, staff, attMap, lvByDay, grByDay, awayOk, gateOk, workDays,
+                shortHrs: nxShortDayHrs(), halfWaive: nxHalfWaiveSet() };
+    plgCompute(); plgRender();
   }catch(err){
     box.innerHTML = `<div class="text-xs" style="color:var(--bad)">Could not load: ${esc(err.message || err)}</div>`;
   }
 }
 
+// Cache se rows banao — grant lagane/hatane par dobara server se kuch nahi laana padta.
+function plgCompute(){
+  const C = PLG_SRC; PLG_ROWS = []; if(!C) return;
+  const U = c => String(c || '').trim().toUpperCase();
+  C.staff.forEach(e => {
+    const code = e['Employee code'], CU = U(code);
+    const doj = String(e.DOJ || '').slice(0, 10);
+    const days = [];
+    C.workDays.forEach(w => {
+      if(doj && w.iso < doj) return;
+      const k = CU + '|' + w.iso;
+      const a = C.attMap[k], L = C.lvByDay[k] || null, g = C.grByDay[k] || null;
+      let kind, need = 1, hours = 0;
+      if(a){
+        // Punch hai. Sirf tab yahan aata hai jab OUT ho aur kaam shortDayHrs (4 h) se kam ho —
+        // payroll us din ko LEAVE ginta hai. Gate pass / waive date par ye niyam nahi lagta.
+        if(!a.out_time || C.gateOk.has(k) || C.halfWaive.has(w.iso) || !(C.shortHrs > 0)) return;
+        hours = nxWorkedHrs(a);
+        if(!(hours > 0) || hours >= C.shortHrs) return;
+        kind = 'short';
+      } else {
+        if(C.awayOk.has(k)) return;                       // WFH / field duty — absent hai hi nahi
+        kind = L ? (PAID_LEAVES.includes(L.leave_type) ? 'leave' : 'lwp') : 'absent';
+        if(L && Number(L.days) === 0.5) need = 0.5;
+      }
+      days.push({ iso: w.iso, dow: w.dow, kind, lv: L, g, need, hours, paid: 0, paidBy: '' });
+    });
+    if(!days.length) return;
+    // ===== Kaun sa din PAID hai =====
+    // Payroll ginti karta hai: paid-type leave din + short din = leave; hadd = 1 + grants.
+    // Yahan dikhane ke liye: pehle har grant apne din ko paid karta hai, phir mahine wali
+    // 1 paid leave sabse pehle wale bache hue leave/short din par lagti hai.
+    days.forEach(d => { if(d.g){ d.paid = Math.min(d.need, Number(d.g.days) || 1); d.paidBy = 'grant'; } });
+    let budget = 1;
+    days.forEach(d => {
+      if(d.g || (d.kind !== 'leave' && d.kind !== 'short')) return;
+      if(budget <= 0) return;
+      const take = Math.min(d.need, budget); budget -= take;
+      d.paid = take; d.paidBy = 'rule';
+    });
+    let total = 0, paid = 0, absent = 0;
+    days.forEach(d => {
+      if(d.kind === 'absent' && !d.g){ absent += d.need; return; }
+      total += d.need; paid += d.paid;
+    });
+    PLG_ROWS.push({ code, name: e.Name, dept: e.DEPARTMENT || '', days,
+                    total: +total.toFixed(1), paid: +paid.toFixed(1), unpaid: +(total - paid).toFixed(1), absent: +absent.toFixed(1),
+                    grants: days.filter(d => d.g).length });
+  });
+  PLG_ROWS.sort((a, b) => ((b.unpaid + b.absent) - (a.unpaid + a.absent)) || String(a.name).localeCompare(String(b.name)));
+}
+
 function plgRender(){
-  const box = $('plgBox'), q = String(($('plgSearch') || {}).value || '').trim().toLowerCase();
+  const box = $('plgBox'); if(!box) return;
+  const q = String(($('plgSearch') || {}).value || '').trim().toLowerCase();
   const list = q ? PLG_ROWS.filter(r => (r.name + ' ' + r.code + ' ' + r.dept).toLowerCase().includes(q)) : PLG_ROWS;
   if(!list.length){
     box.innerHTML = `<div class="text-center py-6 text-xs" style="color:var(--muted)">`
-      + (q ? 'No one found with this name.' : 'There are no days to decide on — all leave taken is already paid. 🎉')
+      + (q ? 'No one found with this name.' : 'No staff leave, short days or absences this month.')
       + `</div>`;
     return;
   }
-  const totGr = PLG_ROWS.reduce((a, r) => a + r.grants, 0);
-  box.innerHTML = (totGr ? `<div class="text-xs mb-3 p-2 rounded-lg" style="background:#dcfce7;color:#166534">
-      <i class="fa-solid fa-circle-check"></i> Extra paid leave of <b>${totGr}</b> day(s) has been granted this month.
-    </div>` : '')
-    + list.map(r => {
-    const chip = (txt, bg, fg) => `<span class="chip" style="background:${bg};color:${fg}">${txt}</span>`;
+  const n = v => (Number(v) % 1 ? Number(v).toFixed(1) : String(Number(v)));
+  const half = v => Number(v) === 0.5 ? '½' : n(v);
+  const sum = (k) => PLG_ROWS.reduce((a, r) => a + (r[k] || 0), 0);
+  const head = `<div class="flex items-center gap-2 flex-wrap text-xs mb-3 p-2 rounded-lg" style="background:#f8fafc;border:1px solid var(--line)">
+      <b>This month (all staff):</b>
+      <span class="chip" style="background:#e0e7ff;color:#3730a3">Total leave ${n(sum('total'))}</span>
+      <span class="chip" style="background:#dcfce7;color:#166534">Paid ${n(sum('paid'))}</span>
+      <span class="chip" style="background:#fee2e2;color:#991b1b">Unpaid ${n(sum('unpaid'))}</span>
+      ${sum('absent') ? `<span class="chip" style="background:#f1f5f9;color:#475569">Absent without leave ${n(sum('absent'))}</span>` : ''}
+      <span style="color:var(--muted)">· Green = paid. Red = being deducted — use the button to make it paid.</span>
+    </div>`;
+  box.innerHTML = head + list.map(r => {
+    const chip = (txt, bg, fg) => `<span class="chip" style="background:${bg};color:${fg};font-weight:600">${txt}</span>`;
+    const label = d => d.kind === 'short'
+        ? `Short day — ${Math.floor(d.hours)}h ${String(Math.round((d.hours % 1) * 60)).padStart(2,'0')}m worked (counted as leave)`
+        : d.kind === 'lwp' ? `LWP (unpaid leave)${d.need === 0.5 ? ' · half day' : ''}`
+        : d.kind === 'absent' ? 'Absent — no leave applied'
+        : `${d.lv.leave_type}${d.need === 0.5 ? ' · half day' : ''}`;
+    const cards = r.days.map(d => {
+      const fullyPaid = d.paid >= d.need;
+      const partPaid  = d.paid > 0 && !fullyPaid;
+      const dateTxt = `<div class="text-xs font-semibold">${fmtDate(d.iso).slice(0,6)} <span class="font-normal" style="color:var(--muted)">${esc(d.dow)}</span></div>`;
+      if(fullyPaid){
+        return `<div style="border:1.5px solid #86efac;background:#dcfce7;border-radius:10px;padding:8px 10px;min-width:150px;position:relative">
+          ${dateTxt}
+          <div class="text-[10px] mb-1" style="color:#166534">${esc(label(d))}</div>
+          <div class="flex items-center gap-1" style="color:#15803d;font-weight:700;font-size:12px"><i class="fa-solid fa-circle-check" style="font-size:16px"></i> PAID${d.need === 0.5 ? ' (½)' : ''}</div>
+          <div class="text-[9.5px]" style="color:#166534">${d.paidBy === 'grant' ? 'extra paid leave' : 'monthly paid leave'}</div>
+          ${d.paidBy === 'grant' ? `<button class="plg-off" data-code="${esc(r.code)}" data-iso="${d.iso}" title="Remove the extra paid leave" style="position:absolute;top:6px;right:8px;border:0;background:none;color:#64748b;font-size:10px;cursor:pointer;text-decoration:underline">undo</button>` : ''}
+        </div>`;
+      }
+      const unpaidTxt = partPaid ? `½ paid · ½ unpaid` : (d.need === 0.5 ? '½ day unpaid (LOP)' : 'UNPAID (LOP)');
+      const btnNeed = +(d.need - d.paid).toFixed(1);
+      return `<div style="border:1.5px solid #fecaca;background:#fff5f5;border-radius:10px;padding:8px 10px;min-width:150px">
+          ${dateTxt}
+          <div class="text-[10px] mb-1" style="color:#7f1d1d">${esc(label(d))}</div>
+          <div class="flex items-center gap-1 mb-1" style="color:#b91c1c;font-weight:700;font-size:11px"><i class="fa-solid fa-circle-xmark"></i> ${unpaidTxt}</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            ${btnNeed >= 1 ? `<button class="btn btn-primary btn-sm plg-on" data-code="${esc(r.code)}" data-iso="${d.iso}" data-kind="${d.kind}" data-lv="${d.lv ? d.lv.id : ''}" data-lvt="${esc(d.lv ? d.lv.leave_type : '')}" data-d="1" style="padding:2px 8px;font-size:10px;background:#16a34a;border-color:#16a34a" title="Mark the full day as paid"><i class="fa-solid fa-check"></i> Make paid — full day</button>` : ''}
+            <button class="btn btn-ghost btn-sm plg-on" data-code="${esc(r.code)}" data-iso="${d.iso}" data-kind="${d.kind}" data-lv="${d.lv ? d.lv.id : ''}" data-lvt="${esc(d.lv ? d.lv.leave_type : '')}" data-d="0.5" style="padding:2px 8px;font-size:10px;border-color:#16a34a;color:#166534" title="Mark half the day as paid"><i class="fa-solid fa-check"></i> ${btnNeed >= 1 ? '½ day' : 'Make paid — ½ day'}</button>
+          </div>
+        </div>`;
+    }).join('');
     return `<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff">
       <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-        <div>
-          <span class="font-semibold">${esc(r.name)}</span>
-          <span class="text-[10px]" style="color:var(--muted)"> ${esc(r.code)} · ${esc(r.dept)}</span>
-        </div>
+        <div><span class="font-semibold">${esc(r.name)}</span> <span class="text-[10px]" style="color:var(--muted)">${esc(r.code)} · ${esc(r.dept)}</span></div>
         <div class="flex items-center gap-1 flex-wrap text-[11px]">
-          ${chip(r.rawPaid + ' day(s) leave', '#e0e7ff', '#3730a3')}
-          ${chip(r.paidNow + ' paid', '#dcfce7', '#166534')}
-          ${r.unpaid > 0 ? chip(r.unpaid + ' unpaid (LOP)', '#fee2e2', '#991b1b') : ''}
-          ${r.grants ? chip('+' + r.grants + ' extra paid granted', '#fef3c7', '#92400e') : ''}
+          ${chip('Total leave ' + n(r.total), '#e0e7ff', '#3730a3')}
+          ${chip('Paid ' + n(r.paid), '#dcfce7', '#166534')}
+          ${r.unpaid > 0 ? chip('Unpaid ' + n(r.unpaid), '#fee2e2', '#991b1b') : chip('Unpaid 0', '#f1f5f9', '#475569')}
+          ${r.absent > 0 ? chip('Absent without leave ' + n(r.absent), '#f1f5f9', '#475569') : ''}
         </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px">
-        ${r.days.map(d => {
-          const t = d.lv ? d.lv.leave_type : null;
-          const lab = !t ? 'no leave' : (d.paidBy === 'part' ? t + ' · half paid' : t);
-          const bg  = d.g ? '#dcfce7' : (d.isPaidType ? '#eef2ff' : '#f8fafc');
-          const bd  = d.g ? '#86efac' : 'var(--line)';
-          return `<div style="border:1px solid ${bd};background:${bg};border-radius:9px;padding:6px 8px;min-width:132px">
-            <div class="text-xs font-semibold">${fmtDate(d.iso).slice(0,6)} <span class="font-normal" style="color:var(--muted)">${esc(d.dow)}</span></div>
-            <div class="text-[10px] mb-1" style="color:var(--muted)">${esc(lab)}${d.g ? ` · <b style="color:#166534">${Number(d.g.days) === 0.5 ? 'AADHA DIN PAID' : 'PAID'}</b>` : ''}</div>
-            ${d.g
-              ? `<button class="btn btn-ghost btn-sm plg-off" data-code="${esc(r.code)}" data-iso="${d.iso}" style="padding:2px 8px;font-size:10px"><i class="fa-solid fa-xmark"></i> Remove</button>`
-              : `<div style="display:flex;gap:4px">
-                   <button class="btn btn-primary btn-sm plg-on" data-code="${esc(r.code)}" data-iso="${d.iso}" data-lv="${d.lv ? d.lv.id : ''}" data-lvt="${esc(t || '')}" data-d="1" style="padding:2px 7px;font-size:10px;background:#16a34a;border-color:#16a34a" title="Mark the full day as paid"><i class="fa-solid fa-check"></i> Full day</button>
-                   <button class="btn btn-ghost btn-sm plg-on" data-code="${esc(r.code)}" data-iso="${d.iso}" data-lv="${d.lv ? d.lv.id : ''}" data-lvt="${esc(t || '')}" data-d="0.5" style="padding:2px 7px;font-size:10px;border-color:#16a34a;color:#166534" title="Mark only half the day as paid">½ day</button>
-                 </div>`}
-          </div>`;
-        }).join('')}
-      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${cards}</div>
     </div>`;
   }).join('');
-
-  box.querySelectorAll('.plg-on').forEach(b => b.addEventListener('click', () => plgGrant(b.dataset.code, b.dataset.iso, b.dataset.lv, b.dataset.lvt, Number(b.dataset.d) || 1)));
+  box.querySelectorAll('.plg-on').forEach(b => b.addEventListener('click', () => plgGrant(b.dataset.code, b.dataset.iso, b.dataset.lv, b.dataset.lvt, Number(b.dataset.d) || 1, b.dataset.kind)));
   box.querySelectorAll('.plg-off').forEach(b => b.addEventListener('click', () => plgRevoke(b.dataset.code, b.dataset.iso)));
 }
 
-async function plgGrant(code, iso, lvId, lvType, gDays){
+async function plgGrant(code, iso, lvId, lvType, gDays, kind){
   const nm = (EMP.find(e => e['Employee code'] === code) || {}).Name || code;
   const D = Number(gDays) === 0.5 ? 0.5 : 1;
   const dTxt = D === 0.5 ? 'half day' : 'full day';
   let extra = '';
-  if(!lvType)                 extra = `\n\nNo leave is recorded for this day — Earned Leave (EL) will be added automatically.`;
+  if(kind === 'short')        extra = `\n\nThe employee punched but worked under ${nxShortDayHrs()} hours, so payroll counts this day as leave. It will now be paid.`;
+  else if(!lvType)            extra = `\n\nNo leave is recorded for this day — Earned Leave (EL) will be added automatically.`;
   else if(lvType === 'LWP')   extra = `\n\nLWP (unpaid) is recorded for this day — it will be changed to EL (paid).`;
-  if(!await nxConfirm(`${nm} — ${fmtDate(iso)}\n\nThis day will be counted as PAID (${dTxt}). The paid-leave limit for that month increases by ${D} day(s).${extra}`, 'Grant Paid Leave')) return;
+  if(!await nxConfirm(`${nm} — ${fmtDate(iso)}\n\nThis day will be counted as PAID (${dTxt}). The paid-leave limit for that month increases by ${D} day(s).${extra}`, 'Make this day paid')) return;
   try{
-    if(!lvType){
-      const { error } = await sb.from('leaves').insert([{
-        employee_code: code, leave_type: 'EL', from_date: iso, to_date: iso, days: D,
+    const U = c => String(c || '').trim().toUpperCase(), k = U(code) + '|' + iso;
+    if(kind !== 'short' && !lvType){
+      const row = { employee_code: code, leave_type: 'EL', from_date: iso, to_date: iso, days: D,
         reason: 'Paid leave — super admin', status: 'APPROVED',
         approved_by: ME_EMAIL, decided_at: new Date().toISOString(),
-        admin_note: 'Super admin ne Leaves page se paid leave di' }]);
+        admin_note: 'Super admin ne Leaves page se paid leave di' };
+      const { data, error } = await sb.from('leaves').insert([row]).select('id');
       if(error) throw error;
+      if(PLG_SRC) PLG_SRC.lvByDay[k] = Object.assign({ id: (data && data[0] && data[0].id) || null }, row);
     }else if(lvType === 'LWP'){
       const { error } = await sb.from('leaves').update({
         leave_type: 'EL',
         admin_note: 'Marked paid by a Super Admin — previously LWP (unpaid)',
         approved_by: ME_EMAIL, decided_at: new Date().toISOString() }).eq('id', Number(lvId));
       if(error) throw error;
+      if(PLG_SRC && PLG_SRC.lvByDay[k]) PLG_SRC.lvByDay[k] = Object.assign({}, PLG_SRC.lvByDay[k], { leave_type: 'EL' });
     }
-    const { error: gErr } = await sb.from('paid_leave_grants').insert([{
-      employee_code: code, date: iso, days: D, granted_by: ME_EMAIL,
-      note: 'Extra paid leave granted from the Leaves page (' + dTxt + ')' }]);
+    const gRow = { employee_code: code, date: iso, days: D, granted_by: ME_EMAIL,
+      note: (kind === 'short' ? 'Short day made paid from the Leaves page (' : 'Extra paid leave granted from the Leaves page (') + dTxt + ')' };
+    const { data: gData, error: gErr } = await sb.from('paid_leave_grants').insert([gRow]).select('id');
     if(gErr) throw gErr;
+    if(PLG_SRC) PLG_SRC.grByDay[k] = Object.assign({ id: (gData && gData[0] && gData[0].id) || null }, gRow);
     notify(`${nm} — ${fmtDate(iso)} is now PAID (${dTxt})`, 'success');
-    await loadPaidLeaveGrants(); loadLeaves();
+    plgCompute(); plgRender();                 // turant, bina dobara server se laaye
+    PLG_SKIP_NEXT = true; loadLeaves();        // leave records ki table background me taaza ho jaaye
   }catch(err){ notify('Failed: ' + (err.message || err), 'error'); }
 }
 
@@ -14033,8 +14086,9 @@ async function plgRevoke(code, iso){
   try{
     const { error } = await sb.from('paid_leave_grants').delete().eq('employee_code', code).eq('date', iso);
     if(error) throw error;
+    if(PLG_SRC) delete PLG_SRC.grByDay[String(code || '').trim().toUpperCase() + '|' + iso];
     notify(`${nm} — extra paid leave removed for ${fmtDate(iso)}`, 'info');
-    await loadPaidLeaveGrants();
+    plgCompute(); plgRender();
   }catch(err){ notify('Failed: ' + (err.message || err), 'error'); }
 }
 
