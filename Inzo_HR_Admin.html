@@ -9675,6 +9675,7 @@ async function runPayroll(){
         isContract: isContractEmp(code), contractor: (PROFILES[code]||{}).contractor_name || '',
         dim, present: +present.toFixed(1),   // half day par .5 me aata hai
         lates, lateLOP, baseLateLOP, lateFgEligible, lateDecision, usedSL, usedHD,
+        lateForgive: Math.min(lates, lateForgive), latesEff, perHalf,   // slip par alag se dikhane ke liye: kitne late maaf hue aur kyon
         shortDayLeave, shortDays, earlyOuts, earlyDays, hoursUnknown, unknownDays,
         extraPaidLeave, maxPaidLeave: MAX_PAID_LEAVE,
         shiftMismatch, mismatchDays, halfDays, halfDayList,
@@ -10147,6 +10148,28 @@ function viewLoanAgreement(code, name, amount, months, signed){
   document.body.appendChild(ov);
   document.getElementById('_agrPrintBtn').addEventListener('click', () => { ov.remove(); printHTML(html); });
 }
+// Payslip par late ka poora hisaab: kitne late, kitne maaf (kis wajah se), kitne gine, kitne din kate.
+// Maafi do tarah ki: (1) bina-use personal gate pass se apne aap, (2) CEO ne late ki katauti waive ki.
+function nxSlipLateText(r, L){
+  const n = Number(r.lates) || 0;
+  const forg = Math.min(n, Number(r.lateForgive) || 0);
+  const eff = (r.latesEff != null) ? Number(r.latesEff) : Math.max(0, n - forg);
+  const base = Number(r.baseLateLOP) || 0, cut = Number(r.lateLOP) || 0;
+  const d = v => { const x = Math.round(Number(v) * 2) / 2; return x % 1 ? x.toFixed(1) : String(x); };
+  let out = `<b>${L('Late marks','लेट मार्क')}: ${n}</b> ${L('(late arrival or shift hours not completed)','(देर से आना या शिफ़्ट के घंटे पूरे न करना)')}`;
+  if(!n) return out + '.';
+  if(forg > 0){
+    out += ` → <b style="color:#166534">${L('forgiven','माफ़')} ${forg}</b> ${L('(unused personal gate pass)','(बिना इस्तेमाल पर्सनल गेट पास)')}, ${L('counted','गिने गए')} ${eff}`;
+  }
+  if(base > 0 && String(r.lateDecision || '').toUpperCase() === 'APPROVED' && cut === 0){
+    out += ` → <b style="color:#166534">${L('late deduction of','देरी की कटौती')} ${d(base)} ${L('day(s) waived by the CEO — nothing cut','दिन CEO ने माफ़ की — कुछ नहीं कटा')}</b>`;
+  } else if(cut > 0){
+    out += ` → <b style="color:#b91c1c">${L('deduction','कटौती')} ${d(cut)} ${L('day(s)','दिन')}</b> (${r.perHalf || 3} ${L('late marks = ½ day','लेट मार्क = आधा दिन')})`;
+  } else {
+    out += ` → ${L('no deduction','कोई कटौती नहीं')}`;
+  }
+  return out + '.';
+}
 function slipHTML(r){
   const S = getSettings();
   const p = PROFILES[r.code] || {};
@@ -10283,7 +10306,7 @@ function slipHTML(r){
     </table>
     <p style="font-size:9px;color:#64748b;margin:0 0 10px;line-height:1.55">
       ${L('Paid days','वेतन वाले दिन')} ${_d(r.paidDays)} + ${L('days cut','कटे दिन')} ${_d(_lopAll)} = ${L('days in month','महीने के दिन')} ${r.dim}.
-      &nbsp;•&nbsp; ${L('Late marks','लेट मार्क')}: ${r.lates||0} ${L('time(s) — late arrival or shift hours not completed; these are marks, not days','बार — देर से आना या शिफ़्ट के घंटे पूरे न करना; यह दिन नहीं, मार्क की गिनती है')}.
+      &nbsp;•&nbsp; ${nxSlipLateText(r, L)}
       ${_otherCut ? '&nbsp;•&nbsp; ' + L('“Other days not payable” includes days before joining or after leaving.','“बाकी बिना वेतन दिन” में नौकरी शुरू होने से पहले या छोड़ने के बाद के दिन भी शामिल हैं।') : ''}
     </p>
     <table class="ann">
