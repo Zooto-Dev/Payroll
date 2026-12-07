@@ -1101,7 +1101,7 @@ body.no-confidential .confidential-col{display:none!important}
     <span id="payLockPill" class="chip hidden"></span>
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
-    <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
+    <button id="payDetailBtn" class="btn btn-ghost hidden" title="One CSV file: ONR, OFR and Contractor rows together, with a total for each group"><i class="fa-solid fa-file-csv"></i> Detailed Salary Report</button>
     <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="In the bank's upload format (.xls) — account number as a TEXT cell, column widths matching the bank's file"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
@@ -10638,7 +10638,7 @@ $('payLopBtn').addEventListener('click', () => {
   dlText('PaidDays_LOP_' + PAY_MONTH + '.csv', String.fromCharCode(0xFEFF) + lines.join('\n'), 'text/csv;charset=utf-8');
   notify('Paid Days / LOP report downloaded — ' + rows.length + ' employees', 'success');
 });
-// Detailed Salary Report — EK Excel file, TEEN sheets: ONR / OFR / Contractor.
+// Detailed Salary Report — ek CSV: ONR / OFR / Contractor ki rows ek saath, har group ka total neeche. (Excel XML writer bhi hai, 3 sheets ke liye.)
 // (Excel 2003 XML workbook — Bank Advice bhi isi format me jaata hai; koi library nahi chahiye.)
 // Roll Type hr_profiles.roll_type se; contractor = employment_type 'Contract' (CONTRACT_ROWS).
 // Jinka roll type bhara hi nahi, woh chhoote nahi — alag sheet "No Roll Type" me aate hain.
@@ -10655,7 +10655,9 @@ function nxPayrollReportSheets(){
   if(rest.length) sheets.push({ name: 'No Roll Type', rows: rest });
   return sheets;
 }
-function nxPayrollReportXml(sheets){
+/* Report ki table — header, har group (ONR / OFR / Contractor) ki rows aur uska total.
+   CSV aur Excel dono isi se bante hain, taaki figures ek jaise rahen. */
+function nxPayrollReportTable(sheets){
   const n = v => Math.round(Number(v)||0);
   const comp = (r,k) => { const c=(r.comps||[]).find(x=>x.k===k); return c?n(c.amt):0; };
   const rollOf = code => String((PROFILES[code]||{}).roll_type||'').toUpperCase();
@@ -10666,13 +10668,9 @@ function nxPayrollReportXml(sheets){
     'Bonus','Arrears','Kaizen Reward','Leave Encash','Total Earnings',
     'PF','ESI','Prof. Tax','LWF','TDS','Advance/Loan EMI','Other Deduction','Total Deductions',
     'NET PAY','Employer PF','Employer ESI','Employer LWF','Status'];
-  const TEXT_COLS = new Set([1,2,3,4,5,6,7,8,39]);        // 0-based: text columns
-  const cell = (v, isText, style) => `<Cell${style ? ` ss:StyleID="${style}"` : ''}><Data ss:Type="${isText ? 'String' : 'Number'}">${_xmlEsc(v)}</Data></Cell>`;
-  const rowXml = (vals, style) => '<Row>' + vals.map((v,i) => (v === '' || v == null)
-      ? '<Cell/>' : cell(v, TEXT_COLS.has(i) || typeof v === 'string', style)).join('') + '</Row>';
-  const sheetXml = sh => {
+  const groups = sheets.map(sh => {
     const T = { eg:0, earn:0, ded:0, net:0, erpf:0, eresi:0, erlwf:0 };
-    const body = sh.rows.map((r,i) => {
+    const rows = sh.rows.map((r,i) => {
       const bonus=n(r.bonus), arrears=n(r.arrears), reward=n(r.reward), encash=n(r.encash);
       const totalEarn = n(r.earnedGross)+bonus+arrears+reward+encash;   // OT payroll me nahi jaata
       const pf=n(r.pf), esi=n(r.esi), pt=n(r.pt), lwf=n(r.lwf), tds=n(r.tds), adv=n(r.advDed), oth=n(r.customDed)+n(r.otherDed);
@@ -10681,21 +10679,45 @@ function nxPayrollReportXml(sheets){
       T.eg+=n(r.earnedGross); T.earn+=totalEarn; T.ded+=totalDed; T.net+=net;
       T.erpf+=n(r.erPF); T.eresi+=n(r.erESI); T.erlwf+=n(r.erLWF);
       const stU = String((EMP.find(e=>e['Employee code']===r.code)||{}).Status||'ACTIVE').toUpperCase();
-      return rowXml([
+      return [
         i+1, r.code, r.name, r.dept||'', secOf(r.code), r.desig||'', r.category||'', rollOf(r.code)||'—', r.isContract ? (r.contractor || 'Contract') : '',
         n(r.dim), n(r.present), n(r.leaveDays), n(r.earnedWO), n(r.earnedH), n(r.absentWorking), Number(r.paidDays)||0,
         n(r.fullGross), n(r.earnedGross), comp(r,'basic'), comp(r,'hra'), comp(r,'conveyance'), comp(r,'special_allowance'),
         bonus, arrears, reward, encash, totalEarn,
         pf, esi, pt, lwf, tds, adv, oth, totalDed,
         net, n(r.erPF), n(r.erESI), n(r.erLWF), stU==='ACTIVE'?'Active':stU==='EXITED'?'Exited':'Inactive'
-      ]);
-    }).join('');
-    const tot = new Array(header.length).fill('');
-    tot[1] = 'TOTAL — ' + sh.rows.length + ' employees';
-    tot[17] = T.eg; tot[26] = T.earn; tot[34] = T.ded; tot[35] = T.net; tot[36] = T.erpf; tot[37] = T.eresi; tot[38] = T.erlwf;
-    const empty = sh.rows.length ? '' : rowXml(['', 'No employees in this list for ' + PAY_MONTH]);
+      ];
+    });
+    const total = new Array(header.length).fill('');
+    total[1] = 'TOTAL ' + sh.name + ' — ' + sh.rows.length + ' employees';
+    total[17] = T.eg; total[26] = T.earn; total[34] = T.ded; total[35] = T.net; total[36] = T.erpf; total[37] = T.eresi; total[38] = T.erlwf;
+    return { name: sh.name, rows, total };
+  });
+  return { header, groups };
+}
+// Ek CSV: header ek baar, phir ONR, OFR, Contractor ki saari rows (Roll Type / Contractor
+// column se pata chalta hai kaun kahan ka hai), aur neeche har group ka total.
+function nxPayrollReportCsv(sheets){
+  const { header, groups } = nxPayrollReportTable(sheets);
+  const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const line = vals => vals.map(q).join(',');
+  const lines = [line(header)];
+  groups.forEach(g => g.rows.forEach(r => lines.push(line(r))));
+  lines.push('');
+  groups.forEach(g => lines.push(line(g.total)));
+  return String.fromCharCode(0xFEFF) + lines.join('\n');   // BOM: Excel me Hindi/Unicode sahi khule
+}
+function nxPayrollReportXml(sheets){
+  const { header, groups } = nxPayrollReportTable(sheets);
+  const TEXT_COLS = new Set([1,2,3,4,5,6,7,8,39]);        // 0-based: text columns
+  const cell = (v, isText, style) => `<Cell${style ? ` ss:StyleID="${style}"` : ''}><Data ss:Type="${isText ? 'String' : 'Number'}">${_xmlEsc(v)}</Data></Cell>`;
+  const rowXml = (vals, style) => '<Row>' + vals.map((v,i) => (v === '' || v == null)
+      ? '<Cell/>' : cell(v, TEXT_COLS.has(i) || typeof v === 'string', style)).join('') + '</Row>';
+  const sheetXml = g => {
+    const body = g.rows.map(r => rowXml(r)).join('');
+    const empty = g.rows.length ? '' : rowXml(['', 'No employees in this list for ' + PAY_MONTH]);
     const widths = header.map((h,i) => `<Column ss:Index="${i+1}" ss:AutoFitWidth="0" ss:Width="${i===2 ? 160 : (i===1||i===3||i===5||i===8) ? 95 : 66}"/>`).join('');
-    return `<Worksheet ss:Name="${_xmlEsc(sh.name)}"><Table>${widths}${rowXml(header, 'sHead')}${body}${empty}${rowXml(tot, 'sTot')}</Table>
+    return `<Worksheet ss:Name="${_xmlEsc(g.name)}"><Table>${widths}${rowXml(header, 'sHead')}${body}${empty}${rowXml(g.total, 'sTot')}</Table>
 <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel"><FreezePanes/><SplitHorizontal>1</SplitHorizontal><TopRowBottomPane>1</TopRowBottomPane></WorksheetOptions>
 </Worksheet>`;
   };
@@ -10708,14 +10730,14 @@ function nxPayrollReportXml(sheets){
  <Style ss:ID="sHead"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1F3864" ss:Pattern="Solid"/><Alignment ss:Vertical="Center" ss:WrapText="1"/></Style>
  <Style ss:ID="sTot"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1"/><Interior ss:Color="#EEF2F7" ss:Pattern="Solid"/></Style>
 </Styles>
-${sheets.map(sheetXml).join('\n')}
+${groups.map(sheetXml).join('\n')}
 </Workbook>`;
 }
 function downloadPayrollReport(){
   if(!PAY_ROWS.length && !(CONTRACT_ROWS||[]).length) return notify('Calculate payroll first', 'error');
   const sheets = nxPayrollReportSheets();
-  dlText('Payroll_Detailed_' + PAY_MONTH + '.xls', nxPayrollReportXml(sheets), 'application/vnd.ms-excel');
-  notify('Detailed salary report downloaded — ' + sheets.map(sh => sh.name + ': ' + sh.rows.length).join(' · '), 'success');
+  dlText('Payroll_Detailed_' + PAY_MONTH + '.csv', nxPayrollReportCsv(sheets), 'text/csv;charset=utf-8');
+  notify('Detailed salary report downloaded (CSV) — ' + sheets.map(sh => sh.name + ': ' + sh.rows.length).join(' · '), 'success');
 }
 $('payDetailBtn').addEventListener('click', () => downloadPayrollReport());
 /* ---------------- Advances ---------------- */
