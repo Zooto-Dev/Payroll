@@ -1725,15 +1725,16 @@ document.addEventListener('click', async e => {
   const T24 = /^([01]\d|2[0-3]):[0-5]\d$/;
   if(tin && !T24.test(tin)) return notify('IN time is not valid. Use 24-hour HH:MM, for example 09:30 or 18:00');
   if(tout && !T24.test(tout)) return notify('OUT time is not valid. Use 24-hour HH:MM, for example 17:45');
-  const f = $('afProof').files && $('afProof').files[0];
-  if(!f) return notify('Proof must be attached. A correction cannot be raised without it.');
+  const f0 = $('afProof').files && $('afProof').files[0];
+  if(!f0) return notify('Proof must be attached. A correction cannot be raised without it.');
   b.disabled = true;
+  const f = await nxShrinkProof(f0, 1280, 0.8);   // phone ki badi photo chhoti kar ke bhejo
   // DUPLICATE PROOF CHECK
   const dup = await nxCheckProofDuplicate(f, 'attfix');
   if(dup.blocked){ b.disabled = false; return; }
   try{
     const path = 'attfix/' + codeU + '_' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g,'_');
-    const { error: upErr } = await sb.storage.from('expense-bills').upload(path, f);
+    const { error: upErr } = await sb.storage.from('expense-bills').upload(path, f, { contentType: f.type || undefined });
     if(upErr) throw upErr;
     const { data: aRow, error } = await sb.from('ess_att_requests').insert([{ employee_code: codeU, name: (D.employee&&D.employee.Name)||codeU, date: d, reason: $('afReason').value.trim()||null, status: 'PENDING', req_type: 'ATT_FIX', fix_in: (tin || null), fix_out: (tout || null), proof_path: path }]).select('id').single();
     if(!error) essSendApprovalEmail('field', (aRow&&aRow.id)||'', 'Attendance Correction — ' + ((D.employee&&D.employee.Name)||codeU), [['Employee',(D.employee&&D.employee.Name)||codeU],['Date',d],['In',tin||'—'],['Out',tout||'—'],['Reason',$('afReason').value.trim()||'—']]);
@@ -3451,10 +3452,11 @@ async function kaizenSubmitClosing(id){
   try{
     let filePath = null;
     const fi = document.getElementById('kzclf_' + id);
-    const f = fi && fi.files && fi.files[0];
-    if(f){
+    const f0 = fi && fi.files && fi.files[0];
+    if(f0){
+      const f = await nxShrinkProof(f0, 1280, 0.8);
       const path = 'kaizenclose/' + id + '_' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g,'_');
-      const { error: upErr } = await sb.storage.from('expense-bills').upload(path, f);
+      const { error: upErr } = await sb.storage.from('expense-bills').upload(path, f, { contentType: f.type || undefined });
       if(upErr) throw upErr;
       filePath = path;
     }
@@ -5066,19 +5068,23 @@ $('exBtn').addEventListener('click', async () => {
   const btn = $('exBtn');
   btn.innerHTML = '<div class="loader-ring"></div> Submitting…'; btn.disabled = true;
   try{
-    const files = [...($('exFiles').files || [])];
-    if(files.length > 2) return notify('Maximum 2 receipt photos allowed');
-    const receipts = [];
-    for(const f of files){
-      if(f.size > 5 * 1024 * 1024) return notify('Each photo must be under 5 MB');
-      // DUPLICATE PROOF CHECK — same bill dobara na chale
+    const files0 = [...($('exFiles').files || [])];
+    if(files0.length > 2) return notify('Maximum 2 receipt photos allowed');
+    // Bill ki photo pehle chhoti karo (1280 px JPEG), phir size check — phone ki 5-8 MB photo bhi chal jaati hai
+    const files = await Promise.all(files0.map(f => nxShrinkProof(f, 1280, 0.8)));
+    if(files.some(f => f.size > 5 * 1024 * 1024)) return notify('Each photo must be under 5 MB');
+    // DUPLICATE PROOF CHECK + upload, dono photos ek saath
+    const ups = await Promise.all(files.map(async f => {
       const dup = await nxCheckProofDuplicate(f, 'expense');
-      if(dup.blocked) return;
+      if(dup.blocked) return { blocked: true };
       const path = CODE + '/' + Date.now() + '_' + Math.random().toString(36).slice(2,7) + '_' + f.name.replace(/[^A-Za-z0-9._-]/g, '_');
-      const { error: upErr } = await sb.storage.from('expense-bills').upload(path, f);
-      if(upErr) return notify('Photo upload failed: ' + upErr.message);
-      receipts.push(path);
-    }
+      const { error: upErr } = await sb.storage.from('expense-bills').upload(path, f, { contentType: f.type || undefined });
+      if(upErr) return { err: upErr.message };
+      return { path };
+    }));
+    if(ups.some(u => u.blocked)) return;
+    const bad = ups.find(u => u.err); if(bad) return notify('Photo upload failed: ' + bad.err);
+    const receipts = ups.map(u => u.path);
     let data, error;
     if(window._editExpId){
       // FIX & RESUBMIT: the SAME claim goes back as PENDING with corrections
