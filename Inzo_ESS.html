@@ -403,6 +403,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <button class="req-tile" data-rs="assets"><span class="rt-ic" style="background:#ede9fe;color:#7c3aed"><i class="fa-solid fa-boxes-stacked"></i></span><span>My Assets</span></button>
         <button class="req-tile hidden" id="tilAmgr" data-rs="amgr"><span class="rt-ic" style="background:#ccfbf1;color:#0f766e"><i class="fa-solid fa-warehouse"></i></span><span data-en="Asset Mgmt" data-hi="सामान / असेट">Asset Mgmt</span></button>
         <button class="req-tile hidden" id="tilStr" data-rs="strength"><span class="rt-ic" style="background:#ffedd5;color:#c2410c"><i class="fa-solid fa-users-line"></i></span><span data-en="Strength" data-hi="\u0939\u093e\u091c\u093f\u0930\u0940 \u0938\u0902\u0916\u094d\u092f\u093e">Strength</span></button>
+        <button class="req-tile hidden" id="tilRoster" data-rs="roster"><span class="rt-ic" style="background:#fef3c7;color:#b45309"><i class="fa-solid fa-calendar-week"></i></span><span data-en="Shift Roster" data-hi="शिफ़्ट रोस्टर">Shift Roster</span></button>
         <button class="req-tile" data-rs="ticket"><span class="rt-ic" style="background:#f3e8ff;color:#7c3aed"><i class="fa-solid fa-headset"></i></span><span data-en="Raise Ticket" data-hi="टिकट">Raise Ticket</span></button>
         <button class="req-tile hidden" id="tilTkAdm" data-rs="tkadm" style="position:relative"><span class="rt-ic" style="background:#fee2e2;color:#b91c1c"><i class="fa-solid fa-inbox"></i></span><span data-en="Ticket Inbox" data-hi="टिकट इनबॉक्स">Ticket Inbox</span><span id="tkAdmBadge" class="hidden" style="position:absolute;top:4px;right:6px;background:#dc2626;color:#fff;border-radius:999px;font-size:9px;font-weight:800;padding:1px 5px">0</span></button>
           <button class="req-tile" data-rs="voice"><span class="rt-ic" style="background:#e0e7ff;color:#4f46e5"><i class="fa-solid fa-comments"></i></span><span>Voice Box</span></button>
@@ -652,6 +653,23 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-list-check" style="color:#0f766e"></i> <span data-en="Out with people" data-hi="लोगों के पास">Out with people</span></h3>
         <input id="amSearch" class="inp mb-3" placeholder="Naam / code / item…">
         <div id="amIssuedBox"></div>
+      </div>
+      </div>
+      <div class="req-sec hidden" id="rs-roster">
+      <div class="card" style="background:linear-gradient(135deg,#fffbeb,#ffffff);border:1.5px solid #fde68a">
+        <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-calendar-week" style="color:#b45309"></i>
+          <span data-en="Shift Roster — my team" data-hi="शिफ़्ट रोस्टर — मेरी टीम">Shift Roster — my team</span></h3>
+        <p class="text-[11px] mt-0 mb-3 p-2 rounded" style="background:#fffbeb;color:#92400e;line-height:1.5"
+           data-en="Set the shift for the people who report to you, for today and the next 6 days. Leave a day on “Default” to keep the employee's regular shift. Changes apply immediately to the kiosk and payroll."
+           data-hi="जो लोग आपको रिपोर्ट करते हैं, उनकी आज और अगले 6 दिन की शिफ़्ट यहाँ लगाएँ। “Default” छोड़ने पर उनकी नियमित शिफ़्ट चलेगी। बदलाव तुरंत कियोस्क और पेरोल पर लागू होते हैं।">Set the shift for the people who report to you, for today and the next 6 days. Leave a day on “Default” to keep the employee's regular shift. Changes apply immediately to the kiosk and payroll.</p>
+        <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+          <span class="chip chip-blue" id="rosTeamCnt" style="font-size:10px"></span>
+          <div class="flex gap-2 items-center">
+            <span class="chip chip-warn hidden" id="rosDirtyCnt" style="font-size:10px"></span>
+            <button id="rosSaveBtn" class="btn btn-primary" style="padding:8px 14px;font-size:12px" disabled><i class="fa-solid fa-floppy-disk"></i> <span data-en="Save Roster" data-hi="रोस्टर सेव करें">Save Roster</span></button>
+          </div>
+        </div>
+        <div id="rosBox" style="overflow-x:auto;-webkit-overflow-scrolling:touch"></div>
       </div>
       </div>
       <div class="req-sec hidden" id="rs-strength">
@@ -1548,7 +1566,7 @@ document.querySelectorAll('.req-tile').forEach(t => t.addEventListener('click', 
   const opening = sec.classList.contains('hidden');
   document.querySelectorAll('.req-sec').forEach(s => s.classList.add('hidden'));
   document.querySelectorAll('.req-tile').forEach(x => x.classList.remove('active'));
-  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); }
+  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
 }));
 /* ===== ESS Help / SOP ===== */
 var ESS_FAQ = [
@@ -4500,6 +4518,8 @@ function render(){
   try{ tkAdmRefreshAccess(); }catch(e){}
   // Production strength ka tile sirf PPC / Planning ko. Asli rok server par hai.
   try{ if($('tilStr')) $('tilStr').classList.toggle('hidden', !strIsPpc()); }catch(e){}
+  // Shift roster ka tile sirf PRODUCTION ke Manager / Supervisor ko. Asli rok server par (ess_roster_*).
+  try{ if($('tilRoster')) $('tilRoster').classList.toggle('hidden', !rosCanRoster()); }catch(e){}
   try{ essApplyLang(); hmPaintHero(); hmTick(); }catch(e){}
   const slips = D.payslips || [];
   $('stNet').innerText = slips.length ? fmtINR(slips[0].net_pay) : '—';
@@ -5139,6 +5159,79 @@ async function loadFeedback(){
    sirf PRODUCTION department ginta hai, aur sirf unhe jinka us din punch hua. Yahan se
    ek hi call me chuni hui date se pichhle 14 din aate hain — upar wala card us din ka,
    neeche ki list baaki dinon ki. */
+/* ===== Shift Roster (PRODUCTION manager / supervisor -> apni direct team ki agle 7 din ki shift) ===== */
+function rosCanRoster(){
+  const e = ((D || {}).employee) || {};
+  const dept = String(e.DEPARTMENT || '').toUpperCase(), desig = String(e.DESIGNATION || '').toUpperCase();
+  return dept === 'PRODUCTION' && (/MANAGER/.test(desig) || /SUPERVIS/.test(desig));
+}
+let ROS_DATA = null, ROS_DIRTY = {};   // ROS_DIRTY: 'CODE|YYYY-MM-DD' -> shift id ('' = default)
+function rosDayLabel(iso){
+  const d = new Date(iso + 'T00:00:00');
+  const wd = essLang() === 'en' ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] : ['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'];
+  return { top: wd[d.getDay()], bot: String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0'), sun: d.getDay() === 0 };
+}
+function rosDays(from, to){ const out = []; let d = new Date(from + 'T00:00:00'); const end = new Date(to + 'T00:00:00');
+  while(d <= end){ out.push(new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10)); d.setDate(d.getDate()+1); } return out; }
+async function loadRoster(){
+  if(!rosCanRoster()) return;
+  const box = $('rosBox'); if(!box) return;
+  box.innerHTML = '<p class="m-0 text-xs" style="color:var(--muted)">' + L('Loading…', 'लोड हो रहा है…') + '</p>';
+  ROS_DIRTY = {}; rosPaintDirty();
+  try{
+    const { data, error } = await sb.rpc('ess_roster_list', { p_code: String(CODE||'').toUpperCase(), p_phone: PHONE });
+    if(error) throw error;
+    if(data && data.error){ box.innerHTML = '<p class="m-0 text-xs" style="color:var(--bad)">' + esc(T(data.error)) + '</p>'; return; }
+    ROS_DATA = data; rosRender();
+  }catch(err){ box.innerHTML = '<p class="m-0 text-xs" style="color:var(--bad)">' + esc(err.message || String(err)) + '</p>'; }
+}
+function rosRender(){
+  const box = $('rosBox'), R = ROS_DATA; if(!box || !R) return;
+  const shifts = R.shifts || [], team = R.team || [], days = rosDays(R.from, R.to);
+  const shName = id => { const s = shifts.find(x => String(x.id) === String(id)); return s ? s.name : '—'; };
+  $('rosTeamCnt').textContent = team.length + ' ' + L('people in my team', 'लोग मेरी टीम में');
+  if(!team.length){ box.innerHTML = '<p class="m-0 text-xs" style="color:var(--muted)">' + L('Nobody reports to you directly yet. Ask HR to set you as the reporting manager.', 'अभी कोई सीधे आपको रिपोर्ट नहीं करता। HR से कहें कि आपको रिपोर्टिंग मैनेजर लगाएँ।') + '</p>'; return; }
+  const head = '<tr><th style="text-align:left;position:sticky;left:0;background:#fff;z-index:1;min-width:150px">' + L('Employee','कर्मचारी') + '</th>' +
+    days.map(iso => { const l = rosDayLabel(iso); return `<th style="min-width:118px;${l.sun ? 'color:#b91c1c' : ''}">${l.top}<br><span style="font-weight:400;font-size:10px">${l.bot}</span></th>`; }).join('') + '</tr>';
+  const rows = team.map(m => {
+    const dflt = shName(m.default_shift_id);
+    const cells = days.map(iso => {
+      const cur = (m.days || {})[iso]; const curV = (cur === null || cur === undefined) ? '' : String(cur);
+      const opts = `<option value=""${curV === '' ? ' selected' : ''}>${esc(L('Default','डिफ़ॉल्ट'))} (${esc(dflt)})</option>` +
+        shifts.map(s => `<option value="${s.id}"${String(s.id) === curV ? ' selected' : ''}>${esc(s.name)} ${esc(String(s.start||'').slice(0,5))}–${esc(String(s.end||'').slice(0,5))}</option>`).join('');
+      return `<td style="padding:3px"><select class="inp ros-sel" data-code="${esc(m.code)}" data-date="${iso}" data-orig="${esc(curV)}" style="padding:6px 6px;font-size:11px;border-radius:8px;${curV ? 'background:#fef3c7;border-color:#fcd34d' : ''}">${opts}</select></td>`;
+    }).join('');
+    return `<tr><td style="position:sticky;left:0;background:#fff;z-index:1;padding:4px 6px"><div class="font-semibold" style="font-size:12px">${esc(m.name)}</div><div style="font-size:10px;color:var(--muted)">${esc(m.code)} · ${esc(m.desig||'')} · ${esc(dflt)}</div></td>${cells}</tr>`;
+  }).join('');
+  box.innerHTML = `<table style="border-collapse:separate;border-spacing:0;font-size:11px;width:max-content;min-width:100%"><thead style="font-size:11px;color:var(--muted)">${head}</thead><tbody>${rows}</tbody></table>`;
+}
+function rosPaintDirty(){
+  const n = Object.keys(ROS_DIRTY).length, c = $('rosDirtyCnt'), b = $('rosSaveBtn');
+  if(c){ c.classList.toggle('hidden', !n); c.textContent = n + ' ' + L('change(s)','बदलाव'); }
+  if(b) b.disabled = !n;
+}
+document.addEventListener('change', e => {
+  const sel = e.target.closest && e.target.closest('.ros-sel'); if(!sel) return;
+  const k = sel.dataset.code + '|' + sel.dataset.date;
+  if(String(sel.value) === String(sel.dataset.orig || '')) delete ROS_DIRTY[k]; else ROS_DIRTY[k] = sel.value;
+  sel.style.background = (k in ROS_DIRTY) ? '#dbeafe' : (sel.value ? '#fef3c7' : '');
+  rosPaintDirty();
+});
+document.addEventListener('click', async e => {
+  if(!e.target.closest('#rosSaveBtn')) return;
+  const keys = Object.keys(ROS_DIRTY); if(!keys.length) return;
+  const rows = keys.map(k => { const [code, date] = k.split('|'); return { code, date, shift_id: ROS_DIRTY[k] === '' ? null : Number(ROS_DIRTY[k]) }; });
+  const btn = $('rosSaveBtn'), html = btn.innerHTML; btn.disabled = true; btn.innerHTML = L('Saving…','सेव हो रहा है…');
+  try{
+    const { data, error } = await sb.rpc('ess_roster_save', { p_code: String(CODE||'').toUpperCase(), p_phone: PHONE, p_rows: rows });
+    if(error) throw error;
+    if(data && data.error){ notify(T(data.error)); return; }
+    const rej = (data && data.rejected) || [];
+    notify(L('Roster saved', 'रोस्टर सेव हो गया') + ' — ' + (data.set||0) + ' ' + L('set','लगे') + ', ' + (data.cleared||0) + ' ' + L('back to default','डिफ़ॉल्ट पर') + (rej.length ? '\n' + L('Not saved:','नहीं लगे:') + ' ' + rej.join('; ') : ''));
+    await loadRoster();
+  }catch(err){ notify((err && err.message) || String(err)); }
+  finally{ btn.innerHTML = html; rosPaintDirty(); }
+});
 function strIsPpc(){
   const d = String((((D || {}).employee) || {}).DEPARTMENT || '').toUpperCase();
   return /PPC|PLANN/.test(d);
