@@ -1101,8 +1101,8 @@ body.no-confidential .confidential-col{display:none!important}
     <span id="payLockPill" class="chip hidden"></span>
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
-    <button id="payDetailBtn" class="btn btn-ghost hidden" title="One CSV file: ONR, OFR and Contractor rows together, with a total for each group"><i class="fa-solid fa-file-csv"></i> Detailed Salary Report</button>
-    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="In the bank's upload format (.xls) — account number as a TEXT cell, column widths matching the bank's file"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
+    <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
+    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="CSV in the bank's upload layout (25 columns). Upload it as it is; do not open and re-save it in Excel, which corrupts long account numbers"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
       <div class="stat-num money" style="color:var(--brand)" id="payTotal">₹0</div>
@@ -10475,6 +10475,21 @@ function nxBankFitName(base, code, dup){
 /* Har account ka I ya N uske APNE IFSC se tay hota hai — apne hi bank (HDFC) ke
    andar jaye to I (internal), baaki NEFT to N. Split wale account ka bank alag ho
    sakta hai, isliye uska IFSC alag se dekha jaata hai. */
+/* Bank Advice as CSV — same 25 columns as the bank's sheet: A type (I/N), B account (I rows
+   only), C account, D amount, E name, N narration, W value date, Y IFSC; the rest blank.
+   Account numbers are written as plain digits (no apostrophe — in a CSV it would be a
+   literal character). Upload the file as it is; opening it in Excel and saving it again
+   turns long account numbers into 9.22E+14 and drops leading zeros. */
+function nxBankAdviceCsv(rows, narration, payDate){
+  const q = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g,'""') + '"' : t; };
+  const acct = v => String(v == null ? '' : v).replace(/^'+/, '').replace(/\s+/g, '');
+  return rows.map(r => {
+    const c = new Array(25).fill('');
+    c[0] = r.typ; if(r.typ === 'I') c[1] = acct(r.acct); c[2] = acct(r.acct);
+    c[3] = Math.round(Number(r.amt)||0); c[4] = r.bankName || r.name; c[13] = narration; c[22] = payDate; c[24] = r.ifsc;
+    return c.map(q).join(',');
+  }).join('\r\n') + '\r\n';
+}
 function nxBankTyp(ifsc){ return /^HDFC/.test(String(ifsc || '').trim().toUpperCase()) ? 'I' : 'N'; }
 /* Jis employee ki salary ka hissa kisi aur account me jata hai, uske saare active
    payee. Advice banane se pehle ek hi baar load hote hain. */
@@ -10556,9 +10571,9 @@ $('payBankBtn').addEventListener('click', async () => {
   await nxLoadPayees();
   const { rows, noAcct, unver, notOnr, dupNames, splitBad, splitHeld } = nxBankAdviceRows();
   if(!rows.length) return notify('No ONR employees found for bank transfer — the Bank Advice would be empty', 'error');
-  dlText('Bank_Advice_ONR_' + PAY_MONTH + '.xls',
-         nxBankAdviceXml(rows, _bankNarration(PAY_MONTH), _bankPayDate(PAY_MONTH)),
-         'application/vnd.ms-excel');
+  dlText('Bank_Advice_ONR_' + PAY_MONTH + '.csv',
+         nxBankAdviceCsv(rows, _bankNarration(PAY_MONTH), _bankPayDate(PAY_MONTH)),
+         'text/csv;charset=utf-8');
   const bits = [rows.length + ' ONR rows'];
   if(notOnr.length) bits.push(notOnr.length + ' non-ONR skipped');
   if(noAcct.length) bits.push(noAcct.length + ' ONR without a bank account: ' + noAcct.slice(0,4).map(r => r.name).join(', ') + (noAcct.length > 4 ? ' +' + (noAcct.length-4) : ''));
@@ -10638,7 +10653,7 @@ $('payLopBtn').addEventListener('click', () => {
   dlText('PaidDays_LOP_' + PAY_MONTH + '.csv', String.fromCharCode(0xFEFF) + lines.join('\n'), 'text/csv;charset=utf-8');
   notify('Paid Days / LOP report downloaded — ' + rows.length + ' employees', 'success');
 });
-// Detailed Salary Report — ek CSV: ONR / OFR / Contractor ki rows ek saath, har group ka total neeche. (Excel XML writer bhi hai, 3 sheets ke liye.)
+// Detailed Salary Report — EK Excel file, TEEN sheets: ONR / OFR / Contractor. (nxPayrollReportCsv bhi hai — wahi table, ek CSV me.)
 // (Excel 2003 XML workbook — Bank Advice bhi isi format me jaata hai; koi library nahi chahiye.)
 // Roll Type hr_profiles.roll_type se; contractor = employment_type 'Contract' (CONTRACT_ROWS).
 // Jinka roll type bhara hi nahi, woh chhoote nahi — alag sheet "No Roll Type" me aate hain.
@@ -10736,8 +10751,8 @@ ${groups.map(sheetXml).join('\n')}
 function downloadPayrollReport(){
   if(!PAY_ROWS.length && !(CONTRACT_ROWS||[]).length) return notify('Calculate payroll first', 'error');
   const sheets = nxPayrollReportSheets();
-  dlText('Payroll_Detailed_' + PAY_MONTH + '.csv', nxPayrollReportCsv(sheets), 'text/csv;charset=utf-8');
-  notify('Detailed salary report downloaded (CSV) — ' + sheets.map(sh => sh.name + ': ' + sh.rows.length).join(' · '), 'success');
+  dlText('Payroll_Detailed_' + PAY_MONTH + '.xls', nxPayrollReportXml(sheets), 'application/vnd.ms-excel');
+  notify('Detailed salary report downloaded — ' + sheets.map(sh => sh.name + ': ' + sh.rows.length).join(' · '), 'success');
 }
 $('payDetailBtn').addEventListener('click', () => downloadPayrollReport());
 /* ---------------- Advances ---------------- */
