@@ -6164,21 +6164,14 @@ function monthLabelESS(ym){
 function nxSlipLateText(r, L){
   const n = Number(r.lates) || 0;
   const forg = Math.min(n, Number(r.lateForgive) || 0);
-  const eff = (r.latesEff != null) ? Number(r.latesEff) : Math.max(0, n - forg);
   const base = Number(r.baseLateLOP) || 0, cut = Number(r.lateLOP) || 0;
   const d = v => { const x = Math.round(Number(v) * 2) / 2; return x % 1 ? x.toFixed(1) : String(x); };
-  let out = `<b>${L('Late marks','लेट मार्क')}: ${n}</b> ${L('(late arrival or shift hours not completed)','(देर से आना या शिफ़्ट के घंटे पूरे न करना)')}`;
+  const waived = base > 0 && String(r.lateDecision || '').toUpperCase() === 'APPROVED' && cut === 0;
+  let out = `${L('Late','लेट')}: ${n}`;
   if(!n) return out + '.';
-  if(forg > 0){
-    out += ` → <b style="color:#166534">${L('forgiven','माफ़')} ${forg}</b> ${L('(unused personal gate pass)','(बिना इस्तेमाल पर्सनल गेट पास)')}, ${L('counted','गिने गए')} ${eff}`;
-  }
-  if(base > 0 && String(r.lateDecision || '').toUpperCase() === 'APPROVED' && cut === 0){
-    out += ` → <b style="color:#166534">${L('late deduction of','देरी की कटौती')} ${d(base)} ${L('day(s) waived by the CEO — nothing cut','दिन CEO ने माफ़ की — कुछ नहीं कटा')}</b>`;
-  } else if(cut > 0){
-    out += ` → <b style="color:#b91c1c">${L('deduction','कटौती')} ${d(cut)} ${L('day(s)','दिन')}</b> (${r.perHalf || 3} ${L('late marks = ½ day','लेट मार्क = आधा दिन')})`;
-  } else {
-    out += ` → ${L('no deduction','कोई कटौती नहीं')}`;
-  }
+  if(forg > 0) out += ` · <b style="color:#166534">${forg} ${L('forgiven','माफ़')}</b>`;
+  if(waived)   out += ` · <b style="color:#166534">${d(base)} ${L('day(s) waived by CEO','दिन CEO ने माफ़ किए')}</b>`;
+  if(cut > 0)  out += ` · <b style="color:#b91c1c">${d(cut)} ${L('day(s) cut','दिन कटे')}</b>`;
   return out + '.';
 }
 function printSlip(s){
