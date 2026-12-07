@@ -2154,7 +2154,24 @@ async function loadBankDetails(){
         ${L('Please confirm it is yours, so the money never goes to the wrong account.','पुष्टि करें कि यह आपका ही है, जिससे पैसा गलत खाते में न जाए।')}</p>
         <button class="btn btn-primary w-full justify-center" onclick="openBankVerify()" style="padding:12px"><i class="fa-solid fa-circle-check"></i> ${L('Check &amp; confirm now','अभी जाँचें और पुष्टि करें')}</button>`;
     }
+    nxBankAutoPrompt();
   }catch(e){ box.innerHTML = '<p class="tm-empty">Error: ' + esc(e.message||e) + '</p>'; }
+}
+/* Verify pending ho to login ke turant baad dialog khud khul jaata hai — home card
+   aur Me page ka button log dekhte hi nahi the (Dec 2026 me 25 ONR pending the).
+   Ek login session me ek baar; "Baad mein" dabane par usi session me dobara nahi
+   tangta, agle login par phir khulega jab tak verify na ho. */
+function nxBankAutoPrompt(){
+  try{
+    if(!BANKV || BANKV.status !== 'PENDING') return;
+    if(document.getElementById('_bvOv')) return;
+    const key = 'bv_prompted_' + String(CODE||'').toUpperCase();
+    let seen = false;
+    try{ seen = sessionStorage.getItem(key) === '1'; }catch(e){}
+    if(seen) return;
+    try{ sessionStorage.setItem(key, '1'); }catch(e){}
+    openBankVerify();
+  }catch(e){}
 }
 
 function openBankVerify(){
@@ -2197,7 +2214,7 @@ function openBankVerify(){
         <button id="_bvSignBtn" disabled onclick="bankVerifySign()" style="flex:2;background:#94a3b8;color:#fff;border:none;border-radius:10px;padding:13px;font-weight:800;font-size:13.5px">✓ ${L('YES, THIS IS MINE','हाँ, यह मेरा है')}</button>
         <button onclick="bankDisputeStep()" style="flex:1;background:#fee2e2;color:#b91c1c;border:none;border-radius:10px;padding:13px;font-weight:700;font-size:12.5px">${L('WRONG','गलत है')}</button>
       </div>
-      <button onclick="document.getElementById('_bvOv').remove()" style="width:100%;margin-top:9px;background:none;border:none;color:#64748b;font-size:12px;padding:8px">${L('Close','बंद करें')}</button>
+      <button onclick="document.getElementById('_bvOv').remove()" style="width:100%;margin-top:9px;background:none;border:none;color:#64748b;font-size:12px;padding:8px">${L('Later — I will check on the home screen','बाद में — होम स्क्रीन पर जाँच लूँगा')}</button>
     </div></div>`;
   document.body.appendChild(ov);
   document.getElementById('_bvRead').addEventListener('change', function(){
