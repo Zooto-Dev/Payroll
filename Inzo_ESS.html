@@ -2074,6 +2074,14 @@ document.addEventListener('click', async e => {
    Account badalte hi purani verification apne aap bekaar ho jaati hai (RPC me
    bank_verify_acct ki tulna hoti hai), isliye dobara sign karna padta hai. */
 let BANKV = null;
+// Public IP sirf signature ke record ke liye hai. Bina timeout ke ye fetch kuch
+// networks par latak jaata tha aur button "Signing…" par hi ruk jaata tha — 4 sec
+// me jawab na aaye to khali IP ke saath aage badho.
+async function nxPublicIp(){
+  const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 4000);
+  try{ const r = await fetch('https://api.ipify.org?format=json', { signal: ac.signal }); return (await r.json()).ip || ''; }
+  catch(e){ return ''; } finally{ clearTimeout(t); }
+}
 function _bankMask(a){
   a = String(a||'');
   return a.length > 4 ? '•'.repeat(Math.max(0, a.length - 4)) + a.slice(-4) : a;
@@ -2234,7 +2242,7 @@ async function bankVerifySign(){
   const btn = document.getElementById('_bvSignBtn'); btn.disabled = true; btn.innerText = 'Signing…';
   try{
     let ip = '';
-    try{ const r = await fetch('https://api.ipify.org?format=json'); ip = (await r.json()).ip || ''; }catch(e){}
+    try{ ip = await nxPublicIp(); }catch(e){}
     let geo = '';
     try{
       const pos = await new Promise((res, rej) => { navigator.geolocation ? navigator.geolocation.getCurrentPosition(res, rej, { timeout: 4000, maximumAge: 300000 }) : rej(); });
@@ -2389,7 +2397,7 @@ async function payeeDeclSign(){
   const btn = document.getElementById('_pdSignBtn'); btn.disabled = true; btn.innerText = 'Signing…';
   try{
     let ip = '';
-    try{ const r = await fetch('https://api.ipify.org?format=json'); ip = (await r.json()).ip || ''; }catch(e){}
+    try{ ip = await nxPublicIp(); }catch(e){}
     let geo = '';
     try{
       const pos = await new Promise((res, rej) => { navigator.geolocation ? navigator.geolocation.getCurrentPosition(res, rej, { timeout: 4000, maximumAge: 300000 }) : rej(); });
@@ -2519,7 +2527,7 @@ async function loanSignStep(id){
   const btn = document.getElementById('_agrSignBtn'); btn.disabled = true; btn.innerText = 'Signing…';
   try{
     let ip = '';
-    try{ const r = await fetch('https://api.ipify.org?format=json'); ip = (await r.json()).ip || ''; }catch(e){}
+    try{ ip = await nxPublicIp(); }catch(e){}
     let geo = '';
     try{
       const pos = await new Promise((res, rej) => { navigator.geolocation ? navigator.geolocation.getCurrentPosition(res, rej, { timeout: 4000, maximumAge: 300000 }) : rej(); });
