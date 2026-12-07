@@ -10484,8 +10484,11 @@ function nxBankAdviceRows(){
     if(!acct || /^(NA|N\/A|-)$/i.test(acct) || !/^\d{9,18}$/.test(acct)){ noAcct.push(r); return; }
     if(net <= 0) return;
     const ifsc = String(p.ifsc || '').trim().toUpperCase();
+    // Bank details the employee has not confirmed in the portal (or confirmed for a
+    // different account than the one now on file) are left out of the advice entirely.
+    // HR can confirm on the employee's behalf from the profile when the employee cannot.
     if(String(p.bank_verify_status||'').toUpperCase() !== 'VERIFIED'
-       || String(p.bank_verify_acct||'') !== acct.replace(/\D/g,'')) unver.push(r);
+       || String(p.bank_verify_acct||'') !== acct.replace(/\D/g,'')){ unver.push(r); return; }
 
     /* ===== Salary split =====
        Hissa us mahine ki KAMAI (earnings) ka percent hai aur saaf jaata hai — us par
@@ -10540,7 +10543,7 @@ $('payBankBtn').addEventListener('click', async () => {
   const bits = [rows.length + ' ONR rows'];
   if(notOnr.length) bits.push(notOnr.length + ' non-ONR skipped');
   if(noAcct.length) bits.push(noAcct.length + ' ONR without a bank account: ' + noAcct.slice(0,4).map(r => r.name).join(', ') + (noAcct.length > 4 ? ' +' + (noAcct.length-4) : ''));
-  if(unver.length)  bits.push(unver.length + ' with bank details not verified by the employee');
+  if(unver.length)  bits.push(unver.length + ' ONR left out because the employee has not verified the bank details: ' + unver.slice(0,4).map(r => r.name).join(', ') + (unver.length > 4 ? ' +' + (unver.length-4) : ''));
   if(dupNames.length) bits.push(dupNames.length + ' with a repeated name — the employee code was added: ' + dupNames.slice(0,3).join(', ') + (dupNames.length > 3 ? ' +' + (dupNames.length-3) : ''));
   const _splitCount = rows.filter(r => r.splitOf).length;
   if(_splitCount) bits.push(_splitCount + ' split payment(s) to another account');
