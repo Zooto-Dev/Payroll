@@ -1103,6 +1103,7 @@ body.no-confidential .confidential-col{display:none!important}
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
     <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
     <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="Two CSV files in the bank's upload layout: ONR Permanent and ONR Contractor. If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
+    <button id="payBankVerBtn" class="btn btn-ghost super-only" title="Who has verified their bank details, who is pending, and who is left out of the Bank Advice"><i class="fa-solid fa-user-check"></i> Bank Verification</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
       <div class="stat-num money" style="color:var(--brand)" id="payTotal">₹0</div>
@@ -2109,6 +2110,25 @@ body.no-confidential .confidential-col{display:none!important}
       <button id="nxAskCancel" class="btn btn-ghost btn-sm">Cancel</button>
       <button id="nxAskOk" class="btn btn-primary btn-sm">OK</button>
     </div>
+  </div>
+</div>
+<div class="modal" id="bankVerModal">
+  <div class="modal-box" style="max-width:1080px">
+    <div class="flex items-center gap-2 mb-2 flex-wrap">
+      <h3 class="display font-bold text-base m-0">Bank Verification — ONR employees</h3>
+      <span id="bankVerSummary" class="text-xs" style="color:var(--muted)"></span>
+      <div class="ml-auto flex gap-1 flex-wrap">
+        <button class="btn btn-ghost btn-sm" data-bv-filter="pending">Pending</button>
+        <button class="btn btn-ghost btn-sm" data-bv-filter="verified">Verified</button>
+        <button class="btn btn-ghost btn-sm" data-bv-filter="all">All</button>
+        <button class="btn btn-ghost btn-sm" id="bankVerCsv"><i class="fa-solid fa-file-csv"></i> CSV</button>
+        <button class="btn btn-ghost btn-sm" id="bankVerClose"><i class="fa-solid fa-xmark"></i> Close</button>
+      </div>
+    </div>
+    <p class="text-xs mb-2" style="color:var(--muted)">An employee is paid through the Bank Advice only when the account on file is valid and has been verified in the employee portal, or confirmed by HR on the employee's behalf. Contract staff are paid through the contractor and are listed for reference only.</p>
+    <div style="overflow:auto;max-height:68vh"><table class="tbl" style="font-size:12px"><thead><tr>
+      <th>Code</th><th>Name</th><th>Department</th><th>Group</th><th>Bank</th><th>Account</th><th>IFSC</th><th>Status</th><th>Verified by</th><th>When</th><th>Phone</th><th>Bank Advice</th></tr></thead>
+      <tbody id="bankVerBody"></tbody></table></div>
   </div>
 </div>
 <div class="modal" id="emgModal">
@@ -10566,6 +10586,64 @@ function nxBankAdviceRows(srcRows){
   });
   return { rows: out, noAcct, unver, notOnr, dupNames, splitBad, splitHeld };
 }
+/* ---------------- Bank Verification view ---------------- */
+function nxBankVerRows(){
+  const rows = [];
+  (EMP || []).forEach(e => {
+    const code = String(e['Employee code'] || '').toUpperCase();
+    const p = PROFILES[code] || {};
+    if(String(e.Status || '').toUpperCase() !== 'ACTIVE') return;
+    if(String(p.roll_type || '').trim().toUpperCase() !== 'ONR') return;
+    const acct = String(p.account_no || '').replace(/^'+/, '').replace(/\s+/g, '');
+    const acctOk = /^\d{9,18}$/.test(acct);
+    const st = String(p.bank_verify_status || '').toUpperCase();
+    const byHr = /^Confirmed by HR/i.test(String(p.bank_verified_name || ''));
+    const match = String(p.bank_verify_acct || '') === acct.replace(/\D/g, '');
+    let status, cls;
+    if(!acctOk){ status = acct ? 'Invalid account' : 'No account'; cls = 'chip-bad'; }
+    else if(st === 'VERIFIED' && match){ status = byHr ? 'Confirmed by HR' : 'Verified by employee'; cls = 'chip-ok'; }
+    else if(st === 'VERIFIED'){ status = 'Account changed after verification'; cls = 'chip-warn'; }
+    else if(st === 'DISPUTED'){ status = 'Disputed: ' + (p.bank_dispute_note || ''); cls = 'chip-bad'; }
+    else { status = 'Pending'; cls = 'chip-warn'; }
+    const contract = String(p.employment_type || '') === 'Contract';
+    const inFile = acctOk && st === 'VERIFIED' && match;
+    rows.push({ code, name: e.Name || '', dept: e.DEPARTMENT || '', group: contract ? ('Contractor' + (p.contractor_name ? ' — ' + p.contractor_name : '')) : 'Permanent',
+      bank: p.bank_name || '', acct, ifsc: String(p.ifsc || '').toUpperCase(), status, cls, pending: !inFile,
+      by: inFile ? (byHr ? String(p.bank_verified_name).replace(/^Confirmed by HR on employee's behalf\s*/i, 'HR ') : (p.bank_verified_name || '')) : '',
+      at: p.bank_verified_at || '', phone: p.phone ? 'yes' : 'MISSING',
+      advice: contract ? (inFile ? 'Contractor file' : 'Left out (contractor file)') : (inFile ? 'In file' : 'LEFT OUT') });
+  });
+  rows.sort((a, b) => (a.pending === b.pending ? 0 : a.pending ? -1 : 1) || a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
+  return rows;
+}
+let _bankVerFilter = 'pending';
+function nxBankVerRender(){
+  const all = nxBankVerRows();
+  const pendPerm = all.filter(r => r.pending && !/^Contractor/.test(r.group)), pendCon = all.filter(r => r.pending && /^Contractor/.test(r.group));
+  const okN = all.length - pendPerm.length - pendCon.length;
+  $('bankVerSummary').innerText = all.length + ' ONR · ' + okN + ' verified · ' + pendPerm.length + ' pending (permanent) · ' + pendCon.length + ' pending (contractor)';
+  const rows = all.filter(r => _bankVerFilter === 'all' ? true : _bankVerFilter === 'pending' ? r.pending : !r.pending);
+  const when = iso => iso ? new Date(iso).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+  $('bankVerBody').innerHTML = rows.length ? rows.map(r => `<tr>
+    <td>${esc(r.code)}</td><td class="font-semibold">${esc(r.name)}</td><td>${esc(r.dept)}</td><td>${esc(r.group)}</td>
+    <td>${esc(r.bank)}</td><td style="font-family:monospace">${esc(r.acct)}</td><td>${esc(r.ifsc)}</td>
+    <td><span class="chip ${r.cls}" style="font-size:10px">${esc(r.status)}</span></td>
+    <td>${esc(r.by)}</td><td class="text-xs" style="color:var(--muted)">${esc(when(r.at))}</td>
+    <td>${r.phone === 'MISSING' ? '<span class="chip chip-bad" style="font-size:10px">no phone</span>' : 'yes'}</td>
+    <td>${/LEFT OUT|Left out/.test(r.advice) ? '<span class="chip chip-warn" style="font-size:10px">' + esc(r.advice) + '</span>' : esc(r.advice)}</td></tr>`).join('')
+    : '<tr><td colspan="12" class="text-center" style="color:var(--muted)">Nothing to show</td></tr>';
+  document.querySelectorAll('[data-bv-filter]').forEach(b => b.classList.toggle('btn-primary', b.dataset.bvFilter === _bankVerFilter));
+}
+$('payBankVerBtn').addEventListener('click', () => { _bankVerFilter = 'pending'; nxBankVerRender(); $('bankVerModal').classList.add('show'); });
+$('bankVerClose').addEventListener('click', () => $('bankVerModal').classList.remove('show'));
+document.querySelectorAll('[data-bv-filter]').forEach(b => b.addEventListener('click', () => { _bankVerFilter = b.dataset.bvFilter; nxBankVerRender(); }));
+$('bankVerCsv').addEventListener('click', () => {
+  const q = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const rows = nxBankVerRows();
+  const lines = [['Code','Name','Department','Group','Bank','Account','IFSC','Status','Verified by','When','Phone on record','Bank Advice'].join(',')]
+    .concat(rows.map(r => [r.code, r.name, r.dept, r.group, r.bank, r.acct, r.ifsc, r.status, r.by, r.at, r.phone, r.advice].map(q).join(',')));
+  dlText('Bank_verification_' + new Date().toISOString().slice(0,10) + '.csv', String.fromCharCode(0xFEFF) + lines.join('\n'), 'text/csv;charset=utf-8');
+});
 /* Bank Advice — do files ek click par: ONR Permanent (company payroll) aur ONR Contractor
    (contract staff jinka roll type ONR hai). Dono me wahi 25-column bank layout. */
 function nxBankAdviceBits(label, R){
