@@ -1102,7 +1102,7 @@ body.no-confidential .confidential-col{display:none!important}
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
     <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
-    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="Two CSV files in the bank's upload layout: ONR Permanent and ONR Contractor. If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
+    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="Two CSV files in the bank's upload layout: ONR Permanent and Contractor (all contract workers). If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
     <button id="payBankVerBtn" class="btn btn-ghost super-only" title="Who has verified their bank details, who is pending, and who is left out of the Bank Advice"><i class="fa-solid fa-user-check"></i> Bank Verification</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
@@ -2115,7 +2115,7 @@ body.no-confidential .confidential-col{display:none!important}
 <div class="modal" id="bankVerModal">
   <div class="modal-box" style="max-width:1080px">
     <div class="flex items-center gap-2 mb-2 flex-wrap">
-      <h3 class="display font-bold text-base m-0">Bank Verification — ONR employees</h3>
+      <h3 class="display font-bold text-base m-0">Bank Verification — ONR employees and contract workers</h3>
       <span id="bankVerSummary" class="text-xs" style="color:var(--muted)"></span>
       <div class="ml-auto flex gap-1 flex-wrap">
         <button class="btn btn-ghost btn-sm" data-bv-filter="pending">Pending</button>
@@ -10529,8 +10529,9 @@ function nxBankAdviceRows(srcRows){
   const HELD = window._payPayeesHeld || {};
   (srcRows || PAY_ROWS).filter(r => r.hasSalary).forEach(r => {
     const p = PROFILES[r.code] || {};
-    // Bank Advice sirf ONR ki — baaki kisi ki nahi
-    if(String(p.roll_type || '').trim().toUpperCase() !== 'ONR'){ notOnr.push(r); return; }
+    // Company file: ONR only. Contractor file: every contract worker, whatever the roll type
+    // (the contractor pays them all; roll type only decides the company's own files).
+    if(!r.isContract && String(p.roll_type || '').trim().toUpperCase() !== 'ONR'){ notOnr.push(r); return; }
     const raw = String(p.account_no || '').trim();
     const acct = raw.replace(/\s+/g,'');
     // Contract staff: the amount payable is the earned gross (no PF/ESI/LWF on our side)
@@ -10593,7 +10594,9 @@ function nxBankVerRows(){
     const code = String(e['Employee code'] || '').toUpperCase();
     const p = PROFILES[code] || {};
     if(String(e.Status || '').toUpperCase() !== 'ACTIVE') return;
-    if(String(p.roll_type || '').trim().toUpperCase() !== 'ONR') return;
+    const _contract = String(p.employment_type || '') === 'Contract';
+    // ONR employees (company Bank Advice) and every contract worker (contractor file)
+    if(!_contract && String(p.roll_type || '').trim().toUpperCase() !== 'ONR') return;
     const acct = String(p.account_no || '').replace(/^'+/, '').replace(/\s+/g, '');
     const acctOk = /^\d{9,18}$/.test(acct);
     const st = String(p.bank_verify_status || '').toUpperCase();
@@ -10605,7 +10608,7 @@ function nxBankVerRows(){
     else if(st === 'VERIFIED'){ status = 'Account changed after verification'; cls = 'chip-warn'; }
     else if(st === 'DISPUTED'){ status = 'Disputed: ' + (p.bank_dispute_note || ''); cls = 'chip-bad'; }
     else { status = 'Pending'; cls = 'chip-warn'; }
-    const contract = String(p.employment_type || '') === 'Contract';
+    const contract = _contract;
     const inFile = acctOk && st === 'VERIFIED' && match;
     rows.push({ code, name: e.Name || '', dept: e.DEPARTMENT || '', group: contract ? ('Contractor' + (p.contractor_name ? ' — ' + p.contractor_name : '')) : 'Permanent',
       bank: p.bank_name || '', acct, ifsc: String(p.ifsc || '').toUpperCase(), status, cls, pending: !inFile,
@@ -10621,7 +10624,7 @@ function nxBankVerRender(){
   const all = nxBankVerRows();
   const pendPerm = all.filter(r => r.pending && !/^Contractor/.test(r.group)), pendCon = all.filter(r => r.pending && /^Contractor/.test(r.group));
   const okN = all.length - pendPerm.length - pendCon.length;
-  $('bankVerSummary').innerText = all.length + ' ONR · ' + okN + ' verified · ' + pendPerm.length + ' pending (permanent) · ' + pendCon.length + ' pending (contractor)';
+  $('bankVerSummary').innerText = all.length + ' employees · ' + okN + ' verified · ' + pendPerm.length + ' pending (permanent) · ' + pendCon.length + ' pending (contractor)';
   const rows = all.filter(r => _bankVerFilter === 'all' ? true : _bankVerFilter === 'pending' ? r.pending : !r.pending);
   const when = iso => iso ? new Date(iso).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
   $('bankVerBody').innerHTML = rows.length ? rows.map(r => `<tr>
@@ -10673,7 +10676,7 @@ $('payBankBtn').addEventListener('click', async () => {
   // (Chrome may ask once to allow multiple downloads from this site).
   if(cont.rows.length) setTimeout(() => dlText('Bank_Advice_ONR_Contractor_' + PAY_MONTH + '.csv', nxBankAdviceCsv(cont.rows, nar, dt), 'text/csv;charset=utf-8'), 600);
   const bits = nxBankAdviceBits('ONR Permanent', perm).concat(
-    cont.rows.length || cont.noAcct.length || cont.unver.length ? nxBankAdviceBits('ONR Contractor', cont) : ['ONR Contractor: no rows — no contract staff is ONR this month']);
+    cont.rows.length || cont.noAcct.length || cont.unver.length ? nxBankAdviceBits('Contractor', cont) : ['Contractor: no rows this month']);
   const warn = perm.noAcct.length || perm.unver.length || cont.noAcct.length || cont.unver.length;
   notify('Bank Advice (2 files): ' + bits.join(' · '), warn ? 'info' : 'success');
 });
