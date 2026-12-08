@@ -295,6 +295,7 @@ body.not-super .super-only{display:none !important;}
 #toastWrap{position:fixed;bottom:22px;right:22px;z-index:99000;display:flex;flex-direction:column;gap:8px}
 .toast{background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-size:13px;font-weight:500;display:flex;align-items:center;gap:9px;box-shadow:0 10px 25px rgba(0,0,0,.2);animation:tin .25s ease}
 body.no-confidential .confidential-col{display:none!important}
+body.no-confidential .conf-only{display:none!important}   /* bank files: any admin with confidential access, not only super admins */
 @keyframes tin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* ---------- A4 Paper (payslips & letters) ---------- */
@@ -1102,8 +1103,8 @@ body.no-confidential .confidential-col{display:none!important}
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
     <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
-    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="Two CSV files in the bank's upload layout, names A to Z: ONR Permanent and Contractor (all contract workers). If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
-    <button id="payBankVerBtn" class="btn btn-ghost super-only" title="Who has verified their bank details, who is pending, and who is left out of the Bank Advice"><i class="fa-solid fa-user-check"></i> Bank Verification</button>
+    <button id="payBankBtn" class="btn btn-ghost hidden conf-only" title="Two CSV files in the bank's upload layout, names A to Z: ONR Permanent and Contractor (all contract workers). If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
+    <button id="payBankVerBtn" class="btn btn-ghost conf-only" title="Who has verified their bank details, who is pending, and who is left out of the Bank Advice"><i class="fa-solid fa-user-check"></i> Bank Verification</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
       <div class="stat-num money" style="color:var(--brand)" id="payTotal">₹0</div>
