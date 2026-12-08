@@ -3182,8 +3182,9 @@ function myEmpCode(){
   return hit || '';
 }
 // Nobody decides their own request — leave, emergency leave, attendance correction, gate pass, WFH,
-// field duty. Applies to super admins too; another approver has to act.
+// field duty. Super admins are the one exception.
 function nxSelfApprovalBlocked(code){
+  if(isSuper()) return false;
   const me = String(myEmpCode() || '').toUpperCase();
   if(me && String(code || '').trim().toUpperCase() === me){
     notify('You cannot approve or reject your own request. Another approver has to decide it.', 'error');
