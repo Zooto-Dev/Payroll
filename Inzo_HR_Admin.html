@@ -10539,6 +10539,9 @@ function nxBankAdviceRows(srcRows){
     if(!acct || /^(NA|N\/A|-)$/i.test(acct) || !/^\d{9,18}$/.test(acct)){ noAcct.push(r); return; }
     if(net <= 0) return;
     const ifsc = String(p.ifsc || '').trim().toUpperCase();
+    // An IFSC that is not 11 characters (4 letters, 0, 6 alphanumerics) would be rejected by the bank:
+    // keep the row out and report it with the missing-account cases.
+    if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)){ noAcct.push(r); return; }
     // Bank details the employee has not confirmed in the portal (or confirmed for a
     // different account than the one now on file) are left out of the advice entirely.
     // HR can confirm on the employee's behalf from the profile when the employee cannot.
@@ -10603,13 +10606,15 @@ function nxBankVerRows(){
     const byHr = /^Confirmed by HR/i.test(String(p.bank_verified_name || ''));
     const match = String(p.bank_verify_acct || '') === acct.replace(/\D/g, '');
     let status, cls;
+    const ifscOk = /^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(p.ifsc || '').trim().toUpperCase());
     if(!acctOk){ status = acct ? 'Invalid account' : 'No account'; cls = 'chip-bad'; }
+    else if(!ifscOk){ status = 'IFSC invalid'; cls = 'chip-bad'; }
     else if(st === 'VERIFIED' && match){ status = byHr ? 'Confirmed by HR' : 'Verified by employee'; cls = 'chip-ok'; }
     else if(st === 'VERIFIED'){ status = 'Account changed after verification'; cls = 'chip-warn'; }
     else if(st === 'DISPUTED'){ status = 'Disputed: ' + (p.bank_dispute_note || ''); cls = 'chip-bad'; }
     else { status = 'Pending'; cls = 'chip-warn'; }
     const contract = _contract;
-    const inFile = acctOk && st === 'VERIFIED' && match;
+    const inFile = acctOk && ifscOk && st === 'VERIFIED' && match;
     rows.push({ code, name: e.Name || '', dept: e.DEPARTMENT || '', group: contract ? ('Contractor' + (p.contractor_name ? ' — ' + p.contractor_name : '')) : 'Permanent',
       bank: p.bank_name || '', acct, ifsc: String(p.ifsc || '').toUpperCase(), status, cls, pending: !inFile,
       by: inFile ? (byHr ? String(p.bank_verified_name).replace(/^Confirmed by HR on employee's behalf\s*/i, 'HR ') : (p.bank_verified_name || '')) : '',
@@ -10653,7 +10658,7 @@ function nxBankAdviceBits(label, R){
   const { rows, noAcct, unver, notOnr, dupNames, splitBad, splitHeld } = R;
   const bits = [label + ': ' + rows.length + ' rows'];
   if(notOnr.length) bits.push(notOnr.length + ' non-ONR skipped');
-  if(noAcct.length) bits.push(noAcct.length + ' without a bank account: ' + noAcct.slice(0,4).map(r => r.name).join(', ') + (noAcct.length > 4 ? ' +' + (noAcct.length-4) : ''));
+  if(noAcct.length) bits.push(noAcct.length + ' without a valid bank account or IFSC: ' + noAcct.slice(0,4).map(r => r.name).join(', ') + (noAcct.length > 4 ? ' +' + (noAcct.length-4) : ''));
   if(unver.length)  bits.push(unver.length + ' left out because the employee has not verified the bank details: ' + unver.slice(0,4).map(r => r.name).join(', ') + (unver.length > 4 ? ' +' + (unver.length-4) : ''));
   if(dupNames.length) bits.push(dupNames.length + ' with a repeated name — the employee code was added: ' + dupNames.slice(0,3).join(', ') + (dupNames.length > 3 ? ' +' + (dupNames.length-3) : ''));
   const _splitCount = rows.filter(r => r.splitOf).length;
