@@ -1102,7 +1102,7 @@ body.no-confidential .confidential-col{display:none!important}
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
     <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
-    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="Two CSV files in the bank's upload layout: ONR Permanent and Contractor (all contract workers). If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
+    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="Two Excel files in the bank's upload layout, names A to Z: ONR Permanent and Contractor (all contract workers). If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
     <button id="payBankVerBtn" class="btn btn-ghost super-only" title="Who has verified their bank details, who is pending, and who is left out of the Bank Advice"><i class="fa-solid fa-user-check"></i> Bank Verification</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
@@ -10671,10 +10671,16 @@ $('payBankBtn').addEventListener('click', async () => {
   const cont = nxBankAdviceRows((CONTRACT_ROWS || []).filter(r => r.isContract));
   if(!perm.rows.length && !cont.rows.length) return notify('No ONR employees found for bank transfer — the Bank Advice would be empty', 'error');
   const nar = _bankNarration(PAY_MONTH), dt = _bankPayDate(PAY_MONTH);
-  if(perm.rows.length) dlText('Bank_Advice_ONR_Permanent_' + PAY_MONTH + '.csv', nxBankAdviceCsv(perm.rows, nar, dt), 'text/csv;charset=utf-8');
+  // Names A to Z, as in the bank's own sheet
+  const byName = (a, b) => String(a.bankName || a.name || '').localeCompare(String(b.bankName || b.name || ''));
+  perm.rows.sort(byName); cont.rows.sort(byName);
+  // Excel 2003 XML (.xls): it carries the bank sheet's column widths and keeps the account as text
+  // with the leading apostrophe. A CSV cannot hold column widths (nxBankAdviceCsv remains for a portal
+  // that insists on CSV).
+  if(perm.rows.length) dlText('Bank_Advice_ONR_Permanent_' + PAY_MONTH + '.xls', nxBankAdviceXml(perm.rows, nar, dt), 'application/vnd.ms-excel');
   // Browsers block a second download fired in the same instant; a short gap lets both through
   // (Chrome may ask once to allow multiple downloads from this site).
-  if(cont.rows.length) setTimeout(() => dlText('Bank_Advice_ONR_Contractor_' + PAY_MONTH + '.csv', nxBankAdviceCsv(cont.rows, nar, dt), 'text/csv;charset=utf-8'), 600);
+  if(cont.rows.length) setTimeout(() => dlText('Bank_Advice_Contractor_' + PAY_MONTH + '.xls', nxBankAdviceXml(cont.rows, nar, dt), 'application/vnd.ms-excel'), 600);
   const bits = nxBankAdviceBits('ONR Permanent', perm).concat(
     cont.rows.length || cont.noAcct.length || cont.unver.length ? nxBankAdviceBits('Contractor', cont) : ['Contractor: no rows this month']);
   const warn = perm.noAcct.length || perm.unver.length || cont.noAcct.length || cont.unver.length;
