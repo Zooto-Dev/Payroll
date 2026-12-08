@@ -1102,7 +1102,7 @@ body.no-confidential .confidential-col{display:none!important}
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
     <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
-    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="CSV in the bank's upload layout (25 columns). Upload it as it is; do not open and re-save it in Excel, which corrupts long account numbers"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
+    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="CSV in the bank's upload layout (25 columns); account numbers carry a leading apostrophe as in the bank's sheet"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
       <div class="stat-num money" style="color:var(--brand)" id="payTotal">₹0</div>
@@ -10477,12 +10477,11 @@ function nxBankFitName(base, code, dup){
    sakta hai, isliye uska IFSC alag se dekha jaata hai. */
 /* Bank Advice as CSV — same 25 columns as the bank's sheet: A type (I/N), B account (I rows
    only), C account, D amount, E name, N narration, W value date, Y IFSC; the rest blank.
-   Account numbers are written as plain digits (no apostrophe — in a CSV it would be a
-   literal character). Upload the file as it is; opening it in Excel and saving it again
-   turns long account numbers into 9.22E+14 and drops leading zeros. */
+   Account numbers carry a leading apostrophe, exactly as in the bank's own sheet, so the
+   number stays text and keeps its leading zeros wherever the file is opened. */
 function nxBankAdviceCsv(rows, narration, payDate){
   const q = v => { const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g,'""') + '"' : t; };
-  const acct = v => String(v == null ? '' : v).replace(/^'+/, '').replace(/\s+/g, '');
+  const acct = v => "'" + String(v == null ? '' : v).replace(/^'+/, '').replace(/\s+/g, '');
   return rows.map(r => {
     const c = new Array(25).fill('');
     c[0] = r.typ; if(r.typ === 'I') c[1] = acct(r.acct); c[2] = acct(r.acct);
