@@ -1102,7 +1102,7 @@ body.no-confidential .confidential-col{display:none!important}
     <button id="payFinalizeBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-file-invoice-dollar"></i> Finalize &amp; Save All</button>
     <button id="payLopBtn" class="btn btn-ghost hidden"><i class="fa-solid fa-list-check"></i> Paid Days / LOP Report</button>
     <button id="payDetailBtn" class="btn btn-ghost hidden" title="One Excel file with three sheets: ONR, OFR and Contractor"><i class="fa-solid fa-file-excel"></i> Detailed Salary Report</button>
-    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="CSV in the bank's upload layout (25 columns); account numbers carry a leading apostrophe as in the bank's sheet"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
+    <button id="payBankBtn" class="btn btn-ghost hidden super-only" title="Two CSV files in the bank's upload layout: ONR Permanent and ONR Contractor. If the browser asks, allow multiple downloads"><i class="fa-solid fa-building-columns"></i> Bank Advice</button>
     <div class="ml-auto text-right">
       <p class="lbl m-0">Total Net Payable</p>
       <div class="stat-num money" style="color:var(--brand)" id="payTotal">₹0</div>
@@ -10503,17 +10503,18 @@ async function nxLoadPayees(){
     window._payPayees = map; window._payPayeesHeld = hold;
   }catch(e){ window._payPayees = window._payPayees || {}; window._payPayeesHeld = window._payPayeesHeld || {}; }
 }
-function nxBankAdviceRows(){
+function nxBankAdviceRows(srcRows){
   const out = [], noAcct = [], unver = [], notOnr = [], splitBad = [], splitHeld = [];
   const PAYEES = window._payPayees || {};
   const HELD = window._payPayeesHeld || {};
-  PAY_ROWS.filter(r => r.hasSalary).forEach(r => {
+  (srcRows || PAY_ROWS).filter(r => r.hasSalary).forEach(r => {
     const p = PROFILES[r.code] || {};
     // Bank Advice sirf ONR ki — baaki kisi ki nahi
     if(String(p.roll_type || '').trim().toUpperCase() !== 'ONR'){ notOnr.push(r); return; }
     const raw = String(p.account_no || '').trim();
     const acct = raw.replace(/\s+/g,'');
-    const net = netOf(r);
+    // Contract staff: the amount payable is the earned gross (no PF/ESI/LWF on our side)
+    const net = r.isContract ? Math.round(Number(r.earnedGross)||0) : netOf(r);
     if(!acct || /^(NA|N\/A|-)$/i.test(acct) || !/^\d{9,18}$/.test(acct)){ noAcct.push(r); return; }
     if(net <= 0) return;
     const ifsc = String(p.ifsc || '').trim().toUpperCase();
@@ -10565,18 +10566,14 @@ function nxBankAdviceRows(){
   });
   return { rows: out, noAcct, unver, notOnr, dupNames, splitBad, splitHeld };
 }
-$('payBankBtn').addEventListener('click', async () => {
-  if(!PAY_ROWS.length) return notify('Run payroll first', 'error');
-  await nxLoadPayees();
-  const { rows, noAcct, unver, notOnr, dupNames, splitBad, splitHeld } = nxBankAdviceRows();
-  if(!rows.length) return notify('No ONR employees found for bank transfer — the Bank Advice would be empty', 'error');
-  dlText('Bank_Advice_ONR_' + PAY_MONTH + '.csv',
-         nxBankAdviceCsv(rows, _bankNarration(PAY_MONTH), _bankPayDate(PAY_MONTH)),
-         'text/csv;charset=utf-8');
-  const bits = [rows.length + ' ONR rows'];
+/* Bank Advice — do files ek click par: ONR Permanent (company payroll) aur ONR Contractor
+   (contract staff jinka roll type ONR hai). Dono me wahi 25-column bank layout. */
+function nxBankAdviceBits(label, R){
+  const { rows, noAcct, unver, notOnr, dupNames, splitBad, splitHeld } = R;
+  const bits = [label + ': ' + rows.length + ' rows'];
   if(notOnr.length) bits.push(notOnr.length + ' non-ONR skipped');
-  if(noAcct.length) bits.push(noAcct.length + ' ONR without a bank account: ' + noAcct.slice(0,4).map(r => r.name).join(', ') + (noAcct.length > 4 ? ' +' + (noAcct.length-4) : ''));
-  if(unver.length)  bits.push(unver.length + ' ONR left out because the employee has not verified the bank details: ' + unver.slice(0,4).map(r => r.name).join(', ') + (unver.length > 4 ? ' +' + (unver.length-4) : ''));
+  if(noAcct.length) bits.push(noAcct.length + ' without a bank account: ' + noAcct.slice(0,4).map(r => r.name).join(', ') + (noAcct.length > 4 ? ' +' + (noAcct.length-4) : ''));
+  if(unver.length)  bits.push(unver.length + ' left out because the employee has not verified the bank details: ' + unver.slice(0,4).map(r => r.name).join(', ') + (unver.length > 4 ? ' +' + (unver.length-4) : ''));
   if(dupNames.length) bits.push(dupNames.length + ' with a repeated name — the employee code was added: ' + dupNames.slice(0,3).join(', ') + (dupNames.length > 3 ? ' +' + (dupNames.length-3) : ''));
   const _splitCount = rows.filter(r => r.splitOf).length;
   if(_splitCount) bits.push(_splitCount + ' split payment(s) to another account');
@@ -10584,7 +10581,23 @@ $('payBankBtn').addEventListener('click', async () => {
     + ' — the declaration has not been e-signed by the employee yet, so the whole net was paid into their own account');
   if(splitBad.length) bits.push('SPLIT SKIPPED for ' + splitBad.map(x => x.name + ' (' + x.code + ')').join(', ')
     + ' — after the deductions nothing would be left in their own account; the whole net was sent to them instead');
-  notify('Bank Advice: ' + bits.join(' · '), (noAcct.length || unver.length) ? 'info' : 'success');
+  return bits;
+}
+$('payBankBtn').addEventListener('click', async () => {
+  if(!PAY_ROWS.length && !(CONTRACT_ROWS || []).length) return notify('Run payroll first', 'error');
+  await nxLoadPayees();
+  const perm = nxBankAdviceRows(PAY_ROWS);
+  const cont = nxBankAdviceRows((CONTRACT_ROWS || []).filter(r => r.isContract));
+  if(!perm.rows.length && !cont.rows.length) return notify('No ONR employees found for bank transfer — the Bank Advice would be empty', 'error');
+  const nar = _bankNarration(PAY_MONTH), dt = _bankPayDate(PAY_MONTH);
+  if(perm.rows.length) dlText('Bank_Advice_ONR_Permanent_' + PAY_MONTH + '.csv', nxBankAdviceCsv(perm.rows, nar, dt), 'text/csv;charset=utf-8');
+  // Browsers block a second download fired in the same instant; a short gap lets both through
+  // (Chrome may ask once to allow multiple downloads from this site).
+  if(cont.rows.length) setTimeout(() => dlText('Bank_Advice_ONR_Contractor_' + PAY_MONTH + '.csv', nxBankAdviceCsv(cont.rows, nar, dt), 'text/csv;charset=utf-8'), 600);
+  const bits = nxBankAdviceBits('ONR Permanent', perm).concat(
+    cont.rows.length || cont.noAcct.length || cont.unver.length ? nxBankAdviceBits('ONR Contractor', cont) : ['ONR Contractor: no rows — no contract staff is ONR this month']);
+  const warn = perm.noAcct.length || perm.unver.length || cont.noAcct.length || cont.unver.length;
+  notify('Bank Advice (2 files): ' + bits.join(' · '), warn ? 'info' : 'success');
 });
 /* LOP ka Hindi reason — components: bina-chhutti absent + late + bina-soochna gairhaazri + chhutti balance se zyada + non-employed din */
 function lopReasonHindi(r){
