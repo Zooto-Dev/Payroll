@@ -3181,6 +3181,20 @@ function myEmpCode(){
     String((PROFILES[c] || {}).email || '').trim().toLowerCase() === em);
   return hit || '';
 }
+// Nobody decides their own request — leave, emergency leave, attendance correction, gate pass, WFH,
+// field duty. Applies to super admins too; another approver has to act.
+function nxSelfApprovalBlocked(code){
+  const me = String(myEmpCode() || '').toUpperCase();
+  if(me && String(code || '').trim().toUpperCase() === me){
+    notify('You cannot approve or reject your own request. Another approver has to decide it.', 'error');
+    return true;
+  }
+  return false;
+}
+async function nxLeaveOwner(id){
+  try{ const { data } = await sb.from('leaves').select('employee_code').eq('id', id).limit(1); return (data && data[0] && data[0].employee_code) || ''; }
+  catch(e){ return ''; }
+}
 function isMyOwnProfile(code){
   const me = myEmpCode();
   return !!me && String(code || '').trim().toUpperCase() === me.trim().toUpperCase();
@@ -11455,11 +11469,13 @@ document.body.addEventListener('click', async e => {
       act === 'emg-ok' ? 'APPROVED' : (act === 'emg-no' ? 'REJECTED' : 'NEEDS_INFO'));
   }
   if(act === 'appr-leave'){
+    if(nxSelfApprovalBlocked(await nxLeaveOwner(el.dataset.id))) return;
     await sb.from('leaves').update({ status: 'APPROVED', ...nxDecidedNow() }).eq('id', el.dataset.id);
     notify('Leave approved', 'success');
     if($('page-approvals').classList.contains('show')) loadApprovals(); else loadLeaves();
   }
   if(act === 'cancel-leave-x'){
+    if(nxSelfApprovalBlocked(await nxLeaveOwner(el.dataset.id))) return;
     const reason = await _askRejectReason('leave');
     if(reason === null) return;
     await sb.from('leaves').update({ status: 'REJECTED', admin_note: reason, ...nxDecidedNow() }).eq('id', el.dataset.id);
@@ -11661,6 +11677,7 @@ document.body.addEventListener('click', async e => {
     const { data: reqRows } = await sb.from('ess_att_requests').select('*').eq('id', el.dataset.id).limit(1);
     const r = reqRows && reqRows[0];
     if(!r) return;
+    if(nxSelfApprovalBlocked(r.employee_code)) return;
     if(!(window._canDecideEssAtt && window._canDecideEssAtt(r))) return notify('Only the reporting manager (or a super admin) can decide this request', 'error');
     if(act === 'ea-appr' && r.req_type === 'ATT_FIX'){
       const { data: fx, error: fxErr } = await sb.rpc('nx_apply_att_fix', { p_id: r.id, p_by: ME_EMAIL });
@@ -14404,6 +14421,7 @@ function emgActions(L){
        + btns;
 }
 async function emgDecide(id, side, decision){
+  if(nxSelfApprovalBlocked(await nxLeaveOwner(id))) return;
   let note = null;
   if(decision !== 'APPROVED'){
     note = await nxPrompt(decision === 'REJECTED' ? 'Reason for rejection?' : 'What would you like to ask?',
