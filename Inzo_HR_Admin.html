@@ -846,6 +846,17 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 
 <!-- ================= LEAVES ================= -->
 <div class="page" id="page-leaves">
+  <div class="card mb-4" id="lxCard" style="border:1.5px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#ffffff)">
+    <h3 class="display font-bold mt-0 mb-1" style="font-size:15px"><i class="fa-solid fa-comments-question" style="color:#4338ca"></i> Leave Explainer <span class="text-[10px] font-normal" style="color:var(--muted)">ask who got which leave and why, or who did not and why — answered from attendance, requests, approvals and payroll</span></h3>
+    <div class="flex gap-2 flex-wrap items-end mt-2">
+      <div style="flex:2;min-width:260px"><label class="lbl">Ask a question</label><input id="lxQ" class="inp" placeholder='e.g. "ZM02067 November — why no leave?"  or  "Hemant Kumar Yadav Nov 2026"  or  "who did not get leave in November"'></div>
+      <div style="min-width:220px"><label class="lbl">or pick employee</label><input id="lxEmp" class="inp" list="lxEmpDL" placeholder="Code or name"><datalist id="lxEmpDL"></datalist></div>
+      <div><label class="lbl">Month</label><input id="lxMonth" type="month" class="inp"></div>
+      <button id="lxAskBtn" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Explain</button>
+      <button id="lxAllBtn" class="btn btn-ghost"><i class="fa-solid fa-list-check"></i> Whole month: who got / who did not</button>
+    </div>
+    <div id="lxOut" class="mt-3"></div>
+  </div>
   <div class="card hidden mb-4" id="lvConflictCard" style="border:1.5px solid #fde68a;background:linear-gradient(135deg,#fffbeb,#ffffff)">
     <h3 class="display font-bold mt-0 mb-1" style="font-size:14px"><i class="fa-solid fa-triangle-exclamation" style="color:#d97706"></i> Leave–Attendance Conflicts <span class="chip" style="background:#fef3c7;color:#92400e" id="lvConflictCnt">0</span></h3>
     <p class="text-xs mt-0 mb-2" style="color:var(--muted)">A punch was found on an approved leave day — the employee came to work. Cancel the leave so the balance is restored (the day is paid as present anyway).</p>
@@ -14557,6 +14568,7 @@ async function fdTrack(id){
 }
 
 async function loadLeaves(){
+  try{ lxFillEmp(); }catch(e){}
   checkLeaveConflicts();
   loadPaidLeaveGrants();
   try{
@@ -18097,6 +18109,288 @@ if($('clCsvBtn')) $('clCsvBtn').addEventListener('click', () => {
   });
   dlText('Change_Log_' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
 });
+
+/* ===== Leave Explainer — plain answers: who got which leave and why, who did not and why ===== */
+const LX_TYPE = { CL:'Casual Leave', SL:'Sick Leave', EL:'Earned Leave', ML:'Maternity Leave', PL:'Paternity Leave', LWP:'Leave Without Pay' };
+const LX_MON = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
+function lxFmtD(iso){ if(!iso) return ''; const d = new Date(String(iso).slice(0,10) + 'T00:00:00'); return isNaN(d) ? String(iso) : d.toLocaleDateString('en-IN', { day:'2-digit', month:'short', weekday:'short' }); }
+function lxFmtTs(ts){ if(!ts) return ''; const d = new Date(ts); return isNaN(d) ? String(ts) : d.toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata' }); }
+function lxIsoAdd(iso, n){ const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function lxEmpOf(code){ return EMP.find(e => String(e['Employee code']).toUpperCase() === String(code).toUpperCase()) || null; }
+// Parse a free-text question: employee code or name, and a month
+function lxParseQuestion(q){
+  q = String(q || '').trim();
+  const out = { code: '', ym: '', overview: false };
+  const mc = q.match(/\b([A-Z]{2}\d{5})\b/i); if(mc) out.code = mc[1].toUpperCase();
+  const my = q.match(/\b(20\d{2})[-\/](\d{1,2})\b/) || q.match(/\b(\d{1,2})[-\/](20\d{2})\b/);
+  if(my){ const a = Number(my[1]), b = Number(my[2]); const y = a > 1900 ? a : b, m = a > 1900 ? b : a; if(m >= 1 && m <= 12) out.ym = y + '-' + String(m).padStart(2,'0'); }
+  if(!out.ym){
+    const words = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/);
+    const mi = words.findIndex(w => LX_MON[w]);
+    if(mi >= 0){ const yr = (q.match(/\b(20\d{2})\b/) || [])[1]; const y = yr ? Number(yr) : new Date().getFullYear(); out.ym = y + '-' + String(LX_MON[words[mi]]).padStart(2,'0'); }
+    else if(/\b(last|pichle|pichhle|previous)\b/.test(q.toLowerCase())){ const d = new Date(); d.setMonth(d.getMonth() - 1); out.ym = d.toISOString().slice(0,7); }
+  }
+  if(!out.code){
+    const ql = q.toLowerCase().replace(/[^a-z\s]/g, ' ');
+    let best = null, bestLen = 0;
+    EMP.forEach(e => {
+      const nm = String(e.Name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim();
+      if(!nm) return;
+      const parts = nm.split(/\s+/).filter(Boolean);
+      if(parts.every(p => new RegExp('\\b' + p + '\\b').test(ql)) && nm.length > bestLen){ best = e; bestLen = nm.length; }
+    });
+    if(!best){ // first name + any surname word
+      EMP.forEach(e => {
+        const parts = String(e.Name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+        if(parts.length >= 2 && parts.filter(p => p.length > 2 && new RegExp('\\b' + p + '\\b').test(ql)).length >= 2 && parts.join(' ').length > bestLen){ best = e; bestLen = parts.join(' ').length; }
+      });
+    }
+    if(best) out.code = String(best['Employee code']).toUpperCase();
+  }
+  if(!out.code && /\b(kisko|kis\s*kis|who|sabko|everyone|all|list|kaun\s*kaun|kitno)\b/i.test(q)) out.overview = true;
+  return out;
+}
+// Core: gather everything for one employee + month and classify every day the way payroll does
+async function lxGather(code, ym){
+  code = String(code).toUpperCase();
+  const first = ym + '-01', last = _lastDay(ym);
+  const e = lxEmpOf(code) || {}; const p = PROFILES[code] || {};
+  const [attRes, lvRes, reqRes, fdRes, grRes, slipRes] = await Promise.all([
+    sb.from('attendance').select('date, in_time, out_time, total_hours, is_late').eq('employee_code', code).gte('date', first).lte('date', last),
+    sb.from('leaves').select('*').eq('employee_code', code).lte('from_date', last).gte('to_date', first).order('from_date'),
+    sb.from('ess_att_requests').select('*').eq('employee_code', code).gte('date', first).lte('date', last).order('date'),
+    sb.from('field_duty_logs').select('date').eq('employee_code', code).gte('date', first).lte('date', last),
+    sb.from('paid_leave_grants').select('*').eq('employee_code', code).gte('date', first).lte('date', last),
+    sb.from('payslips').select('net_pay, data').eq('employee_code', code).eq('month', ym).limit(1)
+  ]);
+  const att = {}; (attRes.data || []).forEach(r => { att[String(r.date).slice(0,10)] = r; });
+  const { dayMeta } = buildDayStatus(ym, []);
+  const metaMap = {}; dayMeta.forEach(x => metaMap[x.iso] = x);
+  const leaves = lvRes.data || [], reqs = reqRes.data || [], grants = grRes.data || [];
+  const fdPunch = new Set((fdRes.data || []).map(x => String(x.date).slice(0,10)));
+  const slip = (slipRes.data && slipRes.data[0]) || null;
+  const isStaff = String(p.category || 'WORKER').toUpperCase() === 'STAFF';
+  const today = todayISO(), waive = nxHalfWaiveSet(), SHORT = nxShortDayHrs();
+  const doj = String(e.DOJ || p.doj || '').slice(0,10), exitD = String(p.exit_date || '').slice(0,10);
+  const validD = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const inEmp = iso => !(validD(doj) && iso < doj) && !(validD(exitD) && iso > exitD);
+  // leave per day (any status) — approved first in priority
+  const lvByDay = {};
+  leaves.forEach(L => {
+    let iso = String(L.from_date).slice(0,10); const to = String(L.to_date).slice(0,10);
+    while(iso <= to){ if(iso.startsWith(ym)){ (lvByDay[iso] = lvByDay[iso] || []).push(L); } iso = lxIsoAdd(iso, 1); }
+  });
+  const reqByDay = {}; reqs.forEach(r => { (reqByDay[String(r.date).slice(0,10)] = reqByDay[String(r.date).slice(0,10)] || []).push(r); });
+  const grantByDay = {}; grants.forEach(g => { grantByDay[String(g.date).slice(0,10)] = g; });
+  const apr = s => String(s || '').toUpperCase() === 'APPROVED';
+  const who = L => L.approved_by || L.l2_by || L.l1_by || '';
+  const when = L => L.decided_at || L.l2_at || L.l1_at || '';
+  const days = []; let leaveRaw = 0, shortCnt = 0, absent = 0, pending = 0, present = 0, extra = 0;
+  dayMeta.forEach(x => {
+    const iso = x.iso, r = att[iso], lv = lvByDay[iso] || [], rq = reqByDay[iso] || [];
+    const row = { iso, off: x.isWO || x.isH, kind: '', paid: null, why: '', leaveUnit: 0 };
+    const apprLv = lv.find(L => apr(L.status)), pendLv = lv.find(L => /PENDING|WAIT|L1|L2/i.test(String(L.status || '')) && !apr(L.status) && !/REJECT|CANCEL/i.test(String(L.status || ''))), rejLv = lv.find(L => /REJECT|CANCEL/i.test(String(L.status || '')));
+    const gate = rq.find(q => apr(q.status) && /^GATE_/.test(q.req_type));
+    const wfh = rq.find(q => apr(q.status) && q.req_type === 'WFH');
+    const field = rq.find(q => apr(q.status) && q.req_type === 'FIELD');
+    const pendReq = rq.find(q => /PENDING/i.test(String(q.status || '')) && /WFH|FIELD/.test(q.req_type));
+    const rejReq = rq.find(q => /REJECT/i.test(String(q.status || '')) && /WFH|FIELD/.test(q.req_type));
+    if(x.isWO || x.isH){
+      row.kind = x.isH ? 'Holiday' : 'Weekly off'; row.paid = true;
+      row.why = (x.isH ? 'Holiday' : 'Weekly off') + (r ? ' — came to work (punch found)' : apprLv ? ' — leave applied on an off day is not counted and not needed' : '');
+      days.push(row); return;
+    }
+    if(iso > today){ row.kind = 'Future'; row.why = 'Date has not come yet'; days.push(row); return; }
+    if(!inEmp(iso)){ row.kind = iso < doj ? 'Before joining' : 'After exit'; row.paid = false; row.why = iso < doj ? 'Joined on ' + lxFmtD(doj) + ' — not on the rolls this day' : 'Exit date ' + lxFmtD(exitD) + ' — not on the rolls this day'; days.push(row); return; }
+    if(r){
+      const hrsKnown = !!(r.in_time && r.out_time), wh = hrsKnown ? nxWorkedHrs(r) : 0;
+      if(SHORT > 0 && hrsKnown && wh > 0 && wh < SHORT && !gate && !field && !waive.has(iso)){
+        row.kind = 'Short day'; row.leaveUnit = 1; shortCnt++;
+        row.why = 'Punched in ' + String(r.in_time || '').slice(0,5) + ' and out ' + String(r.out_time || '').slice(0,5) + ' — only ' + wh.toFixed(1) + ' h worked (under ' + SHORT + ' h), no gate pass → the day is counted as a leave day, not present';
+      } else {
+        row.kind = 'Present'; row.paid = true; present++;
+        row.why = 'Punch found' + (hrsKnown ? ' (' + String(r.in_time || '').slice(0,5) + ' – ' + String(r.out_time || '').slice(0,5) + ', ' + wh.toFixed(1) + ' h)' : ' (OUT punch missing — hours unknown)') + (gate ? '; gate pass approved' : '') + (apprLv ? '. Leave was also approved for this day but the employee came to work, so the day is paid as present and the leave is not used' : '');
+      }
+      days.push(row); return;
+    }
+    if(wfh){ row.kind = 'Work from home'; row.paid = true; present++; row.why = 'WFH approved by ' + (wfh.approved_by || 'manager') + (wfh.decided_at ? ' on ' + lxFmtTs(wfh.decided_at) : '') + ' — paid like a present day, no punch needed'; days.push(row); return; }
+    if(field){
+      if(fdPunch.has(iso)){ row.kind = 'Field duty'; row.paid = true; present++; row.why = 'On-duty (field) approved by ' + (field.approved_by || 'manager') + ' and the field punch (GPS + selfie) was done — paid working day'; }
+      else { row.kind = 'Field duty — no punch'; row.paid = false; row.why = 'On-duty (field) was approved by ' + (field.approved_by || 'manager') + ' but no field punch and no kiosk punch were made that day → not paid (no absence penalty either). Rule: approval alone does not mark present; the START / ARRIVE / END punch must be done from the portal'; }
+      days.push(row); return;
+    }
+    if(apprLv){
+      const t = String(apprLv.leave_type || '').toUpperCase();
+      if(t === 'LWP'){ row.kind = 'Leave without pay'; row.paid = false; row.why = 'LWP approved by ' + who(apprLv) + (when(apprLv) ? ' on ' + lxFmtTs(when(apprLv)) : '') + ' — unpaid by definition, no absence penalty'; }
+      else { row.kind = (LX_TYPE[t] || t) + (Number(apprLv.days) === 0.5 ? ' (half day)' : ''); row.leaveUnit = Number(apprLv.days) === 0.5 ? 0.5 : 1; row.lv = apprLv; row.why = 'Approved by ' + (who(apprLv) || 'HR') + (when(apprLv) ? ' on ' + lxFmtTs(when(apprLv)) : '') + (apprLv.reason ? ' · reason given: "' + apprLv.reason + '"' : '') + (apprLv.admin_note ? ' · note: "' + apprLv.admin_note + '"' : ''); }
+      days.push(row); return;
+    }
+    if(pendLv){ row.kind = 'Leave request pending'; row.paid = false; pending++; row.why = (LX_TYPE[String(pendLv.leave_type).toUpperCase()] || pendLv.leave_type) + ' applied on ' + lxFmtTs(pendLv.created_at) + ' (status ' + pendLv.status + ') — not decided yet, so payroll treats the day as absent until it is approved'; days.push(row); return; }
+    if(rejLv){ row.kind = 'Leave rejected'; row.paid = false; absent++; row.why = (LX_TYPE[String(rejLv.leave_type).toUpperCase()] || rejLv.leave_type) + ' request was ' + String(rejLv.status).toLowerCase() + (who(rejLv) ? ' by ' + who(rejLv) : '') + (when(rejLv) ? ' on ' + lxFmtTs(when(rejLv)) : '') + (rejLv.admin_note ? ' — note: "' + rejLv.admin_note + '"' : '') + ' → day stays unpaid (absent)'; days.push(row); return; }
+    if(pendReq){ row.kind = pendReq.req_type + ' request pending'; row.paid = false; pending++; row.why = pendReq.req_type + ' request raised on ' + lxFmtTs(pendReq.created_at) + ' is still pending — counts as absent until approved'; days.push(row); return; }
+    if(rejReq){ row.kind = 'Absent'; row.paid = false; absent++; row.why = rejReq.req_type + ' request rejected' + (rejReq.approved_by ? ' by ' + rejReq.approved_by : '') + (rejReq.reject_reason ? ': "' + rejReq.reject_reason + '"' : '') + ' → no punch, no leave → unpaid'; days.push(row); return; }
+    row.kind = 'Absent'; row.paid = false; absent++;
+    row.why = 'No punch, no leave request, no approved WFH / field duty → unpaid (loss of pay). To be paid, a leave had to be applied and approved';
+    days.push(row);
+  });
+  // paid-leave allowance and allocation (same as payroll: STAFF 1 + extra grants on unpunched days, WORKER 0)
+  grants.forEach(g => { const iso = String(g.date).slice(0,10); const d = days.find(x => x.iso === iso); if(isStaff && d && d.kind !== 'Present' && d.kind !== 'Work from home' && d.kind !== 'Field duty') extra += Number(g.days) || 1; });
+  const allow = (isStaff ? 1 : 0) + extra;
+  let used = 0;
+  days.forEach(d => {
+    if(!d.leaveUnit) return;
+    leaveRaw += d.leaveUnit;
+    if(used + d.leaveUnit <= allow + 1e-9){ used += d.leaveUnit; d.paid = true; d.why += ' → PAID (counted in the monthly paid-leave allowance)'; }
+    else if(used < allow){ const part = allow - used; used = allow; d.paid = 'partial'; d.why += ' → ' + part + ' day paid, ' + (d.leaveUnit - part) + ' unpaid (allowance exhausted)'; }
+    else { d.paid = false; d.why += isStaff ? ' → UNPAID (LOP): the ' + allow + ' paid leave of this month ' + (allow === 1 ? 'was' : 'were') + ' already used earlier in the month' : ' → UNPAID (LOP): WORKER category has no paid leave — every leave day is deducted even when approved'; }
+  });
+  return { code, name: e.Name || code, dept: e.DEPARTMENT || '', desig: e.DESIGNATION || '', status: e.Status || '', isStaff, allow, extra, used: Math.min(used, allow), leaveRaw, lop: +(leaveRaw - Math.min(used, allow)).toFixed(1), shortCnt, absent, pending, present, days, leaves, reqs, grants, slip, ym, doj };
+}
+function lxBadge(paid){ return paid === true ? '<span class="chip" style="background:#dcfce7;color:#166534">Paid</span>' : paid === 'partial' ? '<span class="chip" style="background:#fef3c7;color:#92400e">Part paid</span>' : paid === false ? '<span class="chip" style="background:#fee2e2;color:#991b1b">Not paid</span>' : '<span class="chip" style="background:#f1f5f9;color:#64748b">—</span>'; }
+async function lxExplain(code, ym){
+  const box = $('lxOut'); box.innerHTML = '<div class="text-xs" style="color:var(--muted)"><div class="loader-ring" style="display:inline-block"></div> Checking attendance, leave requests, approvals and payroll…</div>';
+  try{
+    const g = await lxGather(code, ym);
+    const monLabel = new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month:'long', year:'numeric' });
+    const got = g.days.filter(d => d.leaveUnit && (d.paid === true || d.paid === 'partial'));
+    const notPaidLeave = g.days.filter(d => d.leaveUnit && d.paid === false);
+    const absentDays = g.days.filter(d => (d.kind === 'Absent' || d.kind === 'Leave rejected' || d.kind === 'Field duty — no punch' || d.kind === 'Leave without pay') && d.paid === false);
+    const pendDays = g.days.filter(d => /pending/i.test(d.kind));
+    const li = arr => arr.map(d => `<li><b>${esc(lxFmtD(d.iso))}</b> — ${esc(d.kind)}. ${esc(d.why)}</li>`).join('');
+    let answer = `<div class="p-3 rounded mb-3" style="background:var(--brand-soft);line-height:1.6">
+      <div class="font-bold" style="font-size:15px">${esc(g.name)} <span style="color:var(--muted);font-weight:400">(${esc(g.code)} · ${esc(g.desig)}${g.dept ? ' · ' + esc(g.dept) : ''})</span> — ${esc(monLabel)}</div>
+      <div class="mt-1"><b>Rule for this employee:</b> ${g.isStaff ? `STAFF category → <b>1 paid leave</b> in the month${g.extra ? ' <b>+ ' + g.extra + ' extra</b> granted by a super admin (paid_leave_grants)' : ''}. Any further leave in the same month is unpaid, even if approved. No balance, no carry-forward.` : `WORKER category → <b>no paid leave</b>. Every leave day is unpaid (loss of pay) even when it is approved; approval only removes the "absent without informing" mark.`}</div>
+      <div class="mt-1"><b>Leave received (paid):</b> ${got.length ? got.map(d => lxFmtD(d.iso) + (d.lv ? ' (' + (LX_TYPE[String(d.lv.leave_type).toUpperCase()] || d.lv.leave_type) + ')' : ' (short day counted as leave)')).join(', ') : 'none this month'}${g.allow ? ' — used <b>' + g.used + ' of ' + g.allow + '</b>' : ''}.</div>
+      <div class="mt-1"><b>Leave / absence NOT paid:</b> ${(notPaidLeave.length + absentDays.length) ? notPaidLeave.concat(absentDays).sort((a,b) => a.iso.localeCompare(b.iso)).map(d => lxFmtD(d.iso)).join(', ') + ' — <b>' + (notPaidLeave.length + absentDays.length) + ' day(s)</b> of pay lost (see the reasons below)' : 'none'}.</div>
+      ${pendDays.length ? `<div class="mt-1" style="color:#92400e"><b>Still pending:</b> ${pendDays.map(d => lxFmtD(d.iso)).join(', ')} — a decision is awaited; these days count as absent until approved.</div>` : ''}
+      <div class="mt-1" style="color:var(--muted)">Present ${g.present} · leave counted ${g.leaveRaw}${g.shortCnt ? ' (incl. ' + g.shortCnt + ' short day' + (g.shortCnt > 1 ? 's' : '') + ')' : ''} · absent ${g.absent} · pending ${g.pending}</div>
+    </div>`;
+    if(got.length) answer += `<h4 class="font-bold mt-3 mb-1" style="color:#166534"><i class="fa-solid fa-circle-check"></i> Why these days were paid</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(got)}</ul>`;
+    if(notPaidLeave.length || absentDays.length) answer += `<h4 class="font-bold mt-3 mb-1" style="color:#991b1b"><i class="fa-solid fa-circle-xmark"></i> Why these days were not paid</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(notPaidLeave.concat(absentDays).sort((a,b) => a.iso.localeCompare(b.iso)))}</ul>`;
+    if(pendDays.length) answer += `<h4 class="font-bold mt-3 mb-1" style="color:#92400e"><i class="fa-solid fa-hourglass-half"></i> Waiting for a decision</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(pendDays)}</ul>`;
+    // requests table
+    if(g.leaves.length || g.reqs.length){
+      answer += `<h4 class="font-bold mt-3 mb-1">All requests in ${esc(monLabel)}</h4><div style="overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Reason given</th><th>Status</th><th>Decided by</th><th>Note</th></tr></thead><tbody>` +
+        g.leaves.map(L => `<tr><td>${esc(LX_TYPE[String(L.leave_type).toUpperCase()] || L.leave_type)}${L.is_emergency ? ' <span class="chip" style="background:#fee2e2;color:#991b1b;font-size:9px">EMERGENCY</span>' : ''}</td><td class="text-xs">${esc(lxFmtD(L.from_date))}${L.to_date !== L.from_date ? ' → ' + esc(lxFmtD(L.to_date)) : ''}</td><td>${esc(L.days)}</td><td class="text-xs">${esc(L.reason || '')}</td><td>${esc(L.status)}</td><td class="text-xs">${esc(L.approved_by || L.l2_by || L.l1_by || '')}${(L.decided_at || L.l2_at || L.l1_at) ? '<div style="color:var(--muted)">' + esc(lxFmtTs(L.decided_at || L.l2_at || L.l1_at)) + '</div>' : ''}</td><td class="text-xs">${esc(L.admin_note || L.l2_note || L.l1_note || '')}</td></tr>`).join('') +
+        g.reqs.map(q => `<tr><td>${esc(q.req_type)}</td><td class="text-xs">${esc(lxFmtD(q.date))}</td><td>1</td><td class="text-xs">${esc(q.reason || q.gp_purpose || '')}</td><td>${esc(q.status)}</td><td class="text-xs">${esc(q.approved_by || '')}${q.decided_at ? '<div style="color:var(--muted)">' + esc(lxFmtTs(q.decided_at)) + '</div>' : ''}</td><td class="text-xs">${esc(q.reject_reason || '')}</td></tr>`).join('') + '</tbody></table></div>';
+    }
+    // payslip cross-check
+    if(g.slip && g.slip.data){
+      const d = g.slip.data;
+      answer += `<div class="p-3 rounded mt-3 text-sm" style="background:#f8fafc;border:1px solid var(--line)"><b>Payroll for ${esc(monLabel)}${d.finalizedAt ? ' (finalized ' + esc(lxFmtTs(d.finalizedAt)) + ')' : ''}:</b> paid days <b>${esc(d.paidDays)}</b> · present ${esc(d.present)} · paid leave ${esc(d.leaveDays)}${d.lopLeave ? ' · leave beyond allowance (unpaid) ' + esc(d.lopLeave) : ''}${d.unauthAbs ? ' · absent without approval ' + esc(d.unauthAbs) : ''}${d.lateLOP ? ' · late deduction ' + esc(d.lateLOP) + ' day' : ''} · net ₹${Number(g.slip.net_pay || d.net || 0).toLocaleString('en-IN')}.${d.manualNote ? '<div class="mt-1" style="color:#92400e"><b>Manual adjustment recorded on the payslip:</b> ' + esc(d.manualNote) + '</div>' : ''}${(Number(d.leaveDays) !== Number(g.used)) ? '<div class="mt-1" style="color:#92400e">Note: the payslip counts ' + esc(d.leaveDays) + ' paid leave while the current records give ' + g.used + ' — a request was decided, or attendance corrected, after payroll was run.</div>' : ''}</div>`;
+    } else answer += `<div class="text-xs mt-3" style="color:var(--muted)">Payroll for ${esc(monLabel)} has not been run for this employee yet — the above is based on live attendance and requests.</div>`;
+    // day-wise
+    answer += `<details class="mt-3"><summary class="text-sm font-bold" style="cursor:pointer">Day-by-day record (${g.days.length} days)</summary><div style="overflow:auto;max-height:420px"><table class="tbl" style="width:100%"><thead><tr><th>Date</th><th>What happened</th><th>Paid?</th><th>Why</th></tr></thead><tbody>` +
+      g.days.map(d => `<tr style="${d.off ? 'opacity:.6' : ''}"><td class="text-xs" style="white-space:nowrap">${esc(lxFmtD(d.iso))}</td><td class="text-xs">${esc(d.kind)}</td><td>${lxBadge(d.paid)}</td><td class="text-xs">${esc(d.why)}</td></tr>`).join('') + '</tbody></table></div></details>';
+    box.innerHTML = answer;
+  }catch(err){ box.innerHTML = `<div class="text-sm" style="color:var(--bad)">Could not build the explanation: ${esc(err.message)}</div>`; }
+}
+// Whole-month overview: who got paid leave, who lost pay, and why — one line each
+async function lxOverview(ym){
+  const box = $('lxOut'); box.innerHTML = '<div class="text-xs" style="color:var(--muted)"><div class="loader-ring" style="display:inline-block"></div> Reviewing every employee for the month — this takes a few seconds…</div>';
+  try{
+    const first = ym + '-01', last = _lastDay(ym);
+    const attAll = [];
+    for(let pf = 0; pf < 20000; pf += 1000){
+      const { data: pg, error: pe } = await sb.from('attendance').select('employee_code, date, in_time, out_time, total_hours').gte('date', first).lte('date', last).order('date').order('employee_code').range(pf, pf + 999);
+      if(pe) throw pe;
+      attAll.push(...(pg || []));
+      if(!pg || pg.length < 1000) break;
+    }
+    const attRes = { data: attAll };
+    const [lvRes, reqRes, fdRes, grRes] = await Promise.all([
+      sb.from('leaves').select('*').lte('from_date', last).gte('to_date', first),
+      sb.from('ess_att_requests').select('employee_code, date, req_type, status, approved_by, decided_at, reject_reason').gte('date', first).lte('date', last).in('req_type', ['WFH', 'FIELD', 'GATE_SL', 'GATE_HD']),
+      sb.from('field_duty_logs').select('employee_code, date').gte('date', first).lte('date', last),
+      sb.from('paid_leave_grants').select('*').gte('date', first).lte('date', last)
+    ]);
+    const { dayMeta } = buildDayStatus(ym, []);
+    const today = todayISO(), waive = nxHalfWaiveSet(), SHORT = nxShortDayHrs();
+    const by = (rows, k) => { const m = {}; (rows || []).forEach(r => { const c = String(r[k] || '').toUpperCase(); (m[c] = m[c] || []).push(r); }); return m; };
+    const attBy = by(attRes.data, 'employee_code'), lvBy = by(lvRes.data, 'employee_code'), rqBy = by(reqRes.data, 'employee_code'), fdBy = by(fdRes.data, 'employee_code'), grBy = by(grRes.data, 'employee_code');
+    const codes = new Set(EMP.filter(e => String(e.Status).toUpperCase() === 'ACTIVE').map(e => String(e['Employee code']).toUpperCase()));
+    Object.keys(lvBy).forEach(c => codes.add(c)); Object.keys(attBy).forEach(c => codes.add(c));
+    const apr = s => String(s || '').toUpperCase() === 'APPROVED';
+    const rows = [];
+    codes.forEach(code => {
+      const e = lxEmpOf(code); if(!e) return; const p = PROFILES[code] || {};
+      if(String(p.employment_type || '').toUpperCase().includes('CONTRACT')) return;
+      const isStaff = String(p.category || 'WORKER').toUpperCase() === 'STAFF';
+      const att = {}; (attBy[code] || []).forEach(r => att[String(r.date).slice(0,10)] = r);
+      const lvs = lvBy[code] || [], rqs = rqBy[code] || [], fd = new Set((fdBy[code] || []).map(x => String(x.date).slice(0,10)));
+      const doj = String(e.DOJ || p.doj || '').slice(0,10), exitD = String(p.exit_date || '').slice(0,10);
+      const inEmp = iso => !(/^\d{4}-\d{2}-\d{2}$/.test(doj) && iso < doj) && !(/^\d{4}-\d{2}-\d{2}$/.test(exitD) && iso > exitD);
+      const lvDay = {}; lvs.forEach(L => { let iso = String(L.from_date).slice(0,10); const to = String(L.to_date).slice(0,10); while(iso <= to){ if(iso.startsWith(ym)) (lvDay[iso] = lvDay[iso] || []).push(L); iso = lxIsoAdd(iso, 1); } });
+      const rqDay = {}; rqs.forEach(q => (rqDay[String(q.date).slice(0,10)] = rqDay[String(q.date).slice(0,10)] || []).push(q));
+      let extra = 0; (grBy[code] || []).forEach(g => { const iso = String(g.date).slice(0,10); if(isStaff && !att[iso]) extra += Number(g.days) || 1; });
+      const allow = (isStaff ? 1 : 0) + extra;
+      const leaveDays = [], absentDays = [], pendDays = [], rejDays = [], lwpDays = [];
+      dayMeta.forEach(x => {
+        const iso = x.iso; if(x.isWO || x.isH || iso > today || !inEmp(iso)) return;
+        const r = att[iso], lv = lvDay[iso] || [], rq = rqDay[iso] || [];
+        const gate = rq.some(q => apr(q.status) && /^GATE_/.test(q.req_type)), wfh = rq.some(q => apr(q.status) && q.req_type === 'WFH'), field = rq.find(q => apr(q.status) && q.req_type === 'FIELD');
+        if(r){ const hk = !!(r.in_time && r.out_time), wh = hk ? nxWorkedHrs(r) : 0; if(SHORT > 0 && hk && wh > 0 && wh < SHORT && !gate && !field && !waive.has(iso)) leaveDays.push({ iso, unit: 1, what: 'short day (' + wh.toFixed(1) + ' h)' }); return; }
+        if(wfh) return;
+        if(field){ if(!fd.has(iso)) absentDays.push({ iso, why: 'field duty approved but no punch' }); return; }
+        const a = lv.find(L => apr(L.status));
+        if(a){ if(String(a.leave_type).toUpperCase() === 'LWP') lwpDays.push({ iso }); else leaveDays.push({ iso, unit: Number(a.days) === 0.5 ? 0.5 : 1, what: (LX_TYPE[String(a.leave_type).toUpperCase()] || a.leave_type) + ' approved by ' + (a.approved_by || a.l2_by || a.l1_by || 'HR') }); return; }
+        const pd = lv.find(L => !/REJECT|CANCEL/i.test(String(L.status || ''))) || rq.find(q => /PENDING/i.test(String(q.status || '')) && /WFH|FIELD/.test(q.req_type));
+        if(pd){ pendDays.push({ iso }); return; }
+        const rj = lv.find(L => /REJECT|CANCEL/i.test(String(L.status || '')));
+        if(rj){ rejDays.push({ iso, why: (LX_TYPE[String(rj.leave_type).toUpperCase()] || rj.leave_type) + ' ' + String(rj.status).toLowerCase() + (rj.approved_by ? ' by ' + rj.approved_by : '') + (rj.admin_note ? ' — "' + rj.admin_note + '"' : '') }); return; }
+        absentDays.push({ iso, why: 'no punch, no request' });
+      });
+      if(!leaveDays.length && !absentDays.length && !pendDays.length && !rejDays.length && !lwpDays.length) return;
+      let used = 0; const paidL = [], lopL = [];
+      leaveDays.forEach(d => { if(used + d.unit <= allow + 1e-9){ used += d.unit; paidL.push(d); } else lopL.push(d); });
+      const gotTxt = paidL.length ? paidL.map(d => lxFmtD(d.iso) + ' — ' + d.what).join('; ') : (leaveDays.length ? 'none' : '—');
+      const gotWhy = paidL.length ? (isStaff ? 'STAFF: first ' + allow + ' leave day' + (allow > 1 ? 's' : '') + ' of the month ' + (allow > 1 ? 'are' : 'is') + ' paid' : '') : (leaveDays.length ? (isStaff ? 'allowance already used' : 'WORKER: no paid leave') : (isStaff ? 'no leave taken — paid leave lapses at month end' : 'WORKER: no paid leave'));
+      const lost = lopL.map(d => ({ iso: d.iso, why: d.what + (isStaff ? ' — beyond the monthly paid leave (allowance used)' : ' — WORKER category, approved leave is still unpaid') }))
+        .concat(lwpDays.map(d => ({ iso: d.iso, why: 'Leave Without Pay approved — unpaid by definition' })))
+        .concat(rejDays, absentDays).sort((a, b) => a.iso.localeCompare(b.iso));
+      rows.push({ code, name: e.Name, cat: isStaff ? 'STAFF' : 'WORKER', dept: e.DEPARTMENT || '', allow, used, got: gotTxt, gotWhy, lostN: lost.length, lost: lost.map(d => lxFmtD(d.iso) + ' — ' + d.why).join('; '), pending: pendDays.map(d => lxFmtD(d.iso)).join(', ') });
+    });
+    rows.sort((a, b) => (b.lostN - a.lostN) || a.name.localeCompare(b.name));
+    window._lxOverviewRows = rows;
+    const monLabel = new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month:'long', year:'numeric' });
+    const gotN = rows.filter(r => r.used > 0).length, lostN = rows.filter(r => r.lostN > 0).length, pendN = rows.filter(r => r.pending).length;
+    box.innerHTML = `<div class="p-3 rounded mb-3" style="background:var(--brand-soft);line-height:1.6"><b>${esc(monLabel)} — leave overview.</b> ${rows.length} employees had a leave, absence or request this month: <b>${gotN}</b> received a paid leave, <b>${lostN}</b> lost pay for at least one day, <b>${pendN}</b> have a request still pending. Employees who were present every working day are not listed. Contract workers are not included. <button class="btn btn-ghost btn-sm ml-2" id="lxCsvBtn"><i class="fa-solid fa-file-csv"></i> Export CSV</button></div>
+      <div style="overflow:auto;max-height:560px"><table class="tbl" style="width:100%"><thead><tr><th>Employee</th><th>Category</th><th>Paid leave received</th><th>Why</th><th>Days not paid</th><th>Why not</th><th>Pending</th><th></th></tr></thead><tbody>` +
+      rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="text-xs" style="color:var(--muted)">${esc(r.code)} · ${esc(r.dept)}</div></td><td class="text-xs">${esc(r.cat)}${r.allow > 1 ? '<div style="color:var(--muted)">allowance ' + r.allow + '</div>' : ''}</td><td class="text-xs" style="color:#166534">${esc(r.got)}</td><td class="text-xs">${esc(r.gotWhy)}</td><td class="text-xs" style="color:#991b1b;font-weight:700">${r.lostN || '—'}</td><td class="text-xs" style="max-width:380px">${esc(r.lost || '—')}</td><td class="text-xs" style="color:#92400e">${esc(r.pending || '—')}</td><td><button class="btn btn-ghost btn-sm" data-act="lx-open" data-code="${esc(r.code)}" title="Full explanation"><i class="fa-solid fa-magnifying-glass"></i></button></td></tr>`).join('') + '</tbody></table></div>';
+  }catch(err){ box.innerHTML = `<div class="text-sm" style="color:var(--bad)">Could not build the overview: ${esc(err.message)}</div>`; }
+}
+function lxRun(){
+  const q = $('lxQ').value.trim();
+  const parsed = lxParseQuestion(q);
+  const code = (($('lxEmp').value.match(/[A-Z]{2}\d{5}/i) || [])[0] || parsed.code || '').toUpperCase();
+  const ym = $('lxMonth').value || parsed.ym || ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7);
+  if(parsed.ym && !$('lxMonth').value) $('lxMonth').value = parsed.ym;
+  if(!code){
+    if(parsed.overview || !q) return lxOverview(ym);
+    return notify('Could not identify the employee. Type the employee code (e.g. ZM01306) or the full name, or pick from the list.', 'error');
+  }
+  if(!lxEmpOf(code)) return notify('No employee with code ' + code, 'error');
+  lxExplain(code, ym);
+}
+if($('lxAskBtn')) $('lxAskBtn').addEventListener('click', lxRun);
+if($('lxAllBtn')) $('lxAllBtn').addEventListener('click', () => lxOverview($('lxMonth').value || ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7)));
+if($('lxQ')) $('lxQ').addEventListener('keydown', e => { if(e.key === 'Enter') lxRun(); });
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-act="lx-open"]');
+  if(el){ $('lxEmp').value = el.dataset.code; lxExplain(el.dataset.code, $('lxMonth').value || ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7)); $('lxOut').scrollIntoView({ behavior:'smooth', block:'start' }); }
+  if(e.target.closest && e.target.closest('#lxCsvBtn')){
+    const rows = window._lxOverviewRows || []; if(!rows.length) return;
+    const qq = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [['Employee code', 'Name', 'Department', 'Category', 'Paid leave allowance', 'Paid leave used', 'Paid leave received', 'Why', 'Days not paid', 'Why not', 'Pending'].join(',')]
+      .concat(rows.map(r => [r.code, r.name, r.dept, r.cat, r.allow, r.used, r.got, r.gotWhy, r.lostN, r.lost, r.pending].map(qq).join(',')));
+    dlText('Leave_Overview_' + ($('lxMonth').value || '') + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+  }
+});
+function lxFillEmp(){
+  const dl = $('lxEmpDL'); if(!dl) return;
+  dl.innerHTML = EMP.map(e => `<option value="${esc(e['Employee code'])} — ${esc(e.Name)}"></option>`).join('');
+  if($('lxMonth') && !$('lxMonth').value) $('lxMonth').value = ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7);
+}
 
 function dlText(name, content, mime){
   const a = document.createElement('a');
