@@ -1967,6 +1967,22 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
     </div>
     <div id="rmbInfo" class="text-xs mt-2" style="color:var(--muted)"></div>
   </div>
+  <div class="card mb-4" id="polCard">
+    <h3 class="display font-bold mt-0 mb-1"><i class="fa-solid fa-book-open" style="color:var(--brand)"></i> HR Policies &amp; Documents <span class="text-[10px] font-normal" style="color:var(--muted)">shown to every employee in the Employee Portal under "HR Policies"</span></h3>
+    <p class="text-xs mt-0 mb-3" style="color:var(--muted)">Upload a PDF, image or Word file (up to 20 MB). Active documents are visible to all employees immediately. Hide a document to withdraw it without deleting it. Every upload, change and removal is recorded in the change log.</p>
+    <div class="grid lg:grid-cols-4 gap-3 items-end">
+      <div class="lg:col-span-2"><label class="lbl">Title *</label><input id="polTitle" class="inp" maxlength="120" placeholder="e.g. Leave Policy 2026"></div>
+      <div><label class="lbl">Type</label><select id="polCat" class="inp"><option value="POLICY">Policy</option><option value="SOP">SOP / Procedure</option><option value="NOTICE">Notice / Circular</option><option value="FORM">Form</option><option value="HANDBOOK">Handbook</option><option value="OTHER">Other</option></select></div>
+      <div><label class="lbl">Effective from</label><input id="polEff" type="date" class="inp"></div>
+      <div class="lg:col-span-3"><label class="lbl">Short description (optional)</label><input id="polDesc" class="inp" maxlength="300" placeholder="One line employees will see under the title"></div>
+      <div><label class="lbl">File *</label><input id="polFile" type="file" class="inp" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,application/pdf,image/jpeg,image/png,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></div>
+    </div>
+    <div class="flex gap-2 mt-3 items-center flex-wrap">
+      <button id="polUploadBtn" class="btn btn-primary"><i class="fa-solid fa-cloud-arrow-up"></i> Upload &amp; Publish</button>
+      <span id="polInfo" class="text-xs" style="color:var(--muted)"></span>
+    </div>
+    <div class="mt-4" style="overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>Title</th><th>Type</th><th>Effective</th><th>File</th><th>Uploaded</th><th>Status</th><th></th></tr></thead><tbody id="polBody"><tr><td colspan="7" class="text-xs" style="color:var(--muted)">Loading…</td></tr></tbody></table></div>
+  </div>
   <div class="grid lg:grid-cols-2 gap-4">
     <div class="card">
       <h3 class="display font-bold mt-0 mb-4">Company Profile <span class="text-[10px] font-normal" style="color:var(--muted)">(printed on letters & payslips)</span></h3>
@@ -2095,7 +2111,29 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
       <div id="ovList" class="space-y-1 text-sm" style="max-height:180px;overflow-y:auto"></div>
     </div>
   </div>
-  <button id="setSaveBtn" class="btn btn-primary mt-4"><i class="fa-solid fa-floppy-disk"></i> Save Settings</button>
+  <div class="card mt-4" style="border-color:#fde68a;background:#fffbeb">
+    <label class="lbl" for="setReason">Reason for this change <span style="color:#b45309">(required — stored in the change log with your login, date and time)</span></label>
+    <div class="flex gap-2 flex-wrap items-center">
+      <input id="setReason" class="inp" style="flex:1;min-width:260px" maxlength="300" placeholder="e.g. PF cap revised to 25,000 as per CEO approval dated 9 Dec 2026">
+      <button id="setSaveBtn" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Settings</button>
+    </div>
+    <p class="text-[11px] m-0 mt-2" style="color:var(--muted)">Every settings change is recorded field by field (old value → new value) together with who made it and when. Admin users, super admins and their permissions can be changed only by a super admin.</p>
+  </div>
+
+  <div class="card mt-4" id="chgLogCard">
+    <h3 class="display font-bold mt-0 mb-1"><i class="fa-solid fa-clipboard-list" style="color:var(--brand)"></i> Change Log <span class="text-[10px] font-normal" style="color:var(--muted)">who changed what, when and why — settings and every record edited from this panel</span></h3>
+    <div class="flex gap-2 flex-wrap items-end mt-3 mb-3">
+      <div><label class="lbl">Changed by</label><select id="clActor" class="inp" style="min-width:200px"><option value="">All users</option></select></div>
+      <div><label class="lbl">Area</label><select id="clTable" class="inp" style="min-width:180px"><option value="">All areas</option><option value="company_settings">Settings</option><option value="hr_policies">HR Policies</option><option value="hr_profiles">Employee profiles</option><option value="employees">Employee master</option><option value="leaves">Leaves</option><option value="ess_att_requests">Attendance requests</option><option value="attendance">Attendance (manual edits)</option><option value="payslips">Payslips</option><option value="payroll_locks">Payroll lock</option><option value="advances">Advances</option><option value="holidays">Holidays</option><option value="day_overrides">Special days</option><option value="expenses">Expenses</option><option value="money_requests">Advance / loan requests</option><option value="ot_requests">OT requests</option><option value="shifts">Shifts</option><option value="employee_shifts">Shift roster</option><option value="exits">Exits</option><option value="blacklist">Blacklist</option></select></div>
+      <div><label class="lbl">From</label><input id="clFrom" type="date" class="inp"></div>
+      <div><label class="lbl">To</label><input id="clTo" type="date" class="inp"></div>
+      <div><label class="lbl">Search</label><input id="clQ" class="inp" placeholder="employee code, field, value…" style="min-width:200px"></div>
+      <button id="clLoadBtn" class="btn btn-primary btn-sm"><i class="fa-solid fa-rotate"></i> Load</button>
+      <button id="clCsvBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+    </div>
+    <div id="clInfo" class="text-xs mb-2" style="color:var(--muted)">Click Load to view the latest 500 entries.</div>
+    <div style="max-height:520px;overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>When</th><th>Changed by</th><th>Area</th><th>Record</th><th>Action</th><th>Changes (old → new)</th><th>Reason</th></tr></thead><tbody id="clBody"></tbody></table></div>
+  </div>
 </div>
 
 </div><!-- /main -->
@@ -3701,7 +3739,7 @@ document.addEventListener('click', async e => {
   if(!removed) return notify('Nothing to clean — the list is already tidy', 'success');
   if(!(await nxConfirm('Remove ' + removed + ' blank/accidental admin row(s)?\nOnly rows with no role and default access will be removed. Super admins are kept.', 'Clean up admin list'))) return;
   SETTINGS.adminPerms = keep;
-  const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+  const { error } = await nxSaveSettings('Admin Control: removed ' + removed + ' blank admin row(s)');
   if(error) return notify(error.message, 'error');
   notify('Removed ' + removed + ' accidental row(s)', 'success');
   renderAdminCtl(); applyPerms();
@@ -3790,7 +3828,7 @@ document.addEventListener('change', async e => {
     } else { // user
       delete SETTINGS.adminPerms[em];
     }
-    const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+    const { error } = await nxSaveSettings('Admin Control: ' + em + ' set to ' + (role === 'super' ? 'Super Admin' : role === 'admin' ? 'Admin' : 'User'));
     if(error) return notify(error.message, 'error');
     notify(em + ' → ' + (role === 'super' ? 'Super Admin' : role === 'admin' ? 'Admin' : 'User'), 'success');
     renderAdminCtl(); applyPerms();
@@ -3804,7 +3842,7 @@ document.addEventListener('change', async e => {
     if(isDept){ p.dept = e.target.value; if(p.dept.toUpperCase().includes('ACCOUNT')) p.confidential = true; }
     else { p.desig = e.target.value; }
     SETTINGS.adminPerms[em] = p;
-    const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+    const { error } = await nxSaveSettings('Admin Control: ' + (isDept ? 'department' : 'designation') + ' of ' + em + ' set to ' + (e.target.value || '—'));
     if(error) return notify(error.message, 'error');
     notify((isDept ? 'Department' : 'Designation') + ' set to ' + (e.target.value || '—'), 'success');
     renderAdminCtl(); applyPerms();
@@ -3816,9 +3854,9 @@ document.addEventListener('change', async e => {
   const p = normPerm(SETTINGS.adminPerms[em]);
   if(k === 'finalize') p.finalize = on; else if(k === 'confidential') p.confidential = on; else if(k === 'manualAtt') p.manualAtt = on; else p.approve[k] = on;
   SETTINGS.adminPerms[em] = p;
-  const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
-  if(error) return notify(error.message, 'error');
   const lbl = k === 'finalize' ? 'Payroll finalize' : k === 'confidential' ? 'Confidential access' : k === 'manualAtt' ? 'Manual attendance' : k === 'attfix' ? 'Attendance correction approval' : (k + ' approval');
+  const { error } = await nxSaveSettings('Admin Control: ' + lbl + (on ? ' allowed' : ' blocked') + ' for ' + em);
+  if(error) return notify(error.message, 'error');
   notify(lbl + (on ? ' allowed' : ' blocked') + ' for ' + em, 'success');
 });
 function acShowPages(email, selected){
@@ -3840,7 +3878,7 @@ $('acSuperAdd').addEventListener('click', async () => {
   SETTINGS.superAdmins = SETTINGS.superAdmins || [];
   if(!SETTINGS.superAdmins.map(s => s.toLowerCase()).includes(v)) SETTINGS.superAdmins.push(v);
   if(SETTINGS.adminPerms) delete SETTINGS.adminPerms[v];
-  const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+  const { error } = await nxSaveSettings('Admin Control: ' + v + ' made Super Admin');
   if(error) return notify(error.message, 'error');
   notify(v + ' is now a Super Admin', 'success');
   $('acSuperPick').value = '';
@@ -3852,7 +3890,7 @@ $('acEmpPick').addEventListener('change', () => {
 $('acSaveSupers').addEventListener('click', async () => {
   SETTINGS.superAdmins = $('acSupers').value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   if(SETTINGS.superAdmins.length && !SETTINGS.superAdmins.includes(ME_EMAIL) && !(await nxConfirm('Your own email is NOT in the super admin list — you will lose this panel after refresh. Continue?', 'Warning'))) return;
-  const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+  const { error } = await nxSaveSettings('Admin Control: super admin list saved (' + SETTINGS.superAdmins.join(', ') + ')');
   if(error) return notify(error.message, 'error');
   notify('Super admins saved', 'success'); renderAdminCtl(); applyPerms();
 });
@@ -3872,7 +3910,7 @@ $('acCreateBtn').addEventListener('click', async () => {
     // give them a default admin role in settings
     SETTINGS.adminPerms = SETTINGS.adminPerms || {};
     if(!SETTINGS.adminPerms[em]) SETTINGS.adminPerms[em] = normPerm(null);
-    await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+    await nxSaveSettings('Admin Control: admin login created for ' + em);
     NX_AUTH_USERS = null; // refresh from server next render
     notify('Admin login created', 'success');
     $('acPass').value = '';
@@ -3884,7 +3922,7 @@ $('acAddBtn').addEventListener('click', async () => {
   if(!em || !em.includes('@')) return notify('Pick an employee or enter an email', 'error');
   SETTINGS.adminPerms = SETTINGS.adminPerms || {};
   if(!SETTINGS.adminPerms[em]) SETTINGS.adminPerms[em] = normPerm(null); // default: all pages, full approvals
-  const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+  const { error } = await nxSaveSettings('Admin Control: ' + em + ' added to the admin list');
   if(error) return notify(error.message, 'error');
   notify(em + ' added to the admin list', 'success');
   $('acEmail').value = ''; if($('acEmpPick')) $('acEmpPick').value = '';
@@ -3899,7 +3937,8 @@ $('acSavePerms').addEventListener('click', async () => {
   const cur = normPerm(SETTINGS.adminPerms[em]);
   cur.pages = pages;
   SETTINGS.adminPerms[em] = cur;
-  await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+  const { error } = await nxSaveSettings('Admin Control: page access of ' + em + ' set to ' + pages.join(', '));
+  if(error) return notify(error.message, 'error');
   $('acPagesWrap').classList.add('hidden'); $('acEmail').value = '';
   notify('Access saved for ' + em, 'success'); renderAdminCtl(); applyPerms();
 });
@@ -11832,7 +11871,7 @@ document.body.addEventListener('click', async e => {
     const supers = (SETTINGS.superAdmins || []).filter(s => s.toLowerCase() !== em.toLowerCase());
     SETTINGS.superAdmins = supers;
     if(SETTINGS.adminPerms) delete SETTINGS.adminPerms[em];
-    await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+    await nxSaveSettings('Admin Control: admin rights removed from ' + em);
     if(full){
       const pin = await ensurePin(); if(!pin){ renderAdminCtl(); applyPerms(); return; }
       const res = await nxGas('deleteuser', { email: em, pin });
@@ -11865,8 +11904,9 @@ document.body.addEventListener('click', async e => {
     }
   }
   if(act === 'unit-del'){
+    const unitGone = (SETTINGS.units || [])[Number(el.dataset.i)] || {};
     SETTINGS.units.splice(Number(el.dataset.i), 1);
-    await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+    await nxSaveSettings('Unit removed: ' + (unitGone.code || '') + ' ' + (unitGone.name || ''));
     renderUnits();
   }
   if(act === 'pl-del'){
@@ -12711,6 +12751,8 @@ $('pfcAllBtn') && $('pfcAllBtn').addEventListener('click', async () => {
 /* ---------------- Settings & Holidays ---------------- */
 function fillSettingsForm(){
   loadContractors();
+  try{ nxPoliciesLoad(); }catch(e){}
+  try{ nxChangeLogActors(); }catch(e){}
   const S = getSettings();
   $('setName').value = S.name; $('setAddr').value = S.addr; $('setPhone').value = S.phone;
   $('setEmail').value = S.email; $('setCIN').value = S.cin; $('setHR').value = S.hr; $('setHRDesig').value = S.hrDesig; if($('setCEOEmail')) $('setCEOEmail').value = S.ceoEmail || '';
@@ -12735,6 +12777,8 @@ function fillSettingsForm(){
 $('setSaveBtn').addEventListener('click', async () => {
   const btn = $('setSaveBtn');
   btn.innerHTML = '<div class="loader-ring"></div> Saving…'; btn.disabled = true;
+  const reason = String(($('setReason') && $('setReason').value) || '').trim();
+  if(reason.length < 5){ if($('setReason')) $('setReason').focus(); return notify('Enter the reason for this settings change (at least 5 characters). It is stored in the change log.', 'error'); }
   try{
     SETTINGS = {
       name: $('setName').value, addr: $('setAddr').value, phone: $('setPhone').value,
@@ -12759,9 +12803,11 @@ $('setSaveBtn').addEventListener('click', async () => {
       earnComps: EARN_EDIT || getSettings().earnComps,
       dedComps: DED_EDIT || getSettings().dedComps
     };
-    const { error } = await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+    const { error } = await nxSaveSettings(reason);
     if(error) throw error;
+    $('setReason').value = '';
     notify('Settings saved', 'success');
+    nxChangeLogLoad();
   }catch(err){ notify(err.message, 'error'); }
   finally{ btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Settings'; btn.disabled = false; }
 });
@@ -13139,7 +13185,8 @@ $('unitAddBtn').addEventListener('click', async () => {
   SETTINGS.units = SETTINGS.units || [];
   if(SETTINGS.units.find(u => u.code === code)) return notify('This unit code already exists', 'error');
   SETTINGS.units.push({ code, name, addr: $('unitAddr').value.trim() });
-  await sb.from('company_settings').upsert({ id: 1, data: SETTINGS });
+  const { error } = await nxSaveSettings('Unit added: ' + code + ' ' + name);
+  if(error) return notify(error.message, 'error');
   $('unitCode').value = ''; $('unitName').value = ''; $('unitAddr').value = '';
   renderUnits(); notify('Unit added', 'success');
 });
@@ -17907,6 +17954,150 @@ document.body.addEventListener('click', async e => {
 });
 
 function PAYX(){ return window._cmpData || { ym: $('cmpMonth').value }; }
+/* ===== Settings save with reason (every change is logged by the database) ===== */
+async function nxSaveSettings(reason){
+  const r = String(reason || '').trim();
+  try{
+    const { data, error } = await sb.rpc('nx_save_settings', { p_data: SETTINGS, p_reason: r || null });
+    if(error) return { error };
+    return { data };
+  }catch(e){ return { error: e }; }
+}
+
+/* ===== HR Policies (Settings) ===== */
+let NX_POLICIES = [];
+const POL_CAT = { POLICY:'Policy', SOP:'SOP / Procedure', NOTICE:'Notice / Circular', FORM:'Form', HANDBOOK:'Handbook', OTHER:'Other' };
+function nxPolicyUrl(path){ return SUPABASE_URL + '/storage/v1/object/public/hr-policies/' + String(path || '').split('/').map(encodeURIComponent).join('/'); }
+function nxFmtSize(b){ b = Number(b) || 0; return b >= 1048576 ? (b/1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b/1024) + ' KB' : b + ' B'; }
+function nxFmtWhen(ts){ if(!ts) return '—'; const d = new Date(ts); if(isNaN(d)) return String(ts); return d.toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata' }); }
+async function nxPoliciesLoad(){
+  const body = $('polBody'); if(!body) return;
+  const { data, error } = await sb.from('hr_policies').select('*').order('active', { ascending:false }).order('sort_order').order('uploaded_at', { ascending:false });
+  if(error){ body.innerHTML = `<tr><td colspan="7" class="text-xs" style="color:var(--bad)">${esc(error.message)}</td></tr>`; return; }
+  NX_POLICIES = data || [];
+  nxPoliciesRender();
+}
+function nxPoliciesRender(){
+  const body = $('polBody'); if(!body) return;
+  if(!NX_POLICIES.length){ body.innerHTML = '<tr><td colspan="7" class="text-xs" style="color:var(--muted)">No documents uploaded yet. The portal shows "No policies published yet" to employees.</td></tr>'; return; }
+  body.innerHTML = NX_POLICIES.map(p => `<tr style="${p.active ? '' : 'opacity:.55'}">
+    <td><b>${esc(p.title)}</b>${p.description ? `<div class="text-[11px]" style="color:var(--muted)">${esc(p.description)}</div>` : ''}</td>
+    <td><span class="chip" style="background:var(--brand-soft);color:#1e3a8a">${esc(POL_CAT[p.category] || p.category || '')}</span></td>
+    <td class="text-xs">${p.effective_from ? esc(p.effective_from) : '—'}</td>
+    <td class="text-xs"><a href="${esc(nxPolicyUrl(p.file_path))}" target="_blank" rel="noopener" style="color:var(--brand)"><i class="fa-solid fa-arrow-up-right-from-square"></i> ${esc(p.file_name || 'Open')}</a><div style="color:var(--muted)">${nxFmtSize(p.size_bytes)}</div></td>
+    <td class="text-xs">${esc(nxFmtWhen(p.uploaded_at))}<div style="color:var(--muted)">${esc(p.uploaded_by || '')}</div></td>
+    <td>${p.active ? '<span class="chip" style="background:#dcfce7;color:#166534">Visible</span>' : '<span class="chip" style="background:#f1f5f9;color:#475569">Hidden</span>'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" data-act="pol-toggle" data-id="${p.id}" title="${p.active ? 'Hide from employees' : 'Show to employees'}"><i class="fa-solid ${p.active ? 'fa-eye-slash' : 'fa-eye'}"></i></button>
+      <button class="btn btn-danger btn-sm" data-act="pol-del" data-id="${p.id}" title="Delete permanently"><i class="fa-solid fa-trash"></i></button>
+    </td></tr>`).join('');
+}
+const POL_MIME = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', doc:'application/msword', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+if($('polUploadBtn')) $('polUploadBtn').addEventListener('click', async () => {
+  const title = $('polTitle').value.trim();
+  const f = $('polFile').files && $('polFile').files[0];
+  if(title.length < 3) return notify('Enter a title for the document', 'error');
+  if(!f) return notify('Choose the file to upload', 'error');
+  const ext = String(f.name.split('.').pop() || '').toLowerCase();
+  if(!POL_MIME[ext]) return notify('Only PDF, JPG, PNG, DOC and DOCX files are accepted', 'error');
+  if(f.size > 20 * 1024 * 1024) return notify('The file must be under 20 MB', 'error');
+  const btn = $('polUploadBtn'); btn.disabled = true; btn.innerHTML = '<div class="loader-ring"></div> Uploading…';
+  try{
+    const safe = f.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(-80);
+    const path = new Date().getFullYear() + '/' + Date.now() + '_' + safe;
+    const { error: upErr } = await sb.storage.from('hr-policies').upload(path, f, { contentType: POL_MIME[ext], upsert: false });
+    if(upErr) throw upErr;
+    const row = { title, description: $('polDesc').value.trim() || null, category: $('polCat').value || 'POLICY',
+      effective_from: $('polEff').value || null, file_path: path, file_name: f.name, mime: POL_MIME[ext], size_bytes: f.size,
+      active: true, uploaded_by: ME_EMAIL };
+    const { error } = await sb.from('hr_policies').insert([row]);
+    if(error){ try{ await sb.storage.from('hr-policies').remove([path]); }catch(e){} throw error; }
+    try{ await sb.from('audit_log').insert([{ actor: ME_EMAIL, action: 'hr_policy_published', details: { title, category: row.category, file: f.name, path } }]); }catch(e){}
+    $('polTitle').value = ''; $('polDesc').value = ''; $('polEff').value = ''; $('polFile').value = '';
+    notify('Published — employees can now see "' + title + '" in the portal', 'success');
+    nxPoliciesLoad();
+  }catch(err){ notify('Upload failed: ' + err.message, 'error'); }
+  finally{ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Upload &amp; Publish'; }
+});
+document.addEventListener('click', async e => {
+  const el = e.target.closest && e.target.closest('[data-act="pol-toggle"],[data-act="pol-del"]');
+  if(!el) return;
+  const p = NX_POLICIES.find(x => String(x.id) === String(el.dataset.id)); if(!p) return;
+  if(el.dataset.act === 'pol-toggle'){
+    const { error } = await sb.from('hr_policies').update({ active: !p.active, updated_at: new Date().toISOString() }).eq('id', p.id);
+    if(error) return notify(error.message, 'error');
+    try{ await sb.from('audit_log').insert([{ actor: ME_EMAIL, action: p.active ? 'hr_policy_hidden' : 'hr_policy_shown', details: { id: p.id, title: p.title } }]); }catch(e){}
+    notify(p.active ? '"' + p.title + '" is now hidden from employees' : '"' + p.title + '" is visible to employees again', 'success');
+    nxPoliciesLoad();
+  } else {
+    if(!(await nxConfirm('Delete "' + p.title + '" permanently?\nEmployees will no longer see it. The deletion is recorded in the change log.', 'Delete document'))) return;
+    const { error } = await sb.from('hr_policies').delete().eq('id', p.id);
+    if(error) return notify(error.message, 'error');
+    try{ await sb.storage.from('hr-policies').remove([p.file_path]); }catch(e){}
+    try{ await sb.from('audit_log').insert([{ actor: ME_EMAIL, action: 'hr_policy_deleted', details: { id: p.id, title: p.title, file: p.file_name, path: p.file_path } }]); }catch(e){}
+    notify('Document deleted', 'success');
+    nxPoliciesLoad();
+  }
+});
+
+/* ===== Change Log (record_history + audit_log) ===== */
+let NX_CL_ROWS = [];
+const CL_AREA = { company_settings:'Settings', hr_policies:'HR Policies', hr_profiles:'Employee profile', employees:'Employee master', leaves:'Leaves', ess_att_requests:'Attendance request', sup_att_requests:'Supervisor attendance', attendance:'Attendance', payslips:'Payslip', payroll_locks:'Payroll lock', advances:'Advance', holidays:'Holiday', day_overrides:'Special day', expenses:'Expense', expense_payouts:'Expense payout', money_requests:'Advance / loan request', ot_requests:'OT request', shifts:'Shift', employee_shifts:'Shift roster', exits:'Exit', blacklist:'Blacklist', salary_payees:'Salary payee', announcements:'Announcement', production_lines:'Line', contractors:'Contractor', hr_documents:'Employee document', paid_leave_grants:'Paid leave grant', leave_decisions:'Leave decision', feedback:'Voice box', assets:'Asset', tickets:'Ticket', employer_contributions:'Employer contribution' };
+function nxClVal(v){
+  if(v === null || v === undefined) return '—';
+  if(typeof v === 'object') { const t = JSON.stringify(v); return t.length > 160 ? t.slice(0, 160) + '…' : t; }
+  const t = String(v); return t.length > 160 ? t.slice(0, 160) + '…' : t;
+}
+async function nxChangeLogActors(){
+  const sel = $('clActor'); if(!sel || sel.dataset.filled) return;
+  const { data } = await sb.from('record_history').select('actor').order('at', { ascending:false }).limit(2000);
+  const seen = new Set();
+  (data || []).forEach(r => { if(r.actor) seen.add(r.actor); });
+  Object.keys(SETTINGS.adminPerms || {}).forEach(a => seen.add(a)); (SETTINGS.superAdmins || []).forEach(a => seen.add(a));
+  sel.innerHTML = '<option value="">All users</option>' + [...seen].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+  sel.dataset.filled = '1';
+}
+async function nxChangeLogLoad(){
+  const body = $('clBody'); if(!body) return;
+  const actor = $('clActor').value, tbl = $('clTable').value, from = $('clFrom').value, to = $('clTo').value, q = $('clQ').value.trim().toLowerCase();
+  $('clInfo').innerText = 'Loading…';
+  let rh = sb.from('record_history').select('*').order('at', { ascending:false }).limit(500);
+  if(actor) rh = rh.eq('actor', actor);
+  if(tbl) rh = rh.eq('table_name', tbl);
+  if(from) rh = rh.gte('at', from + 'T00:00:00+05:30');
+  if(to) rh = rh.lte('at', to + 'T23:59:59+05:30');
+  let al = sb.from('audit_log').select('*').order('at', { ascending:false }).limit(300);
+  if(actor) al = al.eq('actor', actor);
+  if(from) al = al.gte('at', from + 'T00:00:00+05:30');
+  if(to) al = al.lte('at', to + 'T23:59:59+05:30');
+  const [r1, r2] = await Promise.all([rh, tbl ? Promise.resolve({ data: [] }) : al]);
+  if(r1.error){ $('clInfo').innerText = r1.error.message; return; }
+  const rows = (r1.data || []).map(r => ({ at: r.at, actor: r.actor, area: CL_AREA[r.table_name] || r.table_name, record: r.employee_code || r.record_id || '', op: r.op, changes: r.changes || {}, reason: r.reason || '', client: r.client || '', src: 'history' }))
+    .concat(((r2 && r2.data) || []).filter(a => a.action !== 'settings_changed').map(a => ({ at: a.at, actor: a.actor, area: 'Audit: ' + String(a.action || '').replace(/_/g, ' '), record: (a.details && (a.details.employee_code || a.details.title || a.details.month)) || '', op: 'EVENT', changes: a.details || {}, reason: (a.details && a.details.reason) || '', client: '', src: 'audit' })));
+  rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  NX_CL_ROWS = q ? rows.filter(r => (r.actor + ' ' + r.area + ' ' + r.record + ' ' + r.reason + ' ' + JSON.stringify(r.changes)).toLowerCase().includes(q)) : rows;
+  $('clInfo').innerText = NX_CL_ROWS.length + ' entr' + (NX_CL_ROWS.length === 1 ? 'y' : 'ies') + ((r1.data || []).length >= 500 ? ' (latest 500 shown — narrow the filters for older entries)' : '');
+  body.innerHTML = NX_CL_ROWS.length ? NX_CL_ROWS.map(r => {
+    const ch = r.src === 'history'
+      ? Object.keys(r.changes).map(k => `<div><b>${esc(k)}</b>: <span style="color:#b91c1c">${esc(nxClVal(r.changes[k] && r.changes[k].old))}</span> → <span style="color:#166534">${esc(nxClVal(r.changes[k] && r.changes[k].new))}</span></div>`).join('')
+      : `<div class="text-[11px]">${esc(nxClVal(r.changes))}</div>`;
+    const opChip = r.op === 'INSERT' ? '<span class="chip" style="background:#dcfce7;color:#166534">Added</span>' : r.op === 'DELETE' ? '<span class="chip" style="background:#fee2e2;color:#991b1b">Deleted</span>' : r.op === 'UPDATE' ? '<span class="chip" style="background:#fef3c7;color:#92400e">Changed</span>' : '<span class="chip" style="background:#e0e7ff;color:#3730a3">Event</span>';
+    return `<tr><td class="text-xs" style="white-space:nowrap">${esc(nxFmtWhen(r.at))}</td><td class="text-xs"><b>${esc(r.actor)}</b>${r.client ? `<div style="color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.client)}">${esc(r.client.replace(/^Mozilla\/5\.0\s*/, '').slice(0, 60))}</div>` : ''}</td><td class="text-xs">${esc(r.area)}</td><td class="text-xs">${esc(r.record)}</td><td>${opChip}</td><td class="text-xs" style="max-width:460px">${ch}</td><td class="text-xs">${esc(r.reason)}</td></tr>`;
+  }).join('') : '<tr><td colspan="7" class="text-xs" style="color:var(--muted)">No entries match these filters.</td></tr>';
+}
+if($('clLoadBtn')) $('clLoadBtn').addEventListener('click', nxChangeLogLoad);
+if($('clCsvBtn')) $('clCsvBtn').addEventListener('click', () => {
+  if(!NX_CL_ROWS.length) return notify('Load the change log first', 'error');
+  const q_ = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['When (IST)', 'Changed by', 'Area', 'Record', 'Action', 'Field', 'Old value', 'New value', 'Reason', 'Client'].join(',')];
+  NX_CL_ROWS.forEach(r => {
+    if(r.src === 'history' && Object.keys(r.changes).length){
+      Object.keys(r.changes).forEach(k => lines.push([nxFmtWhen(r.at), r.actor, r.area, r.record, r.op, k, nxClVal(r.changes[k] && r.changes[k].old), nxClVal(r.changes[k] && r.changes[k].new), r.reason, r.client].map(q_).join(',')));
+    } else lines.push([nxFmtWhen(r.at), r.actor, r.area, r.record, r.op, '', '', JSON.stringify(r.changes), r.reason, r.client].map(q_).join(','));
+  });
+  dlText('Change_Log_' + new Date().toISOString().slice(0, 10) + '.csv', '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+});
+
 function dlText(name, content, mime){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type: mime || 'text/plain' }));

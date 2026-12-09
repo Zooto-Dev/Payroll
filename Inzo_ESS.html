@@ -408,6 +408,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <button class="req-tile hidden" id="tilTkAdm" data-rs="tkadm" style="position:relative"><span class="rt-ic" style="background:#fee2e2;color:#b91c1c"><i class="fa-solid fa-inbox"></i></span><span data-en="Ticket Inbox" data-hi="टिकट इनबॉक्स">Ticket Inbox</span><span id="tkAdmBadge" class="hidden" style="position:absolute;top:4px;right:6px;background:#dc2626;color:#fff;border-radius:999px;font-size:9px;font-weight:800;padding:1px 5px">0</span></button>
           <button class="req-tile" data-rs="voice"><span class="rt-ic" style="background:#e0e7ff;color:#4f46e5"><i class="fa-solid fa-comments"></i></span><span>Voice Box</span></button>
         <button class="req-tile" data-rs="resign"><span class="rt-ic" style="background:#fee2e2;color:#dc2626"><i class="fa-solid fa-person-walking-arrow-right"></i></span><span>Resign</span></button>
+        <button class="req-tile" id="tilPolicy" data-rs="policy"><span class="rt-ic" style="background:#fef3c7;color:#b45309"><i class="fa-solid fa-book-open"></i></span><span data-en="HR Policies" data-hi="HR नीतियाँ">HR Policies</span></button>
         <button class="req-tile" data-rs="faq"><span class="rt-ic" style="background:#e0e7ff;color:#4338ca"><i class="fa-solid fa-circle-question"></i></span><span>Help / SOP</span></button>
       </div>
       <div class="req-sec hidden" id="rs-attfix">
@@ -800,6 +801,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
       <div class="card">
         <h3 class="display font-bold mt-0 mb-3 text-sm"><i class="fa-solid fa-person-walking-arrow-right" style="color:var(--bad)"></i> Resignation</h3>
         <div id="resBox"></div>
+      </div>
+      </div>
+      <div class="req-sec hidden" id="rs-policy">
+      <div class="card" style="background:linear-gradient(135deg,#fffbeb,#ffffff);border:1.5px solid #fde68a">
+        <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-book-open" style="color:#b45309"></i> <span data-en="HR Policies &amp; Documents" data-hi="HR नीतियाँ और दस्तावेज़">HR Policies &amp; Documents</span></h3>
+        <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">Company ki HR policy, SOP, notice aur forms yahan hain. Kisi bhi document par tap karke kholo ya download karo.</p>
+        <div id="polList"><p class="tm-empty">Loading…</p></div>
       </div>
       </div>
       <div class="req-sec hidden" id="rs-faq">
@@ -1584,8 +1592,40 @@ document.querySelectorAll('.req-tile').forEach(t => t.addEventListener('click', 
   const opening = sec.classList.contains('hidden');
   document.querySelectorAll('.req-sec').forEach(s => s.classList.add('hidden'));
   document.querySelectorAll('.req-tile').forEach(x => x.classList.remove('active'));
-  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
+  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'policy') loadPolicies(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
 }));
+/* ===== HR Policies (company documents for every employee) ===== */
+const POL_CAT_ESS = { POLICY:['Policy','नीति'], SOP:['SOP','SOP'], NOTICE:['Notice','सूचना'], FORM:['Form','फ़ॉर्म'], HANDBOOK:['Handbook','हैंडबुक'], OTHER:['Document','दस्तावेज़'] };
+function polUrl(path){ return SUPABASE_URL + '/storage/v1/object/public/hr-policies/' + String(path || '').split('/').map(encodeURIComponent).join('/'); }
+function polWhen(d){ if(!d) return ''; const x = new Date(d); return isNaN(x) ? String(d) : x.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric', timeZone:'Asia/Kolkata' }); }
+async function loadPolicies(){
+  const box = $('polList'); if(!box) return;
+  box.innerHTML = '<p class="tm-empty">Loading…</p>';
+  try{
+    const { data, error } = await sb.rpc('ess_policies', { p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE });
+    if(error) throw error;
+    if(!data || data.error) throw new Error((data && data.error) || 'Load nahi hua');
+    const items = data.items || [];
+    if(!items.length){ box.innerHTML = `<p class="tm-empty"><i class="fa-solid fa-folder-open"></i>${L('No policies published yet.', 'अभी कोई policy publish नहीं हुई है।')}</p>`; return; }
+    box.innerHTML = items.map(p => {
+      const cat = POL_CAT_ESS[p.category] || POL_CAT_ESS.OTHER;
+      const isPdf = /pdf/i.test(p.mime || '') || /\.pdf$/i.test(p.file_name || '');
+      const isImg = /^image\//i.test(p.mime || '');
+      return `<a href="${esc(polUrl(p.path))}" target="_blank" rel="noopener" style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:8px;text-decoration:none;color:inherit">
+        <span style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:${isPdf ? '#fee2e2;color:#b91c1c' : isImg ? '#dcfce7;color:#15803d' : '#dbeafe;color:#1d4ed8'}"><i class="fa-solid ${isPdf ? 'fa-file-pdf' : isImg ? 'fa-file-image' : 'fa-file-word'}"></i></span>
+        <span style="flex:1;min-width:0">
+          <span style="display:block;font-weight:700;font-size:13px">${esc(p.title)}</span>
+          ${p.description ? `<span style="display:block;font-size:11px;color:var(--muted);margin-top:2px">${esc(p.description)}</span>` : ''}
+          <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:10px;color:var(--muted)">
+            <span class="chip" style="background:#fef3c7;color:#92400e;font-size:9px">${esc(L(cat[0], cat[1]))}</span>
+            ${p.effective_from ? `<span>${L('Effective', 'लागू')} ${esc(polWhen(p.effective_from))}</span>` : `<span>${esc(polWhen(p.uploaded_at))}</span>`}
+          </span>
+        </span>
+        <i class="fa-solid fa-arrow-up-right-from-square" style="color:var(--muted);font-size:12px;margin-top:4px"></i>
+      </a>`;
+    }).join('');
+  }catch(e){ box.innerHTML = `<p class="tm-empty">${esc(e.message || 'Load nahi hua')}</p>`; }
+}
 /* ===== ESS Help / SOP ===== */
 var ESS_FAQ = [
   { t:'Login & Password', b:'Employee Code + password se login karo. Pehli baar ka password = aapka registered mobile number. Password bhool jao to HR reset karta hai — reset hone par wapas mobile number ban jaata hai, login karke turant badal lo. Apna mobile number HR ke paas hamesha updated rakho, kyunki approval aur zaroori messages isi par jaate hain.' },
