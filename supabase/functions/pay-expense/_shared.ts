@@ -47,8 +47,10 @@ export async function cfHeaders(): Promise<Record<string, string>> {
     "x-api-version": CF_API_VERSION,
     "x-request-id": crypto.randomUUID(),
   };
-  const sig = await cfSignature();
+  let sig: string | null = null;
+  try { sig = await cfSignature(); } catch (e) { console.error("2FA signature failed (check CASHFREE_PUBLIC_KEY is the full PEM text):", String(e).slice(0, 200)); }
   if (sig) h["x-cf-signature"] = sig;
+  console.log("cashfree request", JSON.stringify({ env: CF_ENV, signature_attached: !!sig, public_key_len: (Deno.env.get("CASHFREE_PUBLIC_KEY") || "").length, client_id_len: (Deno.env.get("CASHFREE_CLIENT_ID") || "").length }));
   return h;
 }
 
