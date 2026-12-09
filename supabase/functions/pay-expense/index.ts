@@ -41,6 +41,18 @@ Deno.serve(async (req: Request) => {
   const missing = cfConfigured();
   const svc = serviceClient();
 
+  // ---- current egress IP (to whitelist in the Cashfree TEST dashboard while Public Key 2FA is being enabled) ----
+  if (action === "myip") {
+    const me = callerClient(auth);
+    const { data: isAdmin } = await me.rpc("nx_is_admin_user");
+    if (!isAdmin) return json({ error: "You are not allowed to do this." }, 403);
+    try {
+      const r = await fetch("https://api.ipify.org?format=json");
+      const j = await r.json();
+      return json({ ok: true, ip: j.ip, env: CF_ENV, note: "This address can change between calls; add it in Cashfree Test > Two-Factor Authentication > Add IP Address and pay right away." });
+    } catch (e) { return json({ error: "Could not determine the server address: " + String(e).slice(0, 120) }, 502); }
+  }
+
   // ---- refresh one / all pending payouts ----
   if (action === "status" || action === "sync") {
     if (missing) return json({ error: missing }, 400);

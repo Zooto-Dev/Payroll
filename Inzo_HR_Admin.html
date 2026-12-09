@@ -1325,7 +1325,8 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
       <div id="exGwCard" class="hidden">
         <div class="p-4 border-b border-t flex items-center justify-between flex-wrap gap-2" style="border-color:var(--line)">
           <h3 class="display font-bold m-0"><i class="fa-solid fa-building-columns" style="color:#16a34a"></i> Gateway Payments <span class="text-xs font-normal" style="color:var(--muted)">direct transfers to the employee's UPI / bank account — status, UTR and errors</span></h3>
-          <button class="btn btn-ghost btn-sm" id="exGwSyncBtn"><i class="fa-solid fa-rotate"></i> Refresh pending</button>
+          <span class="flex gap-2"><button class="btn btn-ghost btn-sm" id="exGwIpBtn" title="Current outgoing address of the payment server (for the Cashfree Test IP whitelist)"><i class="fa-solid fa-network-wired"></i> Show server IP</button>
+          <button class="btn btn-ghost btn-sm" id="exGwSyncBtn"><i class="fa-solid fa-rotate"></i> Refresh pending</button></span>
         </div>
         <div id="exGw" style="padding:0"></div>
       </div>
@@ -18691,9 +18692,15 @@ async function renderExGw(){
     </tbody></table></div>` : '<p class="m-0 text-xs p-3" style="color:var(--muted)">No gateway payment yet.</p>';
 }
 document.addEventListener('click', async e => {
-  const el = e.target.closest && e.target.closest('[data-act="ex-gw"],[data-act="gw-status"],#exGwSyncBtn');
+  const el = e.target.closest && e.target.closest('[data-act="ex-gw"],[data-act="gw-status"],#exGwSyncBtn,#exGwIpBtn');
   if(!el) return;
   if(el.id === 'exGwSyncBtn') return nxGwSync();
+  if(el.id === 'exGwIpBtn'){
+    const { error, data } = await nxInvoke('pay-expense', { action: 'myip' });
+    if(error) return notify(error, 'error');
+    await nxAsk({ title: 'Payment server address', msg: 'Current outgoing IP of the payment server: ' + data.ip + '\n\nAdd this address in Cashfree (Test) → Developers → Two-Factor Authentication → Add IP Address, then click "Pay via gateway" right away. The address can change later; this is only for sandbox testing — production uses the Public Key.', okText: 'OK' });
+    return;
+  }
   if(el.dataset.act === 'ex-gw') return nxGwPay(el.dataset.code);
   if(el.dataset.act === 'gw-status'){
     const { error, data } = await nxInvoke('pay-expense', { action: 'status', payout_id: Number(el.dataset.id) });
