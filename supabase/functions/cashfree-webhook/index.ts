@@ -18,14 +18,17 @@ Deno.serve(async (req: Request) => {
   const raw = await req.text();
   const ok = await validSignature(req.headers.get("x-webhook-timestamp") || "", raw, req.headers.get("x-webhook-signature") || "");
   const svc = serviceClient();
-  if (!ok) {
-    await svc.from("audit_log").insert({ actor: "cashfree-webhook", action: "payout_webhook_rejected", details: { reason: "bad signature", len: raw.length } });
-    return json({ error: "invalid signature" }, 401);
-  }
   let evt: any = {};
   try { evt = JSON.parse(raw); } catch (_) { return json({ error: "bad json" }, 400); }
   const type = String(evt?.type || "");
   const d = evt?.data || {};
+  if (!ok) {
+    // Nothing is ever changed on an unsigned message. A transfer event without a valid signature is refused (401);
+    // any other message (e.g. the dashboard's "Test & Add" ping) is only acknowledged so the webhook can be registered.
+    await svc.from("audit_log").insert({ actor: "cashfree-webhook", action: "payout_webhook_unverified", details: { type, len: raw.length, acted: false } });
+    if (type.startsWith("TRANSFER_") || !type) return json({ error: "invalid signature" }, 401);
+    return json({ ok: true, verified: false });
+  }
 
   if (type.startsWith("TRANSFER_")) {
     const pid = payoutIdOf(d.transfer_id);
