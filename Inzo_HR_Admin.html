@@ -1322,6 +1322,13 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
         <h3 class="display font-bold m-0"><i class="fa-solid fa-qrcode" style="color:var(--brand)"></i> To Pay <span class="text-xs font-normal" style="color:var(--muted)">approved & unpaid — pay by UPI QR, attach proof, mark paid</span></h3>
       </div>
       <div id="exSettle" style="padding:0"></div>
+      <div id="exGwCard" class="hidden">
+        <div class="p-4 border-b border-t flex items-center justify-between flex-wrap gap-2" style="border-color:var(--line)">
+          <h3 class="display font-bold m-0"><i class="fa-solid fa-building-columns" style="color:#16a34a"></i> Gateway Payments <span class="text-xs font-normal" style="color:var(--muted)">direct transfers to the employee's UPI / bank account — status, UTR and errors</span></h3>
+          <button class="btn btn-ghost btn-sm" id="exGwSyncBtn"><i class="fa-solid fa-rotate"></i> Refresh pending</button>
+        </div>
+        <div id="exGw" style="padding:0"></div>
+      </div>
       <div class="p-4 border-b border-t" style="border-color:var(--line)">
         <h3 class="display font-bold m-0"><i class="fa-solid fa-money-check-dollar" style="color:var(--ok)"></i> Payment History <span class="text-xs font-normal" style="color:var(--muted)">each payment is one batch — the claims paid together, with proof</span></h3>
       </div>
@@ -2066,6 +2073,15 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
         <div><label class="lbl">OT Departments (ESS apply)</label><input id="setOTDepts" class="inp" value="PLANNING,PRODUCTION" title="Comma separated. Employees of these departments can request OT from ESS."></div>
         <div><label class="lbl">LWF Employee Cap (₹/mo) — 0.2% of gross, capped</label><input id="setLWFE" type="number" class="inp" value="35"></div>
         <div><label class="lbl">LWF Employer Cap (₹/mo) — 2× employee, capped</label><input id="setLWFR" type="number" class="inp" value="70"></div>
+        <div class="col-span-2 p-3 rounded-lg" style="background:#f0fdf4;border:1px solid #bbf7d0">
+          <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" id="setPayoutOn"> Direct payment of expense reimbursements through the gateway (Cashfree Payouts)</label>
+          <p class="text-[11px] mt-1 mb-2" style="color:var(--muted)">When on, the Expenses page shows "Pay via gateway": the approved claims of an employee are paid from the company wallet to their UPI ID or bank account in one transfer, the UTR is saved on each claim and the employee sees it as PAID. Keep it off until the gateway keys are in place and a test payment has gone through.</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="lbl">Cap per payment (₹)</label><input id="setPayoutMaxClaim" type="number" class="inp" value="10000"></div>
+            <div><label class="lbl">Cap per day, all payments (₹)</label><input id="setPayoutMaxDay" type="number" class="inp" value="25000"></div>
+          </div>
+          <p class="text-[10px] mt-2 mb-0" style="color:var(--muted)">Gateway keys live only in the Supabase Edge Function secrets (CASHFREE_CLIENT_ID, CASHFREE_CLIENT_SECRET, CASHFREE_PUBLIC_KEY, CASHFREE_ENV), never in this page. Webhook URL for the Cashfree dashboard: <code id="setPayoutHook">—</code></p>
+        </div>
         <div class="col-span-2"><p class="lbl" style="margin:8px 0 4px">Minimum Wages — Haryana (Apr 2026, monthly ₹)</p></div>
         <div><label class="lbl">Unskilled</label><input id="setMW1" type="number" step="0.01" class="inp" value="15220.71"></div>
         <div><label class="lbl">Semi-Skilled</label><input id="setMW2" type="number" step="0.01" class="inp" value="16780.74"></div>
@@ -12820,6 +12836,7 @@ function fillSettingsForm(){
   $('setESI').value = S.esiPct; $('setESILimit').value = S.esiLimit; $('setPT').value = S.pt;
   $('setOTMult').value = S.otMult; $('setOTAfter').value = S.otAfter;
   $('setLWFE').value = S.lwfE; $('setLWFR').value = S.lwfR;
+  { const po = nxPayoutCfg(); if($('setPayoutOn')){ $('setPayoutOn').checked = po.enabled === true; $('setPayoutMaxClaim').value = po.max_per_claim; $('setPayoutMaxDay').value = po.max_per_day; $('setPayoutHook').innerText = (SUPABASE_URL || '') + '/functions/v1/cashfree-webhook'; } }
   $('setMW1').value = S.mw1; $('setMW2').value = S.mw2; $('setMW3').value = S.mw3; $('setMW4').value = S.mw4;
   $('setDepts').value = (S.depts || []).join('\n');
   if($('setSections')) $('setSections').value = (S.sections || []).join('\n');
@@ -12847,6 +12864,8 @@ $('setSaveBtn').addEventListener('click', async () => {
       esiPct: Number($('setESI').value)||0, esiLimit: Number($('setESILimit').value)||0, pt: Number($('setPT').value)||0,
       otMult: Number($('setOTMult').value)||1, otAfter: Number($('setOTAfter').value)||20,
       lwfE: Number($('setLWFE').value)||0, lwfR: Number($('setLWFR').value)||0,
+      payout: Object.assign({}, nxPayoutCfg(), { enabled: !!($('setPayoutOn') && $('setPayoutOn').checked), provider: 'CASHFREE',
+        max_per_claim: Number(($('setPayoutMaxClaim')||{}).value) || 10000, max_per_day: Number(($('setPayoutMaxDay')||{}).value) || 25000 }),
       mw1: Number($('setMW1').value)||0, mw2: Number($('setMW2').value)||0,
       mw3: Number($('setMW3').value)||0, mw4: Number($('setMW4').value)||0,
       units: (SETTINGS.units || []),
@@ -14929,14 +14948,16 @@ function renderExSettle(){
   });
   const codes = Object.keys(by);
   host.innerHTML = codes.length ? `<div style="overflow-x:auto"><table class="tbl">
-    <thead><tr><th>Employee</th><th>Claims</th><th>Total Due</th><th>UPI ID</th><th style="text-align:right"></th></tr></thead><tbody>
+    <thead><tr><th>Employee</th><th>Claims</th><th>Total Due</th><th>${nxPayoutOn() ? 'Payee (gateway)' : 'UPI ID'}</th><th style="text-align:right"></th></tr></thead><tbody>
     ${codes.map(c => {
       const upi = (PROFILES[c]||{}).upi_id || '';
+      const payee = nxPayeeOf(c);
+      const gwBtn = (nxPayoutOn() && roleAcctMgr()) ? `<button class="btn btn-primary btn-sm" data-act="ex-gw" data-code="${esc(c)}" ${payee.ok ? '' : 'disabled title="No valid UPI ID or bank account on the profile"'}><i class="fa-solid fa-building-columns"></i> Pay via gateway</button> ` : '';
       return `<tr><td class="font-semibold">${esc(nameOf(c))} <span class="text-[10px]" style="color:var(--muted)">${esc(c)}</span></td>
         <td><span class="chip chip-blue">${by[c].n}</span></td>
         <td class="font-bold">${fmtINR(by[c].total)}</td>
-        <td class="text-xs">${upi ? esc(upi) : '<span style="color:var(--warn)">Not set — ask employee to add UPI in ESS</span>'}</td>
-        <td style="text-align:right"><button class="btn btn-primary btn-sm" data-act="ex-pay" data-code="${esc(c)}"><i class="fa-solid fa-qrcode"></i> Pay</button></td></tr>`;
+        <td class="text-xs">${nxPayoutOn() ? (payee.ok ? esc(payee.mode + ' · ' + payee.text) : '<span style="color:var(--warn)">' + esc(payee.text) + '</span>') : (upi ? esc(upi) : '<span style="color:var(--warn)">Not set — ask employee to add UPI in ESS</span>')}</td>
+        <td style="text-align:right;white-space:nowrap">${gwBtn}<button class="btn ${nxPayoutOn() ? 'btn-ghost' : 'btn-primary'} btn-sm" data-act="ex-pay" data-code="${esc(c)}" title="Pay by UPI QR and attach proof"><i class="fa-solid fa-qrcode"></i> ${nxPayoutOn() ? 'Manual' : 'Pay'}</button></td></tr>`;
     }).join('')}</tbody></table></div>` : '<p class="m-0 text-xs p-3" style="color:var(--muted)">Nothing to pay — approved claims appear here until they are marked PAID.</p>';
 }
 function renderExBatches(){
@@ -15028,6 +15049,7 @@ async function loadExpenses(){
   }catch(e){}
   renderExSettle();
   renderExBatches();
+  try{ renderExGw(); }catch(e){}
   const tb = $('exTable').querySelector('tbody');
   let pend = 0, appr = 0;
   tb.innerHTML = (data && data.length) ? data.map(x => {
@@ -18595,6 +18617,91 @@ document.addEventListener('click', async e => {
   notify(ok ? ('Approved' + (d.marked != null ? ' — ' + d.marked + ' day(s) marked present' + (d.skipped ? ', ' + d.skipped + ' skipped (punch already there)' : '') : '')) : 'Request rejected', 'success');
   try{ await loadCore(); }catch(e){}
   loadCeoApprovals();
+});
+
+/* ===== Direct payment of expenses through the gateway (Cashfree Payouts via edge function) ===== */
+function nxPayoutCfg(){ return Object.assign({ enabled:false, provider:'CASHFREE', max_per_claim:10000, max_per_day:25000 }, (SETTINGS || {}).payout || {}); }
+function nxPayoutOn(){ return nxPayoutCfg().enabled === true; }
+async function nxInvoke(name, body){
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if(error){
+    let msg = error.message || 'Request failed';
+    try{ const j = await error.context.json(); if(j && j.error) msg = j.error; else if(j && j.message) msg = j.message; }catch(e){}
+    return { error: msg, data: null };
+  }
+  if(data && data.error) return { error: data.error, data };
+  return { error: null, data };
+}
+function nxPayeeOf(code){
+  const p = PROFILES[code] || {};
+  const upi = String(p.upi_id || '').trim(), acct = String(p.account_no || '').replace(/\D/g, ''), ifsc = String(p.ifsc || '').trim().toUpperCase();
+  if(/^[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}$/.test(upi)) return { mode:'UPI', text: upi.slice(0, 2) + 'x'.repeat(Math.max(upi.split('@')[0].length - 2, 0)) + '@' + upi.split('@')[1], ok: true };
+  if(/^\d{9,18}$/.test(acct) && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return { mode:'BANK', text: 'x'.repeat(Math.max(acct.length - 4, 0)) + acct.slice(-4) + ' / ' + ifsc + (p.bank_verify_status === 'VERIFIED' ? '' : ' (not verified by employee)'), ok: true, unverified: p.bank_verify_status !== 'VERIFIED' };
+  return { mode:'', text: 'No valid UPI ID or account + IFSC on the profile', ok: false };
+}
+async function nxGwPay(code){
+  if(!nxPayoutOn()) return notify('Direct payment is switched off — enable it in Settings once the gateway is live', 'error');
+  if(!roleAcctMgr()) return notify('Only Accounts or an admin can pay reimbursements', 'error');
+  const emp = EMP.find(x => x['Employee code'] === code) || {};
+  const rows = _exData.filter(x => x.employee_code === code && x.status === 'APPROVED' && !x.payout_id);
+  const total = rows.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+  if(!rows.length) return notify('No approved claim is waiting for payment for this employee', 'error');
+  const payee = nxPayeeOf(code);
+  if(!payee.ok) return notify(payee.text, 'error');
+  const cfg = nxPayoutCfg();
+  if(total > Number(cfg.max_per_claim || 0)) return notify('This payment of ' + fmtINR(total) + ' is above the per-payment cap of ' + fmtINR(cfg.max_per_claim) + ' (Settings)', 'error');
+  const ok = await nxConfirm('Pay ' + fmtINR(total) + ' to ' + (emp.Name || code) + ' through the gateway?\n\n' + rows.length + ' approved claim(s): ' + rows.map(x => x.category + ' ' + fmtINR(x.amount)).join(', ') + '\nPayee (' + payee.mode + '): ' + payee.text + (payee.unverified ? '\n\nWARNING: the employee has not verified this bank account.' : '') + '\n\nThe money leaves the company wallet immediately. This cannot be undone from here.', 'Pay via gateway');
+  if(!ok) return;
+  notify('Sending payment…', 'info');
+  const { error, data } = await nxInvoke('pay-expense', { employee_code: code });
+  if(error){ notify(error, 'error'); loadExpenses(); return; }
+  const st = data.status;
+  if(st === 'PAID') notify('Paid ' + fmtINR(data.amount) + ' to ' + (emp.Name || code) + (data.utr ? ' · UTR ' + data.utr : '') + (data.env === 'sandbox' ? ' (TEST mode)' : ''), 'success');
+  else if(st === 'PROCESSING') notify('Payment sent to the bank — status pending. Use Refresh to update.' + (data.note ? ' (' + data.note + ')' : ''), 'info');
+  else notify('Payment ' + String(st).toLowerCase() + (data.note ? ': ' + data.note : ''), 'error');
+  loadExpenses();
+}
+async function nxGwSync(){
+  if(!nxPayoutOn()) return;
+  const { error, data } = await nxInvoke('pay-expense', { action: 'sync' });
+  if(error) return notify(error, 'error');
+  const n = (data.results || []).length;
+  notify(n ? n + ' pending payout(s) refreshed' : 'No pending payout to refresh', 'success');
+  loadExpenses();
+}
+let _gwRows = [];
+async function renderExGw(){
+  const host = $('exGw'), card = $('exGwCard'); if(!host) return;
+  if(!nxPayoutOn()){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const { data, error } = await sb.from('expense_payouts').select('*').order('created_at', { ascending:false }).limit(40);
+  if(error){ host.innerHTML = '<p class="m-0 text-xs p-3" style="color:var(--bad)">' + esc(error.message) + '</p>'; return; }
+  _gwRows = data || [];
+  const chip = s => s === 'PAID' ? '<span class="chip chip-ok">Paid</span>' : s === 'PROCESSING' ? '<span class="chip chip-warn">Processing</span>' : s === 'PENDING' ? '<span class="chip chip-gray">Pending</span>' : s === 'REVERSED' ? '<span class="chip chip-bad">Reversed</span>' : '<span class="chip chip-bad">Failed</span>';
+  host.innerHTML = _gwRows.length ? `<div style="overflow-x:auto"><table class="tbl">
+    <thead><tr><th>When</th><th>Employee</th><th>Amount</th><th>Payee</th><th>Status</th><th>Reference</th><th>By</th><th></th></tr></thead><tbody>
+    ${_gwRows.map(r => `<tr><td class="text-xs" style="white-space:nowrap">${esc(nxFmtWhen(r.created_at))}</td>
+      <td class="text-xs"><b>${esc(r.employee_name || r.employee_code)}</b><div style="color:var(--muted)">${esc(r.employee_code)} · ${r.claim_count} claim(s)</div></td>
+      <td class="money font-semibold">${fmtINR(r.amount)}</td>
+      <td class="text-xs">${esc(r.mode || '')} ${esc(r.payee_masked || '')}</td>
+      <td>${chip(r.status)}${r.error_text ? '<div class="text-[10px]" style="color:var(--bad);max-width:260px">' + esc(r.error_text) + '</div>' : ''}</td>
+      <td class="text-xs">${r.utr ? 'UTR ' + esc(r.utr) : ''}${r.provider_payout_id ? '<div style="color:var(--muted)">#' + esc(r.provider_payout_id) + '</div>' : ''}</td>
+      <td class="text-xs">${esc(r.created_by || '')}</td>
+      <td style="white-space:nowrap">${(r.status === 'PROCESSING' || r.status === 'PENDING') ? `<button class="btn btn-ghost btn-sm" data-act="gw-status" data-id="${r.id}" title="Refresh status from the gateway"><i class="fa-solid fa-rotate"></i></button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="m-0 text-xs p-3" style="color:var(--muted)">No gateway payment yet.</p>';
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest && e.target.closest('[data-act="ex-gw"],[data-act="gw-status"],#exGwSyncBtn');
+  if(!el) return;
+  if(el.id === 'exGwSyncBtn') return nxGwSync();
+  if(el.dataset.act === 'ex-gw') return nxGwPay(el.dataset.code);
+  if(el.dataset.act === 'gw-status'){
+    const { error, data } = await nxInvoke('pay-expense', { action: 'status', payout_id: Number(el.dataset.id) });
+    if(error) return notify(error, 'error');
+    const r = (data.results || [])[0];
+    notify(r ? 'Status: ' + r.status + (r.note ? ' — ' + r.note : '') : 'No change', r && r.status === 'PAID' ? 'success' : 'info');
+    loadExpenses();
+  }
 });
 
 function dlText(name, content, mime){
