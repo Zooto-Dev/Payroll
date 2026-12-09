@@ -847,15 +847,37 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 <!-- ================= LEAVES ================= -->
 <div class="page" id="page-leaves">
   <div class="card mb-4" id="lxCard" style="border:1.5px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#ffffff)">
-    <h3 class="display font-bold mt-0 mb-1" style="font-size:15px"><i class="fa-solid fa-comments-question" style="color:#4338ca"></i> Leave Explainer <span class="text-[10px] font-normal" style="color:var(--muted)">ask who got which leave and why, or who did not and why — answered from attendance, requests, approvals and payroll</span></h3>
+    <h3 class="display font-bold mt-0 mb-1" style="font-size:15px"><i class="fa-solid fa-comments-question" style="color:#4338ca"></i> Leave Explainer <span class="text-[10px] font-normal" style="color:var(--muted)">pick the question, the employee and the month — the answer comes from attendance, requests, approvals and payroll</span></h3>
     <div class="flex gap-2 flex-wrap items-end mt-2">
-      <div style="flex:2;min-width:260px"><label class="lbl">Ask a question</label><input id="lxQ" class="inp" placeholder='e.g. "ZM02067 November — why no leave?"  or  "Hemant Kumar Yadav Nov 2026"  or  "who did not get leave in November"'></div>
-      <div style="min-width:220px"><label class="lbl">or pick employee</label><input id="lxEmp" class="inp" list="lxEmpDL" placeholder="Code or name"><datalist id="lxEmpDL"></datalist></div>
+      <div style="min-width:320px"><label class="lbl">Question</label>
+        <select id="lxType" class="inp">
+          <option value="why_not">Why did this employee NOT get leave / lose pay?</option>
+          <option value="why_got">Which leave did this employee get, and why?</option>
+          <option value="full">Full leave record of this employee for the month</option>
+          <option value="ov_all">Whole month — who got paid leave and who did not</option>
+          <option value="ov_lost">Whole month — who lost pay, and why</option>
+          <option value="ov_pending">Whole month — requests still waiting for a decision</option>
+        </select></div>
+      <div id="lxEmpWrap" style="min-width:240px"><label class="lbl">Employee</label><input id="lxEmp" class="inp" list="lxEmpDL" placeholder="Type code or name"><datalist id="lxEmpDL"></datalist></div>
       <div><label class="lbl">Month</label><input id="lxMonth" type="month" class="inp"></div>
-      <button id="lxAskBtn" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Explain</button>
-      <button id="lxAllBtn" class="btn btn-ghost"><i class="fa-solid fa-list-check"></i> Whole month: who got / who did not</button>
+      <button id="lxAskBtn" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Get answer</button>
     </div>
     <div id="lxOut" class="mt-3"></div>
+  </div>
+  <div class="card mb-4" id="maCard" style="border:1.5px solid #fecaca;background:linear-gradient(135deg,#fff1f2,#ffffff)">
+    <h3 class="display font-bold mt-0 mb-1" style="font-size:15px"><i class="fa-solid fa-calendar-check" style="color:#b91c1c"></i> Mark whole-month attendance <span class="chip" style="background:#fee2e2;color:#991b1b">CEO approval required</span></h3>
+    <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">For employees whose profile has the <b>Full-month attendance marking</b> facility (itself approved by the CEO). Every working day of the month that has no punch, no approved leave and no approved WFH / field duty is marked present with the IN / OUT time below once the CEO approves. Weekly offs, holidays and future dates are skipped. The month's payroll must be unlocked.</p>
+    <div id="maHint" class="text-xs mb-2" style="color:var(--muted)"></div>
+    <div class="flex gap-2 flex-wrap items-end">
+      <div style="min-width:240px"><label class="lbl">Employee</label><select id="maEmp" class="inp"></select></div>
+      <div><label class="lbl">Month</label><input id="maMonth" type="month" class="inp"></div>
+      <div><label class="lbl">IN time</label><input id="maIn" class="inp" style="max-width:110px" placeholder="09:00" maxlength="5"></div>
+      <div><label class="lbl">OUT time</label><input id="maOut" class="inp" style="max-width:110px" placeholder="17:30" maxlength="5"></div>
+      <div style="flex:1;min-width:220px"><label class="lbl">Reason (shown to the CEO)</label><input id="maReason" class="inp" maxlength="300" placeholder="e.g. Biometric not working at the Delhi office all month"></div>
+      <button id="maPreviewBtn" class="btn btn-ghost"><i class="fa-solid fa-list-check"></i> Preview days</button>
+    </div>
+    <div id="maPreview" class="mt-3"></div>
+    <div id="maList"></div>
   </div>
   <div class="card hidden mb-4" id="lvConflictCard" style="border:1.5px solid #fde68a;background:linear-gradient(135deg,#fffbeb,#ffffff)">
     <h3 class="display font-bold mt-0 mb-1" style="font-size:14px"><i class="fa-solid fa-triangle-exclamation" style="color:#d97706"></i> Leave–Attendance Conflicts <span class="chip" style="background:#fef3c7;color:#92400e" id="lvConflictCnt">0</span></h3>
@@ -904,28 +926,6 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
       <button id="ulSaveBtn" class="btn btn-primary w-full justify-center" style="background:#dc2626;border-color:#dc2626"><i class="fa-solid fa-bolt"></i> Record Leave</button>
       <div id="ulBalance" class="mt-4 text-xs p-3 rounded-xl hidden" style="background:var(--brand-soft)"></div>
     </div>
-    <div class="card lg:col-span-3 hidden" id="plgCard" style="background:linear-gradient(135deg,#f0fdf4,#ffffff);border:1.5px solid #bbf7d0">
-      <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
-        <h3 class="display font-bold mt-0 mb-0" style="font-size:14px">
-          <i class="fa-solid fa-hand-holding-dollar" style="color:#16a34a"></i>
-          Mark a leave day as <u>Paid</u>
-          <span class="chip" style="background:#dcfce7;color:#166534">Super Admin only</span>
-        </h3>
-        <div class="flex items-center gap-2 flex-wrap">
-          <input type="month" id="plgMonth" class="inp" style="max-width:150px">
-          <input id="plgSearch" class="inp" style="max-width:200px" placeholder="Search name or code…">
-          <button id="plgReload" class="btn btn-ghost btn-sm" title="Reload"><i class="fa-solid fa-rotate"></i></button>
-        </div>
-      </div>
-      <p class="text-[11px] mt-0 mb-3" style="color:var(--muted)">
-        Rule: <b>staff get only 1 paid leave per month</b> — any approved leave beyond that is unpaid (LOP).
-        Here you can mark <b>any day</b> of a staff member as paid for a <b>Full day</b> or <b>½ day</b> — the paid-leave limit for that month increases by the same amount.
-        Every leave day, short day (punched but worked under the short-day limit — payroll counts it as leave) and absence is listed below:
-        <b style="color:#166534">green = paid</b>, <b style="color:#b91c1c">red = being deducted</b>. Present days, Sundays, holidays, WFH, field duty and gate-pass days are not shown.
-        <b>Workers are not included</b> — their leave is never paid.
-      </p>
-      <div id="plgBox"><div class="text-center py-6 text-xs" style="color:var(--muted)">Loading…</div></div>
-    </div>
     <div class="card lg:col-span-3" style="padding:0;overflow:hidden">
       <div class="p-4 border-b flex items-center justify-between" style="border-color:var(--line)">
         <h3 class="display font-bold m-0">Leave Records</h3>
@@ -968,6 +968,30 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
     </div>
   </div>
   <div id="ceoBox"><p class="p-4 m-0 text-sm" style="color:var(--muted)">Loading…</p></div>
+  <div id="ceoLeaveRegHold" class="hidden">
+    <div class="card hidden" id="plgCard" style="background:linear-gradient(135deg,#f0fdf4,#ffffff);border:1.5px solid #bbf7d0">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-1">
+        <h3 class="display font-bold mt-0 mb-0" style="font-size:14px">
+          <i class="fa-solid fa-hand-holding-dollar" style="color:#16a34a"></i>
+          Leave register — mark a leave day as <u>Paid</u>
+          <span class="chip" style="background:#dcfce7;color:#166534">CEO / Super Admin</span>
+        </h3>
+        <div class="flex items-center gap-2 flex-wrap">
+          <input type="month" id="plgMonth" class="inp" style="max-width:150px">
+          <input id="plgSearch" class="inp" style="max-width:200px" placeholder="Search name or code…">
+          <button id="plgReload" class="btn btn-ghost btn-sm" title="Reload"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+      </div>
+      <p class="text-[11px] mt-0 mb-3" style="color:var(--muted)">
+        Rule: <b>staff get only 1 paid leave per month</b> — any approved leave beyond that is unpaid (LOP).
+        Here you can mark <b>any day</b> of a staff member as paid for a <b>Full day</b> or <b>½ day</b> — the paid-leave limit for that month increases by the same amount.
+        Every leave day, short day (punched but worked under the short-day limit — payroll counts it as leave) and absence is listed below:
+        <b style="color:#166534">green = paid</b>, <b style="color:#b91c1c">red = being deducted</b>. Present days, Sundays, holidays, WFH, field duty and gate-pass days are not shown.
+        <b>Workers are not included</b> — their leave is never paid.
+      </p>
+      <div id="plgBox"><div class="text-center py-6 text-xs" style="color:var(--muted)">Loading…</div></div>
+    </div>
+  </div>
 </div>
 
 <div class="page" id="page-approvals">
@@ -2309,6 +2333,11 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
     <h4 class="display font-bold mt-4 mb-2">Statutory Deductions & Tax</h4>
     <div class="grid grid-cols-2 gap-3 mb-2">
       <div class="col-span-2"><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="epOT"> Overtime allowed for this employee</label></div>
+      <div class="col-span-2 p-2 rounded-lg" id="epMonthAttBox" style="background:#fff1f2;border:1px solid #fecaca">
+        <div class="text-sm"><b>Full-month attendance marking</b> <span id="epMonthAttStatus" class="text-xs"></span></div>
+        <div class="text-[10px]" style="color:var(--muted)">Lets HR mark every working day of a month as present for this employee in one go (Leaves page). The facility itself and every monthly request need the CEO's approval and appear on the CEO Approvals page.</div>
+        <div class="mt-1 flex gap-2 flex-wrap" id="epMonthAttActs"></div>
+      </div>
       <div class="col-span-2"><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="epEssAtt"> Allow this employee to mark attendance from their ESS portal <span class="text-[10px]" style="color:var(--muted)">(for field / remote staff who can't use the face kiosk)</span></label></div>
       <div class="col-span-2 flex items-center gap-2 flex-wrap">
         <button type="button" id="epPwResetBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-key"></i> Reset ESS Password (back to mobile number)</button>
@@ -5655,6 +5684,7 @@ async function openEmpModal(code){
   nxEpSelSet('epRegime', p.tax_regime || 'none'); $('epDecl').value = p.tax_declarations || 0;
   $('epOT').checked = (p.salary && p.salary.otAllowed) !== false;
   $('epEssAtt').checked = p.ess_attendance === true;
+  try{ epMonthAttRender(code); }catch(e){}
   loadRevisions(code);
   checkFaceStatus(code);
   $('epBank').value = p.bank_name || ''; $('epAcc').value = p.account_no || ''; $('epIFSC').value = p.ifsc || '';
@@ -10118,6 +10148,22 @@ $('payFinalizeBtn').addEventListener('click', async () => {
     });
     const { error } = await sb.from('payslips').upsert(slips, { onConflict: 'employee_code,month' });
     if(error) throw error;
+    // Late-deduction reviews: record the decision payroll actually applied (APPROVED = waived, REJECTED = charged),
+    // so a review never stays "pending" for the CEO after the month is finalized.
+    try{
+      const { data: _cur } = await sb.from('payroll_late_reviews').select('employee_code,status,decided_by,decided_at').eq('month', PAY_MONTH);
+      const _curMap = {}; (_cur || []).forEach(x => _curMap[x.employee_code] = x);
+      const _now = new Date().toISOString();
+      const _sync = lateEligibleRows().map(r => {
+        const st = r.lateDecision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+        const c = _curMap[r.code];
+        const keep = c && c.status === st && c.decided_by;
+        return { month: PAY_MONTH, employee_code: r.code, base_late_lop: r.baseLateLOP || 0, lates: r.lates || 0, status: st,
+                 decided_by: keep ? c.decided_by : 'payroll finalized by ' + (ME_EMAIL || '') + (st === 'REJECTED' ? ' (LOP applied)' : ' (waived)'),
+                 decided_at: keep ? c.decided_at : _now };
+      });
+      if(_sync.length){ await sb.from('payroll_late_reviews').upsert(_sync, { onConflict: 'month,employee_code' }); _sync.forEach(x => LATE_REVIEWS[x.employee_code] = x.status); }
+    }catch(e){ console.warn('late review sync', e); }
     // permanent employer-side contribution record
     const S2 = getSettings();
     const erRows = PAY_ROWS.filter(r => r.hasSalary).map(r => ({
@@ -14121,7 +14167,7 @@ async function plgFetchStaffAtt(codes, first, last){
 
 async function loadPaidLeaveGrants(){
   const card = $('plgCard'); if(!card) return;
-  if(!isSuper()){ card.classList.add('hidden'); return; }
+  if(!(isSuper() || nxIsCEO())){ card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
   if(PLG_SKIP_NEXT){ PLG_SKIP_NEXT = false; return; }   // abhi-abhi local update kiya hai — dobara mat laao
   const box = $('plgBox');
@@ -14569,8 +14615,8 @@ async function fdTrack(id){
 
 async function loadLeaves(){
   try{ lxFillEmp(); }catch(e){}
+  try{ maFill(); }catch(e){}
   checkLeaveConflicts();
-  loadPaidLeaveGrants();
   try{
     const ym = $('lvMonth').value;
     const dim = daysInMonth(ym);
@@ -17152,10 +17198,13 @@ function ceoRenderTabs(){
   const host = $('ceoBox'); if(!host) return;
   if(!CEO_TABS.some(t => t.key === CEO_TAB)) CEO_TAB = (CEO_TABS.find(t => t.cards.length) || CEO_TABS[0] || {}).key || '';
   const cur = CEO_TABS.find(t => t.key === CEO_TAB);
+  // Leave register card lives outside the tab area so a re-render never destroys it
+  const _plg = $('plgCard'), _hold = $('ceoLeaveRegHold');
+  if(_plg && _hold && _plg.parentNode !== _hold) _hold.appendChild(_plg);
   host.innerHTML = `<div class="ap-tabs" id="ceoTabs">${CEO_TABS.map(t =>
-      `<button class="ap-tab${t.key === CEO_TAB ? ' active' : ''}" data-ceotab="${t.key}"><i class="fa-solid ${t.icon}"></i> ${t.title} <span class="ap-cnt">${t.cards.length}</span></button>`).join('')}</div>`
+      `<button class="ap-tab${t.key === CEO_TAB ? ' active' : ''}" data-ceotab="${t.key}"><i class="fa-solid ${t.icon}"></i> ${t.title} ${t.html ? '' : `<span class="ap-cnt">${t.cards.length}</span>`}</button>`).join('')}</div>`
     + (cur ? `<p class="text-xs mt-0 mb-3" style="color:var(--muted)">${cur.hint}</p>`
-        + (cur.cards.length ? cur.cards.join('')
+        + (cur.html ? '<div id="ceoHtmlMount"></div>' : cur.cards.length ? cur.cards.join('')
            : `<div class="card" style="text-align:center;padding:34px 20px">
                 <div style="font-size:34px">✅</div>
                 <p class="display font-bold m-0 mt-2" style="font-size:15px">Nothing pending under ${cur.title}</p>
@@ -17163,6 +17212,7 @@ function ceoRenderTabs(){
     + `<p class="text-xs mt-3" style="color:var(--muted)"><i class="fa-solid fa-circle-info"></i>
         Leave, expenses, gate passes, field duty, attendance corrections and work passes are not shown here —
         HR and reporting managers handle those on the <b>Approvals</b> page.</p>`;
+  if(cur && cur.html && cur.key === 'leavereg' && _plg && $('ceoHtmlMount')){ $('ceoHtmlMount').appendChild(_plg); try{ loadPaidLeaveGrants(); }catch(e){} }
 }
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-ceotab]');
@@ -17179,11 +17229,16 @@ async function loadCeoApprovals(){
   }
   host.innerHTML = '<p class="p-4 m-0 text-sm" style="color:var(--muted)">Loading…</p>';
   const safe = p => p.then(r => r, () => ({ data: [] }));
-  const [cand, ml, lateR] = await Promise.all([
+  const [cand, ml, lateR0, maR, locksR] = await Promise.all([
     safe(sb.from('candidates').select('*').eq('offer_approval','PENDING_CEO').order('updated_at')),
     safe(sb.from('money_requests').select('*').eq('status','PENDING').order('created_at')),
-    safe(sb.from('payroll_late_reviews').select('*').eq('status','PENDING').order('month'))
+    safe(sb.from('payroll_late_reviews').select('*').eq('status','PENDING').order('month')),
+    safe(sb.from('month_att_requests').select('*').eq('status','PENDING').order('requested_at')),
+    safe(sb.from('payroll_locks').select('month,status'))
   ]);
+  // A finalized month's payslips already carry the late decision — nothing is left to decide there.
+  const _finalMonths = new Set((locksR.data || []).filter(l => String(l.status).toUpperCase() === 'FINALIZED').map(l => l.month));
+  const lateR = { data: (lateR0.data || []).filter(r => !_finalMonths.has(r.month)) };
   // offerCeoDecide reads the record from CANDIDATES, so keep it filled here
   (cand.data || []).forEach(c => {
     const i = CANDIDATES.findIndex(x => String(x.id) === String(c.id));
@@ -17424,9 +17479,13 @@ async function loadCeoApprovals(){
     { key:'loans', title:'Loans &amp; Advances', icon:'fa-hand-holding-dollar', cards: mlCards,
       hint:'Money paid out before it is earned, recovered from salary later.', empty:'No loan or advance requests are waiting.' },
     { key:'late', title:'Late Deductions', icon:'fa-user-clock', cards: lateCards,
-      hint:'Staff who would lose pay for late marks (late arrival or shift hours not completed) this month.', empty:'No late deductions are waiting for a decision.' }
+      hint:'Staff who would lose pay for late marks (late arrival or shift hours not completed) this month.', empty:'No late deductions are waiting for a decision.' },
+    { key:'monthatt', title:'Monthly Attendance', icon:'fa-calendar-check', cards: ceoMonthAttCards(maR.data || []),
+      hint:'Requests from HR to allow full-month attendance marking for an employee, and month-wise requests to mark the days present. Only the CEO can decide these.', empty:'No monthly attendance requests are waiting.' },
+    { key:'leavereg', title:'Leave register', icon:'fa-hand-holding-dollar', cards: [], html: true,
+      hint:'Mark any leave day of a staff member as paid (full or half day). Green = paid, red = being deducted.', empty:'' }
   ];
-  const total = CEO_TABS.reduce((a, t) => a + t.cards.length, 0);
+  const total = CEO_TABS.reduce((a, t) => a + (t.html ? 0 : t.cards.length), 0);
   if($('ceoTotal')) $('ceoTotal').innerText = total;
   const bdg = $('ceoBadge');
   if(bdg){ bdg.innerText = total; bdg.classList.toggle('hidden', total === 0); }
@@ -17483,6 +17542,7 @@ async function loadApInbox(){
     safe(sb.from('payroll_late_reviews').select('*').eq('status','PENDING').order('month')),
     safe(sb.rpc('wp_list'))
   ]);
+  try{ const { data: _lk } = await sb.from('payroll_locks').select('month,status'); const _fin = new Set((_lk || []).filter(l => String(l.status).toUpperCase() === 'FINALIZED').map(l => l.month)); lateR.data = (lateR.data || []).filter(r => !_fin.has(r.month)); }catch(e){}
 
   const canLeave = canApprove('leave') && (roleCEO() || isAdminRole());
   (lv.data||[]).forEach(L => push({ kind:'leave', who: apNameOf(L.employee_code), code: L.employee_code,
@@ -18117,39 +18177,6 @@ function lxFmtD(iso){ if(!iso) return ''; const d = new Date(String(iso).slice(0
 function lxFmtTs(ts){ if(!ts) return ''; const d = new Date(ts); return isNaN(d) ? String(ts) : d.toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', hour12:true, timeZone:'Asia/Kolkata' }); }
 function lxIsoAdd(iso, n){ const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function lxEmpOf(code){ return EMP.find(e => String(e['Employee code']).toUpperCase() === String(code).toUpperCase()) || null; }
-// Parse a free-text question: employee code or name, and a month
-function lxParseQuestion(q){
-  q = String(q || '').trim();
-  const out = { code: '', ym: '', overview: false };
-  const mc = q.match(/\b([A-Z]{2}\d{5})\b/i); if(mc) out.code = mc[1].toUpperCase();
-  const my = q.match(/\b(20\d{2})[-\/](\d{1,2})\b/) || q.match(/\b(\d{1,2})[-\/](20\d{2})\b/);
-  if(my){ const a = Number(my[1]), b = Number(my[2]); const y = a > 1900 ? a : b, m = a > 1900 ? b : a; if(m >= 1 && m <= 12) out.ym = y + '-' + String(m).padStart(2,'0'); }
-  if(!out.ym){
-    const words = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/);
-    const mi = words.findIndex(w => LX_MON[w]);
-    if(mi >= 0){ const yr = (q.match(/\b(20\d{2})\b/) || [])[1]; const y = yr ? Number(yr) : new Date().getFullYear(); out.ym = y + '-' + String(LX_MON[words[mi]]).padStart(2,'0'); }
-    else if(/\b(last|pichle|pichhle|previous)\b/.test(q.toLowerCase())){ const d = new Date(); d.setMonth(d.getMonth() - 1); out.ym = d.toISOString().slice(0,7); }
-  }
-  if(!out.code){
-    const ql = q.toLowerCase().replace(/[^a-z\s]/g, ' ');
-    let best = null, bestLen = 0;
-    EMP.forEach(e => {
-      const nm = String(e.Name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim();
-      if(!nm) return;
-      const parts = nm.split(/\s+/).filter(Boolean);
-      if(parts.every(p => new RegExp('\\b' + p + '\\b').test(ql)) && nm.length > bestLen){ best = e; bestLen = nm.length; }
-    });
-    if(!best){ // first name + any surname word
-      EMP.forEach(e => {
-        const parts = String(e.Name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
-        if(parts.length >= 2 && parts.filter(p => p.length > 2 && new RegExp('\\b' + p + '\\b').test(ql)).length >= 2 && parts.join(' ').length > bestLen){ best = e; bestLen = parts.join(' ').length; }
-      });
-    }
-    if(best) out.code = String(best['Employee code']).toUpperCase();
-  }
-  if(!out.code && /\b(kisko|kis\s*kis|who|sabko|everyone|all|list|kaun\s*kaun|kitno)\b/i.test(q)) out.overview = true;
-  return out;
-}
 // Core: gather everything for one employee + month and classify every day the way payroll does
 async function lxGather(code, ym){
   code = String(code).toUpperCase();
@@ -18247,7 +18274,8 @@ async function lxGather(code, ym){
   return { code, name: e.Name || code, dept: e.DEPARTMENT || '', desig: e.DESIGNATION || '', status: e.Status || '', isStaff, allow, extra, used: Math.min(used, allow), leaveRaw, lop: +(leaveRaw - Math.min(used, allow)).toFixed(1), shortCnt, absent, pending, present, days, leaves, reqs, grants, slip, ym, doj };
 }
 function lxBadge(paid){ return paid === true ? '<span class="chip" style="background:#dcfce7;color:#166534">Paid</span>' : paid === 'partial' ? '<span class="chip" style="background:#fef3c7;color:#92400e">Part paid</span>' : paid === false ? '<span class="chip" style="background:#fee2e2;color:#991b1b">Not paid</span>' : '<span class="chip" style="background:#f1f5f9;color:#64748b">—</span>'; }
-async function lxExplain(code, ym){
+async function lxExplain(code, ym, focus){
+  focus = focus || 'full';
   const box = $('lxOut'); box.innerHTML = '<div class="text-xs" style="color:var(--muted)"><div class="loader-ring" style="display:inline-block"></div> Checking attendance, leave requests, approvals and payroll…</div>';
   try{
     const g = await lxGather(code, ym);
@@ -18265,9 +18293,16 @@ async function lxExplain(code, ym){
       ${pendDays.length ? `<div class="mt-1" style="color:#92400e"><b>Still pending:</b> ${pendDays.map(d => lxFmtD(d.iso)).join(', ')} — a decision is awaited; these days count as absent until approved.</div>` : ''}
       <div class="mt-1" style="color:var(--muted)">Present ${g.present} · leave counted ${g.leaveRaw}${g.shortCnt ? ' (incl. ' + g.shortCnt + ' short day' + (g.shortCnt > 1 ? 's' : '') + ')' : ''} · absent ${g.absent} · pending ${g.pending}</div>
     </div>`;
-    if(got.length) answer += `<h4 class="font-bold mt-3 mb-1" style="color:#166534"><i class="fa-solid fa-circle-check"></i> Why these days were paid</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(got)}</ul>`;
-    if(notPaidLeave.length || absentDays.length) answer += `<h4 class="font-bold mt-3 mb-1" style="color:#991b1b"><i class="fa-solid fa-circle-xmark"></i> Why these days were not paid</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(notPaidLeave.concat(absentDays).sort((a,b) => a.iso.localeCompare(b.iso)))}</ul>`;
-    if(pendDays.length) answer += `<h4 class="font-bold mt-3 mb-1" style="color:#92400e"><i class="fa-solid fa-hourglass-half"></i> Waiting for a decision</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(pendDays)}</ul>`;
+    const gotSec = got.length ? `<h4 class="font-bold mt-3 mb-1" style="color:#166534"><i class="fa-solid fa-circle-check"></i> Why these days were paid</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(got)}</ul>`
+      : `<div class="p-2 rounded mt-3 text-sm" style="background:#f1f5f9"><b>No paid leave this month.</b> ${g.isStaff ? (g.leaveRaw ? 'Leave was taken but none of it qualified as paid — see below.' : 'No leave or short day was recorded, so the 1 paid leave of the month lapsed unused (it does not carry forward).') : 'WORKER category: leave is never paid.'}</div>`;
+    const notList = notPaidLeave.concat(absentDays).sort((a,b) => a.iso.localeCompare(b.iso));
+    const notSec = notList.length ? `<h4 class="font-bold mt-3 mb-1" style="color:#991b1b"><i class="fa-solid fa-circle-xmark"></i> Why these days were not paid</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(notList)}</ul>`
+      : `<div class="p-2 rounded mt-3 text-sm" style="background:#dcfce7;color:#166534"><b>No pay was lost this month.</b> Every working day is covered by a punch, paid leave, weekly off, holiday or an approved request.</div>`;
+    const pendSec = pendDays.length ? `<h4 class="font-bold mt-3 mb-1" style="color:#92400e"><i class="fa-solid fa-hourglass-half"></i> Waiting for a decision</h4><ul class="text-sm" style="padding-left:18px;line-height:1.55">${li(pendDays)}</ul>` : '';
+    const fold = (title, html) => html ? `<details class="mt-3"><summary class="text-sm font-bold" style="cursor:pointer">${title}</summary>${html}</details>` : '';
+    if(focus === 'why_not') answer += notSec + pendSec + fold('Also: leave that was paid this month', gotSec);
+    else if(focus === 'why_got') answer += gotSec + fold('Also: days that were not paid', notSec + pendSec);
+    else answer += gotSec + notSec + pendSec;
     // requests table
     if(g.leaves.length || g.reqs.length){
       answer += `<h4 class="font-bold mt-3 mb-1">All requests in ${esc(monLabel)}</h4><div style="overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>Type</th><th>Dates</th><th>Days</th><th>Reason given</th><th>Status</th><th>Decided by</th><th>Note</th></tr></thead><tbody>` +
@@ -18286,7 +18321,8 @@ async function lxExplain(code, ym){
   }catch(err){ box.innerHTML = `<div class="text-sm" style="color:var(--bad)">Could not build the explanation: ${esc(err.message)}</div>`; }
 }
 // Whole-month overview: who got paid leave, who lost pay, and why — one line each
-async function lxOverview(ym){
+async function lxOverview(ym, filter){
+  filter = filter || 'all';
   const box = $('lxOut'); box.innerHTML = '<div class="text-xs" style="color:var(--muted)"><div class="loader-ring" style="display:inline-block"></div> Reviewing every employee for the month — this takes a few seconds…</div>';
   try{
     const first = ym + '-01', last = _lastDay(ym);
@@ -18351,30 +18387,28 @@ async function lxOverview(ym){
       rows.push({ code, name: e.Name, cat: isStaff ? 'STAFF' : 'WORKER', dept: e.DEPARTMENT || '', allow, used, got: gotTxt, gotWhy, lostN: lost.length, lost: lost.map(d => lxFmtD(d.iso) + ' — ' + d.why).join('; '), pending: pendDays.map(d => lxFmtD(d.iso)).join(', ') });
     });
     rows.sort((a, b) => (b.lostN - a.lostN) || a.name.localeCompare(b.name));
+    if(filter === 'lost') rows.splice(0, rows.length, ...rows.filter(r => r.lostN > 0));
+    if(filter === 'pending') rows.splice(0, rows.length, ...rows.filter(r => r.pending));
     window._lxOverviewRows = rows;
     const monLabel = new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month:'long', year:'numeric' });
     const gotN = rows.filter(r => r.used > 0).length, lostN = rows.filter(r => r.lostN > 0).length, pendN = rows.filter(r => r.pending).length;
-    box.innerHTML = `<div class="p-3 rounded mb-3" style="background:var(--brand-soft);line-height:1.6"><b>${esc(monLabel)} — leave overview.</b> ${rows.length} employees had a leave, absence or request this month: <b>${gotN}</b> received a paid leave, <b>${lostN}</b> lost pay for at least one day, <b>${pendN}</b> have a request still pending. Employees who were present every working day are not listed. Contract workers are not included. <button class="btn btn-ghost btn-sm ml-2" id="lxCsvBtn"><i class="fa-solid fa-file-csv"></i> Export CSV</button></div>
+    box.innerHTML = `<div class="p-3 rounded mb-3" style="background:var(--brand-soft);line-height:1.6"><b>${esc(monLabel)} — ${filter === 'lost' ? 'who lost pay, and why' : filter === 'pending' ? 'requests still waiting for a decision' : 'leave overview'}.</b> ${rows.length} employee${rows.length === 1 ? '' : 's'} ${filter === 'lost' ? 'lost pay for at least one day' : filter === 'pending' ? 'have a request still pending' : 'had a leave, absence or request this month'}: <b>${gotN}</b> received a paid leave, <b>${lostN}</b> lost pay for at least one day, <b>${pendN}</b> have a request still pending. Employees who were present every working day are not listed. Contract workers are not included. <button class="btn btn-ghost btn-sm ml-2" id="lxCsvBtn"><i class="fa-solid fa-file-csv"></i> Export CSV</button></div>
       <div style="overflow:auto;max-height:560px"><table class="tbl" style="width:100%"><thead><tr><th>Employee</th><th>Category</th><th>Paid leave received</th><th>Why</th><th>Days not paid</th><th>Why not</th><th>Pending</th><th></th></tr></thead><tbody>` +
       rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="text-xs" style="color:var(--muted)">${esc(r.code)} · ${esc(r.dept)}</div></td><td class="text-xs">${esc(r.cat)}${r.allow > 1 ? '<div style="color:var(--muted)">allowance ' + r.allow + '</div>' : ''}</td><td class="text-xs" style="color:#166534">${esc(r.got)}</td><td class="text-xs">${esc(r.gotWhy)}</td><td class="text-xs" style="color:#991b1b;font-weight:700">${r.lostN || '—'}</td><td class="text-xs" style="max-width:380px">${esc(r.lost || '—')}</td><td class="text-xs" style="color:#92400e">${esc(r.pending || '—')}</td><td><button class="btn btn-ghost btn-sm" data-act="lx-open" data-code="${esc(r.code)}" title="Full explanation"><i class="fa-solid fa-magnifying-glass"></i></button></td></tr>`).join('') + '</tbody></table></div>';
   }catch(err){ box.innerHTML = `<div class="text-sm" style="color:var(--bad)">Could not build the overview: ${esc(err.message)}</div>`; }
 }
 function lxRun(){
-  const q = $('lxQ').value.trim();
-  const parsed = lxParseQuestion(q);
-  const code = (($('lxEmp').value.match(/[A-Z]{2}\d{5}/i) || [])[0] || parsed.code || '').toUpperCase();
-  const ym = $('lxMonth').value || parsed.ym || ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7);
-  if(parsed.ym && !$('lxMonth').value) $('lxMonth').value = parsed.ym;
-  if(!code){
-    if(parsed.overview || !q) return lxOverview(ym);
-    return notify('Could not identify the employee. Type the employee code (e.g. ZM01306) or the full name, or pick from the list.', 'error');
-  }
+  const type = ($('lxType') || {}).value || 'full';
+  const ym = $('lxMonth').value || ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7);
+  if(type.startsWith('ov_')) return lxOverview(ym, type.slice(3));
+  const code = (($('lxEmp').value.match(/[A-Z]{2}\d{5}/i) || [])[0] || '').toUpperCase();
+  if(!code) return notify('Pick the employee (type the code or name and choose from the list)', 'error');
   if(!lxEmpOf(code)) return notify('No employee with code ' + code, 'error');
-  lxExplain(code, ym);
+  lxExplain(code, ym, type);
 }
 if($('lxAskBtn')) $('lxAskBtn').addEventListener('click', lxRun);
-if($('lxAllBtn')) $('lxAllBtn').addEventListener('click', () => lxOverview($('lxMonth').value || ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7)));
-if($('lxQ')) $('lxQ').addEventListener('keydown', e => { if(e.key === 'Enter') lxRun(); });
+if($('lxType')) $('lxType').addEventListener('change', () => { $('lxEmpWrap').style.display = $('lxType').value.startsWith('ov_') ? 'none' : ''; });
+if($('lxEmp')) $('lxEmp').addEventListener('keydown', e => { if(e.key === 'Enter') lxRun(); });
 document.addEventListener('click', e => {
   const el = e.target.closest && e.target.closest('[data-act="lx-open"]');
   if(el){ $('lxEmp').value = el.dataset.code; lxExplain(el.dataset.code, $('lxMonth').value || ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7)); $('lxOut').scrollIntoView({ behavior:'smooth', block:'start' }); }
@@ -18391,6 +18425,177 @@ function lxFillEmp(){
   dl.innerHTML = EMP.map(e => `<option value="${esc(e['Employee code'])} — ${esc(e.Name)}"></option>`).join('');
   if($('lxMonth') && !$('lxMonth').value) $('lxMonth').value = ($('lvMonth') && $('lvMonth').value) || todayISO().slice(0,7);
 }
+
+/* ===== Is the logged-in user the CEO (Settings → CEO Email)? ===== */
+function nxIsCEO(){ const ceo = String((SETTINGS || {}).ceoEmail || '').trim().toLowerCase(); return !!ceo && String(ME_EMAIL || '').trim().toLowerCase() === ceo; }
+
+/* ===== Whole-month attendance marking (CEO approval) ===== */
+function maAllowedEmps(){ return EMP.filter(e => String(e.Status).toUpperCase() === 'ACTIVE' && (PROFILES[e['Employee code']] || {}).month_att_allowed === true); }
+function maFill(){
+  const sel = $('maEmp'); if(!sel) return;
+  const list = maAllowedEmps();
+  sel.innerHTML = list.length ? '<option value="">— select employee —</option>' + list.map(e => `<option value="${esc(e['Employee code'])}">${esc(e.Name)} (${esc(e['Employee code'])})</option>`).join('')
+                              : '<option value="">No employee has this facility yet</option>';
+  if($('maHint')) $('maHint').innerHTML = list.length ? list.length + ' employee' + (list.length > 1 ? 's' : '') + ' allowed: ' + list.map(e => esc(e.Name)).join(', ')
+    : 'No employee has this facility yet. Open the employee\'s profile → Attendance & Statutory → <b>Full-month attendance marking → Request CEO approval</b>.';
+  if($('maMonth') && !$('maMonth').value) $('maMonth').value = todayISO().slice(0, 7);
+  maLoadRequests();
+}
+if($('maEmp')) $('maEmp').addEventListener('change', () => {
+  const code = $('maEmp').value; if(!code) return;
+  const ym = $('maMonth').value || todayISO().slice(0, 7);
+  const sh = shiftOf(code, ym + '-01');
+  $('maIn').value = String(sh.start_time || '09:00').slice(0, 5); $('maOut').value = String(sh.end_time || '18:00').slice(0, 5);
+  $('maPreview').innerHTML = '';
+});
+async function maPreview(){
+  const code = $('maEmp').value, ym = $('maMonth').value, tin = $('maIn').value.trim(), tout = $('maOut').value.trim();
+  if(!code) return notify('Select the employee', 'error');
+  if(!/^\d{4}-\d{2}$/.test(ym)) return notify('Select the month', 'error');
+  if(!/^\d{2}:\d{2}$/.test(tin) || !/^\d{2}:\d{2}$/.test(tout)) return notify('Enter IN and OUT time as HH:MM', 'error');
+  const box = $('maPreview'); box.innerHTML = '<div class="text-xs" style="color:var(--muted)"><div class="loader-ring" style="display:inline-block"></div> Checking the month…</div>';
+  try{
+    const first = ym + '-01', last = _lastDay(ym), today = todayISO();
+    const [att, lv, rq, lock] = await Promise.all([
+      sb.from('attendance').select('date').eq('employee_code', code).gte('date', first).lte('date', last),
+      sb.from('leaves').select('from_date,to_date,leave_type,status').eq('employee_code', code).eq('status', 'APPROVED').lte('from_date', last).gte('to_date', first),
+      sb.from('ess_att_requests').select('date,req_type').eq('employee_code', code).eq('status', 'APPROVED').in('req_type', ['WFH', 'FIELD']).gte('date', first).lte('date', last),
+      sb.from('payroll_locks').select('status').eq('month', ym).maybeSingle()
+    ]);
+    const lockSt = String((lock.data || {}).status || 'UNLOCKED').toUpperCase();
+    const punched = new Set((att.data || []).map(r => String(r.date).slice(0, 10)));
+    const leaveD = {}; (lv.data || []).forEach(L => { let iso = String(L.from_date).slice(0, 10); const to = String(L.to_date).slice(0, 10); while(iso <= to){ leaveD[iso] = L.leave_type; iso = lxIsoAdd(iso, 1); } });
+    const reqD = {}; (rq.data || []).forEach(q => reqD[String(q.date).slice(0, 10)] = q.req_type);
+    const e = lxEmpOf(code) || {}; const doj = String(e.DOJ || '').slice(0, 10);
+    const { dayMeta } = buildDayStatus(ym, []);
+    const pick = [], skip = [];
+    dayMeta.forEach(x => {
+      const iso = x.iso;
+      if(x.isWO) return skip.push([iso, 'weekly off']);
+      if(x.isH) return skip.push([iso, 'holiday']);
+      if(iso > today) return skip.push([iso, 'future date']);
+      if(/^\d{4}-\d{2}-\d{2}$/.test(doj) && iso < doj) return skip.push([iso, 'before joining']);
+      if(punched.has(iso)) return skip.push([iso, 'punch already exists']);
+      if(leaveD[iso]) return skip.push([iso, 'approved ' + (LX_TYPE[String(leaveD[iso]).toUpperCase()] || leaveD[iso])]);
+      if(reqD[iso]) return skip.push([iso, 'approved ' + reqD[iso]]);
+      pick.push(iso);
+    });
+    window._maPick = pick;
+    box.innerHTML = `<div class="p-3 rounded" style="background:#fff;border:1px solid var(--line)">
+      ${lockSt !== 'UNLOCKED' ? `<div class="p-2 rounded mb-2 text-sm" style="background:#fee2e2;color:#991b1b"><b>Payroll for ${esc(monthLabel(ym))} is ${esc(lockSt)}</b> — attendance of this month cannot be changed. Unlock payroll before raising this request.</div>` : ''}
+      <div class="text-sm"><b>${pick.length} day(s)</b> would be marked present for <b>${esc(e.Name || code)}</b> with IN ${esc(tin)} / OUT ${esc(tout)}. Untick any day that should stay as it is.</div>
+      <div class="flex flex-wrap gap-2 mt-2">${pick.map(iso => `<label class="chip" style="background:#dcfce7;color:#166534;cursor:pointer"><input type="checkbox" class="ma-day" value="${iso}" checked> ${esc(lxFmtD(iso))}</label>`).join('') || '<span class="text-xs" style="color:var(--muted)">Nothing to mark — every working day already has a punch, leave or request.</span>'}</div>
+      ${skip.length ? `<details class="mt-2"><summary class="text-xs" style="cursor:pointer;color:var(--muted)">${skip.length} day(s) skipped</summary><div class="text-xs mt-1" style="color:var(--muted)">${skip.map(s => esc(lxFmtD(s[0])) + ' — ' + esc(s[1])).join(' · ')}</div></details>` : ''}
+      <div class="mt-3 flex gap-2 items-center flex-wrap">
+        <button class="btn btn-primary" id="maSendBtn" ${(!pick.length || lockSt !== 'UNLOCKED') ? 'disabled' : ''}><i class="fa-solid fa-paper-plane"></i> Send to CEO for approval</button>
+        <span class="text-xs" style="color:var(--muted)">Nothing is written to attendance until the CEO approves on the CEO Approvals page. The request, your login and the day list are recorded.</span>
+      </div></div>`;
+  }catch(err){ box.innerHTML = `<div class="text-sm" style="color:var(--bad)">${esc(err.message)}</div>`; }
+}
+if($('maPreviewBtn')) $('maPreviewBtn').addEventListener('click', maPreview);
+document.addEventListener('click', async e => {
+  if(!(e.target.closest && e.target.closest('#maSendBtn'))) return;
+  const code = $('maEmp').value, ym = $('maMonth').value, tin = $('maIn').value.trim(), tout = $('maOut').value.trim(), reason = $('maReason').value.trim();
+  const days = [...document.querySelectorAll('.ma-day:checked')].map(c => c.value);
+  if(!days.length) return notify('No day selected', 'error');
+  if(reason.length < 5) { $('maReason').focus(); return notify('Enter the reason (at least 5 characters) — the CEO sees it with the request', 'error'); }
+  if(!(await nxConfirm('Send a request to mark ' + days.length + ' day(s) of ' + monthLabel(ym) + ' as present for ' + (lxEmpOf(code) || {}).Name + ' (IN ' + tin + ', OUT ' + tout + ')?\nThe CEO must approve before anything changes.', 'Send for CEO approval'))) return;
+  const btn = $('maSendBtn'); btn.disabled = true;
+  const { data, error } = await sb.rpc('nx_month_att_request', { p_kind: 'PUNCH', p_code: code, p_month: ym, p_in: tin, p_out: tout, p_days: days, p_reason: reason });
+  if(error){ btn.disabled = false; return notify(error.message, 'error'); }
+  notify('Request #' + ((data || {}).id || '') + ' sent — waiting for the CEO', 'success');
+  $('maPreview').innerHTML = ''; $('maReason').value = '';
+  maLoadRequests();
+});
+async function maLoadRequests(){
+  const box = $('maList'); if(!box) return;
+  const { data } = await sb.from('month_att_requests').select('*').order('requested_at', { ascending: false }).limit(30);
+  const rows = data || [];
+  if(!rows.length){ box.innerHTML = ''; return; }
+  const st = s => s === 'APPROVED' ? '<span class="chip" style="background:#dcfce7;color:#166534">Approved</span>' : s === 'REJECTED' ? '<span class="chip" style="background:#fee2e2;color:#991b1b">Rejected</span>' : s === 'CANCELLED' ? '<span class="chip" style="background:#f1f5f9;color:#475569">Cancelled</span>' : '<span class="chip" style="background:#fef3c7;color:#92400e">Waiting for CEO</span>';
+  box.innerHTML = `<h4 class="font-bold text-sm mt-4 mb-1">Recent requests</h4><div style="overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>#</th><th>Type</th><th>Employee</th><th>Month / days</th><th>Requested</th><th>Status</th><th>Decision</th></tr></thead><tbody>` +
+    rows.map(r => `<tr><td class="text-xs">${r.id}</td><td class="text-xs">${r.kind === 'ENABLE' ? 'Allow facility' : 'Mark month present'}</td><td class="text-xs"><b>${esc((lxEmpOf(r.employee_code) || {}).Name || r.employee_code)}</b> <span style="color:var(--muted)">${esc(r.employee_code)}</span></td><td class="text-xs">${r.kind === 'PUNCH' ? esc(monthLabel(r.month)) + ' · ' + ((r.days || []).length) + ' day(s) · ' + esc(r.in_time) + '–' + esc(r.out_time) : '—'}${r.reason ? '<div style="color:var(--muted)">' + esc(r.reason) + '</div>' : ''}</td><td class="text-xs">${esc(nxFmtWhen(r.requested_at))}<div style="color:var(--muted)">${esc(r.requested_by || '')}</div></td><td>${st(r.status)}</td><td class="text-xs">${r.decided_by ? esc(r.decided_by) + '<div style="color:var(--muted)">' + esc(nxFmtWhen(r.decided_at)) + (r.applied_count != null ? ' · ' + r.applied_count + ' day(s) marked' : '') + (r.decision_note ? ' · ' + esc(r.decision_note) : '') + '</div>' : '—'}</td></tr>`).join('') + '</tbody></table></div>';
+}
+
+/* Profile: facility status + request / remove */
+async function epMonthAttRender(code){
+  const st = $('epMonthAttStatus'), acts = $('epMonthAttActs'); if(!st || !acts) return;
+  const p = PROFILES[code] || {};
+  acts.innerHTML = '';
+  if(p.month_att_allowed === true){
+    st.innerHTML = '<span class="chip" style="background:#dcfce7;color:#166534">Allowed</span> approved by ' + esc(p.month_att_allowed_by || '—') + (p.month_att_allowed_at ? ' on ' + esc(nxFmtWhen(p.month_att_allowed_at)) : '');
+    if(isSuper() || nxIsCEO()) acts.innerHTML = `<button type="button" class="btn btn-danger btn-sm" data-act="ep-ma-revoke" data-code="${esc(code)}"><i class="fa-solid fa-ban"></i> Remove facility</button>`;
+    return;
+  }
+  st.innerHTML = '<span class="text-xs" style="color:var(--muted)">checking…</span>';
+  const { data } = await sb.from('month_att_requests').select('id,requested_by,requested_at').eq('employee_code', code).eq('kind', 'ENABLE').eq('status', 'PENDING').limit(1);
+  const pend = data && data[0];
+  if(pend){ st.innerHTML = '<span class="chip" style="background:#fef3c7;color:#92400e">Waiting for CEO</span> requested by ' + esc(pend.requested_by || '') + ' on ' + esc(nxFmtWhen(pend.requested_at)) + ' (request #' + pend.id + ')'; return; }
+  st.innerHTML = '<span class="chip" style="background:#f1f5f9;color:#475569">Not allowed</span>';
+  acts.innerHTML = `<button type="button" class="btn btn-ghost btn-sm" data-act="ep-ma-request" data-code="${esc(code)}"><i class="fa-solid fa-paper-plane"></i> Request CEO approval</button>`;
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest && e.target.closest('[data-act="ep-ma-request"],[data-act="ep-ma-revoke"]');
+  if(!el) return;
+  const code = el.dataset.code, nm = (lxEmpOf(code) || {}).Name || code;
+  if(el.dataset.act === 'ep-ma-request'){
+    const reason = await nxPrompt('Why should HR be allowed to mark full-month attendance for ' + nm + '? (the CEO sees this)', 'Request CEO approval');
+    if(reason === null) return;
+    if(String(reason).trim().length < 5) return notify('Enter a reason of at least 5 characters', 'error');
+    const { data, error } = await sb.rpc('nx_month_att_request', { p_kind: 'ENABLE', p_code: code, p_reason: String(reason).trim() });
+    if(error) return notify(error.message, 'error');
+    notify('Request #' + ((data || {}).id || '') + ' sent to the CEO', 'success');
+  } else {
+    if(!(await nxConfirm('Remove the full-month attendance facility from ' + nm + '? Pending requests for this employee are cancelled.', 'Remove facility'))) return;
+    const { error } = await sb.rpc('nx_month_att_revoke', { p_code: code, p_reason: 'removed from profile by ' + ME_EMAIL });
+    if(error) return notify(error.message, 'error');
+    if(PROFILES[code]){ PROFILES[code].month_att_allowed = false; PROFILES[code].month_att_allowed_by = null; PROFILES[code].month_att_allowed_at = null; }
+    notify('Facility removed', 'success');
+  }
+  epMonthAttRender(code);
+});
+
+/* CEO Approvals: cards for monthly-attendance requests */
+function ceoMonthAttCards(rows){
+  const canDo = nxIsCEO();
+  return (rows || []).map(r => {
+    const e = lxEmpOf(r.employee_code) || {}; const p = PROFILES[r.employee_code] || {};
+    const acts = canDo
+      ? `<button class="btn btn-primary btn-sm" data-act="ma-appr" data-id="${r.id}"><i class="fa-solid fa-check"></i> Approve</button>
+         <button class="btn btn-danger btn-sm" data-act="ma-rej" data-id="${r.id}"><i class="fa-solid fa-xmark"></i> Reject</button>`
+      : '<span class="text-xs" style="color:var(--muted)">Only the CEO can decide</span>';
+    if(r.kind === 'ENABLE'){
+      return ceoCard({ accent:'#7c2d12', title: esc(e.Name || r.employee_code) + ' <span style="font-weight:400;color:var(--muted);font-size:12px">' + esc(r.employee_code) + '</span>',
+        sub: 'HR asks permission to mark this employee\'s attendance for a whole month at a time',
+        facts: [['Department', esc(e.DEPARTMENT || '—')], ['Designation', esc(e.DESIGNATION || '—')], ['Category', esc(p.category || '—')], ['Requested by', esc(r.requested_by || '—')], ['Reason', esc(r.reason || '—')]],
+        note: 'On approval HR can raise month-wise "mark present" requests for this employee from the Leaves page. Each of those requests also comes to you for approval. The facility can be removed later from the profile.',
+        at: r.requested_at, actions: acts });
+    }
+    const days = Array.isArray(r.days) ? r.days : [];
+    return ceoCard({ accent:'#b45309', title: esc(e.Name || r.employee_code) + ' <span style="font-weight:400;color:var(--muted);font-size:12px">' + esc(r.employee_code) + '</span>',
+      sub: 'Mark ' + days.length + ' day(s) of ' + esc(monthLabel(r.month)) + ' as present (IN ' + esc(r.in_time) + ', OUT ' + esc(r.out_time) + ')',
+      facts: [['Days', '<b>' + days.length + '</b>'], ['Month', esc(monthLabel(r.month))], ['Department', esc(e.DEPARTMENT || '—')], ['Requested by', esc(r.requested_by || '—')], ['Reason', esc(r.reason || '—')]],
+      note: 'On approval an attendance record (IN / OUT above) is written for each listed day that still has no punch. Days that got a punch in the meantime are skipped. The month\'s payroll must be unlocked.',
+      at: r.requested_at,
+      detail: '<div class="flex flex-wrap gap-1">' + days.map(d => '<span class="chip" style="background:#fef3c7;color:#92400e">' + esc(lxFmtD(d)) + '</span>').join('') + '</div>',
+      actions: acts });
+  });
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest && e.target.closest('[data-act="ma-appr"],[data-act="ma-rej"]');
+  if(!el) return;
+  if(!nxIsCEO()) return notify('Only the CEO can approve or reject this request', 'error');
+  const ok = el.dataset.act === 'ma-appr';
+  const note = ok ? '' : await nxPrompt('Reason for rejecting (optional):', 'Reject request');
+  if(!ok && note === null) return;
+  if(ok && !(await nxConfirm('Approve request #' + el.dataset.id + '?', 'Approve'))) return;
+  const { data, error } = await sb.rpc('nx_month_att_decide', { p_id: Number(el.dataset.id), p_approve: ok, p_note: note || null });
+  if(error) return notify(error.message, 'error');
+  const d = data || {};
+  notify(ok ? ('Approved' + (d.marked != null ? ' — ' + d.marked + ' day(s) marked present' + (d.skipped ? ', ' + d.skipped + ' skipped (punch already there)' : '') : '')) : 'Request rejected', 'success');
+  try{ await loadCore(); }catch(e){}
+  loadCeoApprovals();
+});
 
 function dlText(name, content, mime){
   const a = document.createElement('a');
