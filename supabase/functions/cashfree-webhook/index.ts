@@ -23,10 +23,14 @@ Deno.serve(async (req: Request) => {
   const type = String(evt?.type || "");
   const d = evt?.data || {};
   if (!ok) {
-    // Nothing is ever changed on an unsigned message. A transfer event without a valid signature is refused (401);
+    // Nothing is ever changed on an unsigned message. Anything that looks like a transfer event is refused (401);
     // any other message (e.g. the dashboard's "Test & Add" ping) is only acknowledged so the webhook can be registered.
-    await svc.from("audit_log").insert({ actor: "cashfree-webhook", action: "payout_webhook_unverified", details: { type, len: raw.length, acted: false } });
-    if (type.startsWith("TRANSFER_") || !type) return json({ error: "invalid signature" }, 401);
+    const looksTransfer = type.startsWith("TRANSFER_") || !!d.transfer_id || !!d.cf_transfer_id;
+    const hdr = { ts: req.headers.get("x-webhook-timestamp") || "", sig: (req.headers.get("x-webhook-signature") || "").slice(0, 12), ver: req.headers.get("x-webhook-version") || "", ua: req.headers.get("user-agent") || "" };
+    console.log("unverified webhook", JSON.stringify({ type, looksTransfer, hdr, body: raw.slice(0, 400) }));
+    const { error: aErr } = await svc.from("audit_log").insert({ actor: "cashfree-webhook", action: "payout_webhook_unverified", details: { type, len: raw.length, acted: false, headers: hdr, body: raw.slice(0, 400) } });
+    if (aErr) console.error("audit insert failed", aErr.message);
+    if (looksTransfer) return json({ error: "invalid signature" }, 401);
     return json({ ok: true, verified: false });
   }
 
