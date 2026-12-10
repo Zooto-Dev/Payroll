@@ -1,0 +1,32 @@
+# Nexus payout relay — a tiny fixed-IP forwarder in front of Cashfree Payouts.
+# Our Supabase edge function calls https://<RELAY_HOST>/sandbox/... or /prod/... with the
+# X-Relay-Key header; Caddy checks the key and forwards the request to Cashfree unchanged.
+# Cashfree keys never live here — they travel inside each request from the edge function.
+{$RELAY_HOST} {
+	encode gzip
+	@ok header X-Relay-Key {$RELAY_KEY}
+
+	handle @ok {
+		handle_path /sandbox/* {
+			reverse_proxy https://sandbox.cashfree.com {
+				header_up Host sandbox.cashfree.com
+				header_up -X-Relay-Key
+			}
+		}
+		handle_path /prod/* {
+			reverse_proxy https://api.cashfree.com {
+				header_up Host api.cashfree.com
+				header_up -X-Relay-Key
+			}
+		}
+		handle /health {
+			respond "ok" 200
+		}
+		handle {
+			respond "not found" 404
+		}
+	}
+	handle {
+		respond "forbidden" 403
+	}
+}

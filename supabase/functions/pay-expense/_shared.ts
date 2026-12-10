@@ -2,7 +2,12 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 export const CF_ENV = (Deno.env.get("CASHFREE_ENV") || "sandbox").toLowerCase();
-export const CF_BASE = CF_ENV === "production" ? "https://api.cashfree.com/payout" : "https://sandbox.cashfree.com/payout";
+// Cashfree insists on IP whitelisting. Edge functions have no fixed IP, so when CASHFREE_RELAY_URL is set every
+// Cashfree call goes through our own fixed-IP relay (relay/Caddyfile), which forwards it unchanged.
+const RELAY_URL = (Deno.env.get("CASHFREE_RELAY_URL") || "").replace(/\/+$/, "");
+export const CF_BASE = RELAY_URL
+  ? `${RELAY_URL}/${CF_ENV === "production" ? "prod" : "sandbox"}/payout`
+  : (CF_ENV === "production" ? "https://api.cashfree.com/payout" : "https://sandbox.cashfree.com/payout");
 export const CF_API_VERSION = "2024-01-01";
 
 export function cfConfigured(): string | null {
@@ -47,10 +52,11 @@ export async function cfHeaders(): Promise<Record<string, string>> {
     "x-api-version": CF_API_VERSION,
     "x-request-id": crypto.randomUUID(),
   };
+  if (RELAY_URL) h["X-Relay-Key"] = Deno.env.get("CASHFREE_RELAY_KEY") || "";
   let sig: string | null = null;
   try { sig = await cfSignature(); } catch (e) { console.error("2FA signature failed (check CASHFREE_PUBLIC_KEY is the full PEM text):", String(e).slice(0, 200)); }
   if (sig) h["x-cf-signature"] = sig;
-  console.log("cashfree request", JSON.stringify({ env: CF_ENV, signature_attached: !!sig, public_key_len: (Deno.env.get("CASHFREE_PUBLIC_KEY") || "").length, client_id_len: (Deno.env.get("CASHFREE_CLIENT_ID") || "").length }));
+  console.log("cashfree request", JSON.stringify({ env: CF_ENV, via_relay: !!RELAY_URL, signature_attached: !!sig, public_key_len: (Deno.env.get("CASHFREE_PUBLIC_KEY") || "").length, client_id_len: (Deno.env.get("CASHFREE_CLIENT_ID") || "").length }));
   return h;
 }
 
