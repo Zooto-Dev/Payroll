@@ -2172,6 +2172,25 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
     <p class="text-[11px] m-0 mt-2" style="color:var(--muted)">Every settings change is recorded field by field (old value → new value) together with who made it and when. Admin users, super admins and their permissions can be changed only by a super admin.</p>
   </div>
 
+  <div class="card mt-4" id="bkCard" style="border-color:#bbf7d0">
+    <h3 class="display font-bold mt-0 mb-1"><i class="fa-solid fa-cloud-arrow-down" style="color:#16a34a"></i> Daily Backup <span class="text-[10px] font-normal" style="color:var(--muted)">every table copied to Google Drive each night (CSV per table, 30 days kept); mirror the folder to a laptop with Google Drive for Desktop</span></h3>
+    <div id="bkState" class="mt-2 mb-2"></div>
+    <details class="mb-3"><summary class="text-xs font-bold" style="cursor:pointer">One-time setup (Google Apps Script)</summary>
+      <ol class="text-xs mt-2" style="padding-left:18px;line-height:1.7;color:var(--muted)">
+        <li>Open the Nexus Apps Script project (script.google.com) → add a new script file and paste <code>gas/nexus_backup.gs</code> from the repository.</li>
+        <li>Project Settings → Script properties: <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> (same values as the config sheet) and <code>BACKUP_TOKEN</code> (generate below).</li>
+        <li>Run <code>installDailyTrigger</code> once (authorise when asked) — schedules the backup for 02:00 IST daily. Then run <code>nexusDailyBackup</code> once to check.</li>
+        <li>Result in Google Drive: <b>Nexus Backups / &lt;date&gt; / &lt;table&gt;.csv</b> + a "Nexus Backup Log" sheet. Each run also reports here.</li>
+      </ol>
+      <p class="text-[11px] m-0" style="color:var(--muted)">The token only allows reading the backup tables; face data, portal password hashes and bank-verification hashes are never exported. No Supabase service key leaves Supabase.</p>
+    </details>
+    <div class="flex gap-2 items-center flex-wrap mb-2">
+      <button id="bkTokenBtn" class="btn btn-ghost btn-sm hidden"><i class="fa-solid fa-key"></i> Generate backup token</button>
+      <span id="bkTokenWrap" class="hidden flex gap-2 items-center" style="flex:1;min-width:320px"><input id="bkTokenOut" class="inp" readonly style="font-family:monospace;font-size:12px"><button id="bkCopyBtn" class="btn btn-ghost btn-sm"><i class="fa-regular fa-copy"></i> Copy</button></span>
+    </div>
+    <div id="bkRuns" style="overflow:auto"></div>
+  </div>
+
   <div class="card mt-4" id="chgLogCard">
     <h3 class="display font-bold mt-0 mb-1"><i class="fa-solid fa-clipboard-list" style="color:var(--brand)"></i> Change Log <span class="text-[10px] font-normal" style="color:var(--muted)">who changed what, when and why — settings and every record edited from this panel</span></h3>
     <div class="flex gap-2 flex-wrap items-end mt-3 mb-3">
@@ -12827,6 +12846,7 @@ function fillSettingsForm(){
   loadContractors();
   try{ nxPoliciesLoad(); }catch(e){}
   try{ nxChangeLogActors(); }catch(e){}
+  try{ nxBackupLoad(); }catch(e){}
   const S = getSettings();
   $('setName').value = S.name; $('setAddr').value = S.addr; $('setPhone').value = S.phone;
   $('setEmail').value = S.email; $('setCIN').value = S.cin; $('setHR').value = S.hr; $('setHRDesig').value = S.hrDesig; if($('setCEOEmail')) $('setCEOEmail').value = S.ceoEmail || '';
@@ -18710,6 +18730,34 @@ document.addEventListener('click', async e => {
     loadExpenses();
   }
 });
+
+/* ===== Daily backup (Google Apps Script → Google Drive) — token + run log ===== */
+async function nxBackupLoad(){
+  const box = $('bkRuns'); if(!box) return;
+  if($('bkTokenBtn')) $('bkTokenBtn').classList.toggle('hidden', !isSuper());
+  const { data, error } = await sb.from('backup_runs').select('*').order('at', { ascending:false }).limit(10);
+  if(error){ box.innerHTML = '<p class="text-xs m-0" style="color:var(--bad)">' + esc(error.message) + '</p>'; return; }
+  const rows = data || [];
+  const last = rows[0];
+  const stale = last && (Date.now() - new Date(last.at).getTime()) > 36 * 3600 * 1000;
+  $('bkState').innerHTML = !last ? '<span class="chip" style="background:#fee2e2;color:#991b1b">No backup has run yet</span>'
+    : (last.status === 'OK' && !stale) ? '<span class="chip" style="background:#dcfce7;color:#166534">Last backup OK — ' + esc(nxFmtWhen(last.at)) + '</span>'
+    : '<span class="chip" style="background:#fef3c7;color:#92400e">Last run ' + esc(last.status) + ' — ' + esc(nxFmtWhen(last.at)) + (stale ? ' (more than 36 hours ago)' : '') + '</span>';
+  box.innerHTML = rows.length ? `<table class="tbl" style="width:100%"><thead><tr><th>When</th><th>Status</th><th>Tables</th><th>Rows</th><th>Time</th><th>Where / errors</th></tr></thead><tbody>` +
+    rows.map(r => { const d = r.details || {}; return `<tr><td class="text-xs" style="white-space:nowrap">${esc(nxFmtWhen(r.at))}</td><td>${r.status === 'OK' ? '<span class="chip" style="background:#dcfce7;color:#166534">OK</span>' : '<span class="chip" style="background:#fee2e2;color:#991b1b">' + esc(r.status) + '</span>'}</td><td class="text-xs">${esc(d.tables ?? '')}</td><td class="text-xs">${esc(d.rows ?? '')}</td><td class="text-xs">${d.seconds != null ? esc(d.seconds) + ' s' : ''}</td><td class="text-xs">${esc(d.where || '')}${(d.errors && d.errors.length) ? '<div style="color:var(--bad)">' + esc(d.errors.join(' | ')) + '</div>' : ''}</td></tr>`; }).join('') + '</tbody></table>'
+    : '<p class="text-xs m-0" style="color:var(--muted)">No runs recorded yet. Follow the steps above once; the first run appears here.</p>';
+}
+if($('bkTokenBtn')) $('bkTokenBtn').addEventListener('click', async () => {
+  if(!isSuper()) return notify('Only a super admin can generate the backup token', 'error');
+  if(!(await nxConfirm('Generate a new backup token?\nThe previous token stops working immediately, so the Apps Script property BACKUP_TOKEN must be updated with the new value.', 'Backup token'))) return;
+  const buf = new Uint8Array(36); crypto.getRandomValues(buf);
+  const token = 'nxb_' + Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
+  const { error } = await sb.rpc('nx_backup_set_token', { p_token: token });
+  if(error) return notify(error.message, 'error');
+  $('bkTokenOut').value = token; $('bkTokenWrap').classList.remove('hidden');
+  notify('Backup token generated — copy it now, it is not shown again', 'success');
+});
+if($('bkCopyBtn')) $('bkCopyBtn').addEventListener('click', async () => { try{ await navigator.clipboard.writeText($('bkTokenOut').value); notify('Copied', 'success'); }catch(e){ $('bkTokenOut').select(); } });
 
 function dlText(name, content, mime){
   const a = document.createElement('a');
