@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <style>
@@ -2173,22 +2174,15 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
   </div>
 
   <div class="card mt-4" id="bkCard" style="border-color:#bbf7d0">
-    <h3 class="display font-bold mt-0 mb-1"><i class="fa-solid fa-cloud-arrow-down" style="color:#16a34a"></i> Daily Backup <span class="text-[10px] font-normal" style="color:var(--muted)">every table copied to Google Drive each night (CSV per table, 30 days kept); mirror the folder to a laptop with Google Drive for Desktop</span></h3>
-    <div id="bkState" class="mt-2 mb-2"></div>
-    <details class="mb-3"><summary class="text-xs font-bold" style="cursor:pointer">One-time setup (Google Apps Script)</summary>
-      <ol class="text-xs mt-2" style="padding-left:18px;line-height:1.7;color:var(--muted)">
-        <li>Open the Nexus Apps Script project (script.google.com) → add a new script file and paste <code>gas/nexus_backup.gs</code> from the repository.</li>
-        <li>Project Settings → Script properties: <code>SUPABASE_URL</code>, <code>SUPABASE_ANON_KEY</code> (same values as the config sheet) and <code>BACKUP_TOKEN</code> (generate below).</li>
-        <li>Run <code>installDailyTrigger</code> once (authorise when asked) — schedules the backup for 02:00 IST daily. Then run <code>nexusDailyBackup</code> once to check.</li>
-        <li>Result in Google Drive: <b>Nexus Backups / &lt;date&gt; / &lt;table&gt;.csv</b> + a "Nexus Backup Log" sheet. Each run also reports here.</li>
-      </ol>
-      <p class="text-[11px] m-0" style="color:var(--muted)">The token only allows reading the backup tables; face data, portal password hashes and bank-verification hashes are never exported. No Supabase service key leaves Supabase.</p>
-    </details>
-    <div class="flex gap-2 items-center flex-wrap mb-2">
-      <button id="bkTokenBtn" class="btn btn-ghost btn-sm hidden"><i class="fa-solid fa-key"></i> Generate backup token</button>
-      <span id="bkTokenWrap" class="hidden flex gap-2 items-center" style="flex:1;min-width:320px"><input id="bkTokenOut" class="inp" readonly style="font-family:monospace;font-size:12px"><button id="bkCopyBtn" class="btn btn-ghost btn-sm"><i class="fa-regular fa-copy"></i> Copy</button></span>
+    <h3 class="display font-bold mt-0 mb-1"><i class="fa-solid fa-cloud-arrow-down" style="color:#16a34a"></i> Daily Backup <span class="text-[10px] font-normal" style="color:var(--muted)">runs automatically every night at 02:00 — every table saved as CSV, last 30 days kept. Download any day as a ZIP to keep a copy on your computer.</span></h3>
+    <div class="flex items-center gap-2 flex-wrap mt-2 mb-3">
+      <span id="bkState"></span>
+      <button id="bkRunBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-play"></i> Run backup now</button>
+      <button id="bkReloadBtn" class="btn btn-ghost btn-sm" title="Refresh"><i class="fa-solid fa-rotate"></i></button>
     </div>
-    <div id="bkRuns" style="overflow:auto"></div>
+    <div id="bkDays" class="flex gap-2 flex-wrap mb-3"></div>
+    <details><summary class="text-xs" style="cursor:pointer;color:var(--muted)">Run history</summary><div id="bkRuns" class="mt-2" style="overflow:auto"></div></details>
+    <p class="text-[11px] mt-2 mb-0" style="color:var(--muted)">Face data, portal password hashes and bank-verification hashes are never included. Tip: keep the downloaded ZIP in a folder that Google Drive or OneDrive syncs.</p>
   </div>
 
   <div class="card mt-4" id="chgLogCard">
@@ -18731,33 +18725,55 @@ document.addEventListener('click', async e => {
   }
 });
 
-/* ===== Daily backup (Google Apps Script → Google Drive) — token + run log ===== */
+/* ===== Daily backup — automatic (pg_cron → nightly-backup) + download ZIP ===== */
 async function nxBackupLoad(){
   const box = $('bkRuns'); if(!box) return;
-  if($('bkTokenBtn')) $('bkTokenBtn').classList.toggle('hidden', !isSuper());
-  const { data, error } = await sb.from('backup_runs').select('*').order('at', { ascending:false }).limit(10);
-  if(error){ box.innerHTML = '<p class="text-xs m-0" style="color:var(--bad)">' + esc(error.message) + '</p>'; return; }
-  const rows = data || [];
+  const [runsRes, daysRes] = await Promise.all([
+    sb.from('backup_runs').select('*').order('at', { ascending:false }).limit(15),
+    sb.storage.from('backups').list('', { limit: 100, sortBy: { column: 'name', order: 'desc' } })
+  ]);
+  const rows = runsRes.data || [];
   const last = rows[0];
   const stale = last && (Date.now() - new Date(last.at).getTime()) > 36 * 3600 * 1000;
-  $('bkState').innerHTML = !last ? '<span class="chip" style="background:#fee2e2;color:#991b1b">No backup has run yet</span>'
+  $('bkState').innerHTML = !last ? '<span class="chip" style="background:#fef3c7;color:#92400e">No backup yet — it runs tonight at 02:00, or click Run backup now</span>'
     : (last.status === 'OK' && !stale) ? '<span class="chip" style="background:#dcfce7;color:#166534">Last backup OK — ' + esc(nxFmtWhen(last.at)) + '</span>'
-    : '<span class="chip" style="background:#fef3c7;color:#92400e">Last run ' + esc(last.status) + ' — ' + esc(nxFmtWhen(last.at)) + (stale ? ' (more than 36 hours ago)' : '') + '</span>';
-  box.innerHTML = rows.length ? `<table class="tbl" style="width:100%"><thead><tr><th>When</th><th>Status</th><th>Tables</th><th>Rows</th><th>Time</th><th>Where / errors</th></tr></thead><tbody>` +
-    rows.map(r => { const d = r.details || {}; return `<tr><td class="text-xs" style="white-space:nowrap">${esc(nxFmtWhen(r.at))}</td><td>${r.status === 'OK' ? '<span class="chip" style="background:#dcfce7;color:#166534">OK</span>' : '<span class="chip" style="background:#fee2e2;color:#991b1b">' + esc(r.status) + '</span>'}</td><td class="text-xs">${esc(d.tables ?? '')}</td><td class="text-xs">${esc(d.rows ?? '')}</td><td class="text-xs">${d.seconds != null ? esc(d.seconds) + ' s' : ''}</td><td class="text-xs">${esc(d.where || '')}${(d.errors && d.errors.length) ? '<div style="color:var(--bad)">' + esc(d.errors.join(' | ')) + '</div>' : ''}</td></tr>`; }).join('') + '</tbody></table>'
-    : '<p class="text-xs m-0" style="color:var(--muted)">No runs recorded yet. Follow the steps above once; the first run appears here.</p>';
+    : '<span class="chip" style="background:#fee2e2;color:#991b1b">Last run ' + esc(last.status) + ' — ' + esc(nxFmtWhen(last.at)) + (stale ? ' (more than 36 hours ago)' : '') + '</span>';
+  const days = (daysRes.data || []).filter(f => /^\d{4}-\d{2}-\d{2}$/.test(f.name)).map(f => f.name).sort().reverse();
+  $('bkDays').innerHTML = days.length ? days.map(d => `<button class="btn btn-ghost btn-sm" data-act="bk-dl" data-day="${d}" title="Download all tables of this day as one ZIP"><i class="fa-solid fa-file-zipper"></i> ${esc(d)}</button>`).join('')
+    : (daysRes.error ? '<span class="text-xs" style="color:var(--bad)">' + esc(daysRes.error.message) + '</span>' : '<span class="text-xs" style="color:var(--muted)">No backup folder yet.</span>');
+  box.innerHTML = rows.length ? `<table class="tbl" style="width:100%"><thead><tr><th>When</th><th>Status</th><th>By</th><th>Tables</th><th>Rows</th><th>Size</th><th>Time</th><th>Errors</th></tr></thead><tbody>` +
+    rows.map(r => { const d = r.details || {}; return `<tr><td class="text-xs" style="white-space:nowrap">${esc(nxFmtWhen(r.at))}</td><td>${r.status === 'OK' ? '<span class="chip" style="background:#dcfce7;color:#166534">OK</span>' : '<span class="chip" style="background:#fee2e2;color:#991b1b">' + esc(r.status) + '</span>'}</td><td class="text-xs">${esc(d.by === 'pg_cron' ? 'automatic' : (d.by || ''))}</td><td class="text-xs">${esc(d.tables ?? '')}</td><td class="text-xs">${d.rows != null ? Number(d.rows).toLocaleString('en-IN') : ''}</td><td class="text-xs">${d.bytes != null ? esc(nxFmtSize(d.bytes)) : ''}</td><td class="text-xs">${d.seconds != null ? esc(d.seconds) + ' s' : ''}</td><td class="text-xs" style="color:var(--bad)">${esc((d.errors || []).join(' | '))}</td></tr>`; }).join('') + '</tbody></table>'
+    : '<p class="text-xs m-0" style="color:var(--muted)">No runs recorded yet.</p>';
 }
-if($('bkTokenBtn')) $('bkTokenBtn').addEventListener('click', async () => {
-  if(!isSuper()) return notify('Only a super admin can generate the backup token', 'error');
-  if(!(await nxConfirm('Generate a new backup token?\nThe previous token stops working immediately, so the Apps Script property BACKUP_TOKEN must be updated with the new value.', 'Backup token'))) return;
-  const buf = new Uint8Array(36); crypto.getRandomValues(buf);
-  const token = 'nxb_' + Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
-  const { error } = await sb.rpc('nx_backup_set_token', { p_token: token });
-  if(error) return notify(error.message, 'error');
-  $('bkTokenOut').value = token; $('bkTokenWrap').classList.remove('hidden');
-  notify('Backup token generated — copy it now, it is not shown again', 'success');
+if($('bkReloadBtn')) $('bkReloadBtn').addEventListener('click', nxBackupLoad);
+if($('bkRunBtn')) $('bkRunBtn').addEventListener('click', async () => {
+  const btn = $('bkRunBtn'); btn.disabled = true; btn.innerHTML = '<div class="loader-ring"></div> Running… (about a minute)';
+  try{
+    const { error, data } = await nxInvoke('nightly-backup', { source: 'panel' });
+    if(error) notify(error, 'error');
+    else notify('Backup ' + data.status + ' — ' + data.tables + ' tables, ' + nxFmtSize(data.bytes) + (data.errors && data.errors.length ? ' · ' + data.errors.join(' | ') : ''), data.status === 'OK' ? 'success' : 'error');
+  }catch(e){ notify(e.message, 'error'); }
+  finally{ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-play"></i> Run backup now'; nxBackupLoad(); }
 });
-if($('bkCopyBtn')) $('bkCopyBtn').addEventListener('click', async () => { try{ await navigator.clipboard.writeText($('bkTokenOut').value); notify('Copied', 'success'); }catch(e){ $('bkTokenOut').select(); } });
+document.addEventListener('click', async e => {
+  const el = e.target.closest && e.target.closest('[data-act="bk-dl"]'); if(!el) return;
+  const day = el.dataset.day; el.disabled = true; const old = el.innerHTML; el.innerHTML = '<div class="loader-ring"></div> Preparing…';
+  try{
+    const { data: files, error } = await sb.storage.from('backups').list(day, { limit: 1000 });
+    if(error) throw error;
+    if(!files || !files.length) throw new Error('No files in this backup');
+    const zip = new JSZip();
+    for(const f of files){
+      const { data: blob, error: dErr } = await sb.storage.from('backups').download(day + '/' + f.name);
+      if(dErr) throw new Error(f.name + ': ' + dErr.message);
+      zip.file(f.name, blob);
+    }
+    const out = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(out); a.download = 'Nexus_Backup_' + day + '.zip'; document.body.appendChild(a); a.click(); a.remove();
+    notify('Backup of ' + day + ' downloaded (' + files.length + ' files, ' + nxFmtSize(out.size) + ')', 'success');
+  }catch(err){ notify('Download failed: ' + err.message, 'error'); }
+  finally{ el.disabled = false; el.innerHTML = old; }
+});
 
 function dlText(name, content, mime){
   const a = document.createElement('a');
