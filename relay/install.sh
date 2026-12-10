@@ -5,9 +5,9 @@
 set -euo pipefail
 RELAY_KEY="${1:-}"
 if [ -z "$RELAY_KEY" ] || [ ${#RELAY_KEY} -lt 24 ]; then
-  echo "Usage: bash install.sh <RELAY_KEY>   (a random secret of at least 24 characters)"; exit 1
+  echo "Usage: bash install.sh <RELAY_KEY> [PUBLIC_IP]   (RELAY_KEY: random secret 24+ chars; PUBLIC_IP optional, else auto-detected)"; exit 1
 fi
-IP=$(curl -4 -s https://api.ipify.org)
+IP="${2:-$(curl -4 -s https://api.ipify.org)}"
 HOST="$(echo "$IP" | tr . -).sslip.io"     # free hostname that resolves to this IP -> automatic HTTPS
 
 apt-get update -y
