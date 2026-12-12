@@ -35,6 +35,8 @@ window.tailwind && (tailwind.config = {
 
   .ring-pulse { animation:ringp 1.6s ease-out infinite; }
   @keyframes ringp { 0%{ box-shadow:0 0 0 0 rgba(16,185,129,.45);} 100%{ box-shadow:0 0 0 26px rgba(16,185,129,0);} }
+  .shake { animation:shake .5s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-9px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(4px)} }
 </style>
 </head>
 <body class="bg-black text-white font-sans antialiased h-[100dvh] overflow-hidden">
@@ -64,6 +66,17 @@ window.tailwind && (tailwind.config = {
   <button onclick="flipCamera()" class="absolute top-4 right-4 z-30 p-3 rounded-2xl glass-panel text-cyan-300 transition active:scale-95" title="Camera badlein">
     <i class="ph-bold ph-camera-rotate text-xl"></i>
   </button>
+  <!-- Camera pause -->
+  <button onclick="togglePause()" id="pauseBtn" class="absolute top-4 left-4 z-30 p-3 rounded-2xl glass-panel text-cyan-300 transition active:scale-95" title="Camera pause">
+    <i id="pauseIcon" class="ph-bold ph-pause text-xl"></i>
+  </button>
+  <!-- Paused overlay -->
+  <div id="pausedOverlay" class="hidden absolute inset-0 z-40 bg-black/70 backdrop-blur-sm flex-col items-center justify-center gap-4" onclick="togglePause()">
+    <div class="w-20 h-20 rounded-full glass-panel flex items-center justify-center">
+      <i class="ph-fill ph-play text-3xl text-cyan-300 ml-1"></i>
+    </div>
+    <p class="text-sm text-slate-300 font-semibold">Camera paused — chalu karne ke liye tap karein</p>
+  </div>
 
   <!-- tiny state pill (only when needed) -->
   <div id="pill" class="absolute bottom-7 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-full px-4 py-2 text-xs font-semibold hidden whitespace-nowrap"></div>
@@ -278,6 +291,50 @@ function drawOverlay(det){
   ctx.restore();
 }
 
+// ---- chime (success arpeggio / error low two-tone) ----
+let _audioCtx = null;
+function chime(kind){
+  try{
+    _audioCtx = _audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = _audioCtx;
+    if(ctx.state === 'suspended') ctx.resume();
+    const notes = (kind === 'error') ? [[392.00,0.00],[311.13,0.16]] : [[523.25,0.00],[659.25,0.10],[783.99,0.20]];
+    const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+    notes.forEach(([freq, when]) => {
+      const t = ctx.currentTime + when;
+      [[freq,0.30],[freq*2,0.10]].forEach(([f, vol]) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        osc.connect(gain); gain.connect(master);
+        osc.start(t); osc.stop(t + 0.55);
+      });
+    });
+  }catch(e){}
+}
+
+// ---- camera pause/resume ----
+let paused = false;
+function togglePause(){
+  paused = !paused;
+  const ov = $('pausedOverlay');
+  if(paused){
+    running = false;
+    try{ video.pause(); }catch(e){}
+    ov.classList.remove('hidden'); ov.classList.add('flex');
+    $('pauseIcon').className = 'ph-fill ph-play text-xl';
+    setRet('cyan'); pillHide();
+    try{ $('overlay-canvas').getContext('2d').clearRect(0,0,$('overlay-canvas').width,$('overlay-canvas').height); }catch(e){}
+  } else {
+    ov.classList.add('hidden'); ov.classList.remove('flex');
+    $('pauseIcon').className = 'ph-bold ph-pause text-xl';
+    try{ video.play(); }catch(e){}
+    if(session && gallery.length){ running = true; loop(); }
+  }
+}
+
 // ---- captured face photo for the popup ----
 function captureFace(det){
   try{
@@ -308,12 +365,17 @@ function openPopup(ok, name, code, scorePct, photoUrl){
   $('pop-badge').className = 'absolute -bottom-2.5 -right-2.5 w-10 h-10 rounded-full text-white flex items-center justify-center border-4 border-[#0d1321] shadow-lg ' + (ok ? 'bg-emerald-500' : 'bg-rose-500');
   $('pop-badge').innerHTML = '<i class="ph-bold ' + (ok ? 'ph-check' : 'ph-x') + ' text-lg"></i>';
   $('pop-name').textContent = name;
+  $('pop-name').className = 'relative tracking-tight leading-tight font-extrabold ' + (ok ? 'text-2xl text-white' : 'text-[22px] text-rose-400');
+  const card = document.querySelector('#popup .card');
+  card.classList.remove('shake'); void card.offsetWidth;
+  if(!ok) card.classList.add('shake');
+  chime(ok ? 'success' : 'error');
   $('pop-code').textContent = code || '';
   $('pop-score').textContent = scorePct + '% match';
   $('pop-score').className = 'text-sm font-mono font-bold ' + (ok ? 'text-emerald-400' : 'text-rose-400');
   $('popup').classList.remove('hiddenx');
   clearTimeout(popupTimer);
-  popupTimer = setTimeout(closePopup, ok ? 2600 : 2000);
+  popupTimer = setTimeout(closePopup, ok ? 2600 : 3400);
 }
 function closePopup(){
   $('popup').classList.add('hiddenx');
@@ -361,7 +423,8 @@ async function loop(){
       // 2.5s se lagataar koi match nahi -> ek baar popup
       if(now - noStreakSince > 2500 && now - lastNoPopAt > 8000){
         lastNoPopAt = now; noStreakSince = 0;
-        openPopup(false, 'Match nahi mila', 'Sabse paas: ' + nm, (best*100).toFixed(0), captureFace(det));
+        speak('पहचान नहीं हुई। दोबारा कोशिश करें।');
+        openPopup(false, 'Pehchan NAHI hui', 'Punch nahi ho payega · sabse paas: ' + nm, (best*100).toFixed(0), captureFace(det));
       }
     }
   }catch(e){
