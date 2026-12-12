@@ -17,7 +17,10 @@
   .wrap { width:100%; max-width:560px; padding:10px 16px 30px; display:flex; flex-direction:column; gap:12px; }
   .cam { position:relative; width:100%; aspect-ratio:4/3; background:#000; border-radius:16px; overflow:hidden; border:2px solid #1e293b; }
   .cam.ok { border-color:#16a34a; } .cam.no { border-color:#dc2626; } .cam.doubt { border-color:#d97706; }
-  video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+  video { width:100%; height:100%; object-fit:cover; }
+  video.mirror { transform:scaleX(-1); }
+  .flip { position:absolute; right:10px; bottom:10px; z-index:5; background:rgba(15,23,42,.8); color:#e5edf7; border:1px solid #334155; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:600; }
+  .flip:active { background:#1e293b; }
   .result { border-radius:14px; padding:16px; text-align:center; background:#111c2e; border:1px solid #1e293b; min-height:108px; display:flex; flex-direction:column; justify-content:center; gap:4px; }
   .result .big { font-size:26px; font-weight:800; }
   .result .mid { font-size:14px; opacity:.85; }
@@ -37,7 +40,7 @@
   <div><div class="t">Face Engine Tester</div><div class="s">Naya engine (v2) &mdash; sirf dekhne/jaanchne ke liye</div></div>
 </header>
 <div class="wrap">
-  <div class="cam" id="cam"><video id="video" autoplay muted playsinline></video></div>
+  <div class="cam" id="cam"><video id="video" class="mirror" autoplay muted playsinline></video><button class="flip" id="flipBtn" type="button">&#128260; Camera badlein</button></div>
   <div class="result" id="result"><div class="big" id="rBig">Taiyari ho rahi hai&hellip;</div><div class="mid" id="rMid"></div><div class="small" id="rSmall"></div></div>
   <div class="stats">
     <div class="stat"><div class="v" id="stGal">&ndash;</div><div class="k">Log enrolled</div></div>
@@ -149,6 +152,33 @@ function decodeB64(b64){
 
 let sb=null, session=null, gallery=[], names={}, running=false;
 const video = $('video');
+
+// ---- camera: front/back toggle ----
+let facing = localStorage.getItem('ft_cam') || 'user';
+let mediaStream = null;
+async function startCamera(){
+  if(mediaStream){ try{ mediaStream.getTracks().forEach(t => t.stop()); }catch(e){} mediaStream = null; }
+  mediaStream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: facing === 'env' ? { ideal: 'environment' } : 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+    audio: false
+  });
+  video.srcObject = mediaStream;
+  video.classList.toggle('mirror', facing !== 'env');   // back camera is never mirrored
+  await new Promise(r => { video.onloadedmetadata = r; });
+}
+$('flipBtn').addEventListener('click', async () => {
+  facing = facing === 'env' ? 'user' : 'env';
+  try{ localStorage.setItem('ft_cam', facing); }catch(e){}
+  $('status').textContent = 'Camera badla ja raha hai…';
+  try{ await startCamera(); $('status').textContent = (facing === 'env' ? 'Back' : 'Front') + ' camera chalu — face dikhaiye'; }
+  catch(e){
+    // device par doosra camera nahi hai -> wapas pehle wale par
+    facing = facing === 'env' ? 'user' : 'env';
+    try{ localStorage.setItem('ft_cam', facing); }catch(err){}
+    try{ await startCamera(); }catch(err){}
+    $('status').textContent = 'Doosra camera nahi mil paya — wahi wala chalu hai';
+  }
+});
 const alignCanvas = document.createElement('canvas'); alignCanvas.width = 112; alignCanvas.height = 112;
 
 async function embed(fromEl, landmarks){
@@ -249,9 +279,7 @@ async function loop(){
     $('stGal').textContent = gallery.length;
     if(!gallery.length) throw new Error('Koi enrolled face nahi mila (Descriptor2 khali)');
     $('status').textContent = 'Camera chalu ho raha hai…';
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
-    video.srcObject = stream;
-    await new Promise(r => { video.onloadedmetadata = r; });
+    await startCamera();
     $('status').textContent = 'Taiyar — face dikhaiye. (Test mode: kuch bhi save nahi hota)';
     setResult('', 'Face dikhaiye', '', '');
     running = true;
