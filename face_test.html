@@ -6,7 +6,7 @@
 <title>Nexus Face Test</title>
 <link rel="icon" type="image/png" href="nexus-icon-192.png">
 <script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
 <script>
 window.tailwind && (tailwind.config = {
@@ -14,60 +14,81 @@ window.tailwind && (tailwind.config = {
     fontFamily: { sans: ['Inter','sans-serif'], mono: ['JetBrains Mono','monospace'] },
     colors: { cyber: { dark:'#090D16' } },
     animation: { 'scan-line':'scanLine 2.5s ease-in-out infinite' },
-    keyframes: { scanLine: { '0%, 100%':{ top:'6%', opacity:'0.2' }, '50%':{ top:'90%', opacity:'1' } } }
+    keyframes: { scanLine: { '0%, 100%':{ top:'5%', opacity:'0.2' }, '50%':{ top:'92%', opacity:'1' } } }
   } }
 });
 </script>
 <style>
-  .glass-panel { background:rgba(17,24,39,.75); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,.08); }
+  .glass-panel { background:rgba(13,19,33,.82); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid rgba(255,255,255,.09); }
   video.mirror { transform:scaleX(-1); }
+
+  /* ---- success popup ---- */
+  #popup { transition: opacity .25s ease; }
+  #popup .card { transition: transform .3s cubic-bezier(.34,1.56,.64,1), opacity .25s ease; }
+  #popup.hiddenx { opacity:0; pointer-events:none; }
+  #popup.hiddenx .card { transform:scale(.82) translateY(14px); opacity:0; }
+
+  /* animated check / cross */
+  .mark-svg circle { stroke-dasharray:166; stroke-dashoffset:166; animation:dash .5s ease forwards; }
+  .mark-svg path   { stroke-dasharray:60;  stroke-dashoffset:60;  animation:dash .35s .35s ease forwards; }
+  @keyframes dash { to { stroke-dashoffset:0; } }
+
+  .ring-pulse { animation:ringp 1.6s ease-out infinite; }
+  @keyframes ringp { 0%{ box-shadow:0 0 0 0 rgba(16,185,129,.45);} 100%{ box-shadow:0 0 0 26px rgba(16,185,129,0);} }
 </style>
 </head>
-<body class="bg-cyber-dark text-white font-sans antialiased h-[100dvh] overflow-hidden">
+<body class="bg-black text-white font-sans antialiased h-[100dvh] overflow-hidden">
 
-<!-- safelist for runtime color classes -->
-<div class="hidden border-cyan-400 border-emerald-400 border-rose-400 border-amber-400 text-emerald-400 text-rose-400 text-amber-400 text-cyan-400 bg-emerald-500/20 bg-amber-500/20 bg-cyan-500/20"></div>
+<!-- safelist -->
+<div class="hidden border-cyan-400 border-emerald-400 border-rose-400 border-amber-400 text-emerald-400 text-rose-400 text-amber-400"></div>
 
 <div class="relative w-full max-w-md mx-auto h-full bg-black overflow-hidden">
-
-  <!-- Toast -->
-  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 w-[92%] max-w-[380px] glass-panel rounded-2xl p-3.5 shadow-lg border-l-4 border-cyan-400 transform -translate-y-32 opacity-0 transition-all duration-300 z-50 flex items-center gap-3">
-    <div id="toast-icon" class="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0"><i class="ph-bold ph-info text-lg"></i></div>
-    <div class="flex-1 min-w-0">
-      <p id="toast-title" class="text-xs font-semibold text-white truncate"></p>
-      <p id="toast-desc" class="text-[11px] text-slate-400 truncate"></p>
-    </div>
-  </div>
 
   <!-- Full-screen camera -->
   <video id="video" autoplay playsinline muted class="mirror absolute inset-0 w-full h-full object-cover"></video>
   <canvas id="overlay-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
-  <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(9,13,22,0.8)_100%)] pointer-events-none"></div>
+  <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_46%,rgba(5,8,15,.75)_100%)] pointer-events-none"></div>
 
-  <!-- Reticle -->
-  <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-    <div class="relative w-64 h-80 rounded-[48px] border border-cyan-400/30 flex items-center justify-center">
-      <div class="absolute -top-1 -left-1 w-8 h-8 border-t-4 border-l-4 border-cyan-400 rounded-tl-2xl transition-colors duration-300 ret-c"></div>
-      <div class="absolute -top-1 -right-1 w-8 h-8 border-t-4 border-r-4 border-cyan-400 rounded-tr-2xl transition-colors duration-300 ret-c"></div>
-      <div class="absolute -bottom-1 -left-1 w-8 h-8 border-b-4 border-l-4 border-cyan-400 rounded-bl-2xl transition-colors duration-300 ret-c"></div>
-      <div class="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-cyan-400 rounded-br-2xl transition-colors duration-300 ret-c"></div>
-      <div id="laser-line" class="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#00F0FF] animate-scan-line"></div>
+  <!-- BIG reticle -->
+  <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-10 p-6">
+    <div class="relative w-full max-w-[380px] h-[72%] rounded-[56px] border border-cyan-400/25 flex items-center justify-center">
+      <div class="absolute -top-1 -left-1 w-12 h-12 border-t-4 border-l-4 border-cyan-400 rounded-tl-3xl transition-colors duration-300 ret-c"></div>
+      <div class="absolute -top-1 -right-1 w-12 h-12 border-t-4 border-r-4 border-cyan-400 rounded-tr-3xl transition-colors duration-300 ret-c"></div>
+      <div class="absolute -bottom-1 -left-1 w-12 h-12 border-b-4 border-l-4 border-cyan-400 rounded-bl-3xl transition-colors duration-300 ret-c"></div>
+      <div class="absolute -bottom-1 -right-1 w-12 h-12 border-b-4 border-r-4 border-cyan-400 rounded-br-3xl transition-colors duration-300 ret-c"></div>
+      <div id="laser-line" class="absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_18px_#00F0FF] animate-scan-line"></div>
     </div>
   </div>
 
   <!-- Camera flip -->
-  <button onclick="flipCamera()" class="absolute top-4 right-4 z-30 p-3 rounded-2xl glass-panel text-cyan-400 transition active:scale-95" title="Camera badlein">
+  <button onclick="flipCamera()" class="absolute top-4 right-4 z-30 p-3 rounded-2xl glass-panel text-cyan-300 transition active:scale-95" title="Camera badlein">
     <i class="ph-bold ph-camera-rotate text-xl"></i>
   </button>
 
-  <!-- Bottom HUD -->
-  <div class="absolute bottom-5 left-4 right-4 glass-panel rounded-2xl p-3.5 flex items-center justify-between z-20">
-    <div class="min-w-0 pr-2">
-      <p id="scan-status-text" class="text-base font-bold text-white truncate">Taiyari ho rahi hai&hellip;</p>
-      <p id="scan-sub-text" class="text-[11px] text-slate-400 truncate"></p>
-    </div>
-    <div class="text-right shrink-0">
-      <p id="confidence-score" class="text-base font-mono font-bold text-cyan-400">--%</p>
+  <!-- tiny state pill (only when needed) -->
+  <div id="pill" class="absolute bottom-7 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-full px-4 py-2 text-xs font-semibold hidden whitespace-nowrap"></div>
+
+  <!-- loading overlay -->
+  <div id="loading" class="absolute inset-0 z-40 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center gap-4">
+    <div class="w-12 h-12 rounded-full border-4 border-slate-700 border-t-cyan-400 animate-spin"></div>
+    <p id="load-text" class="text-sm text-slate-300 font-medium">Taiyari ho rahi hai&hellip;</p>
+  </div>
+
+  <!-- MATCH POPUP -->
+  <div id="popup" class="hiddenx absolute inset-0 z-50 bg-black/60 backdrop-blur-[6px] flex items-center justify-center p-7">
+    <div class="card w-full max-w-[330px] glass-panel rounded-[30px] px-6 pt-8 pb-7 text-center relative overflow-hidden">
+      <div id="pop-glow" class="absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-emerald-500/25 blur-3xl pointer-events-none"></div>
+      <div id="pop-iconwrap" class="relative mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-4 ring-pulse bg-emerald-500/15">
+        <svg id="pop-mark" class="mark-svg w-14 h-14" viewBox="0 0 52 52" fill="none">
+          <circle cx="26" cy="26" r="24" stroke="#10B981" stroke-width="3"/>
+          <path d="M14 27 L22 35 L38 18" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <p id="pop-name" class="relative text-2xl font-extrabold tracking-tight leading-tight"></p>
+      <p id="pop-code" class="relative text-[12px] font-mono text-slate-400 mt-1.5"></p>
+      <div class="relative mt-4 mx-auto w-fit px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10">
+        <span id="pop-score" class="text-sm font-mono font-bold text-emerald-400"></span>
+      </div>
     </div>
   </div>
 </div>
@@ -104,7 +125,7 @@ function nxLoadConfig(){
   });
 }
 
-// ---- Hindi name speech (dictionary first) ----
+// ---- Hindi name speech ----
 function toDevanagariFallback(word){
   let s = String(word||'').toLowerCase();
   const pairs = [['chh','छ'],['sh','श'],['ch','च'],['th','थ'],['dh','ध'],['ph','फ'],['bh','भ'],['gh','घ'],['kh','ख'],['jh','झ'],
@@ -173,7 +194,7 @@ let sb=null, session=null, gallery=[], names={}, running=false;
 const video = $('video');
 const alignCanvas = document.createElement('canvas'); alignCanvas.width = 112; alignCanvas.height = 112;
 
-// ---- camera: front/back ----
+// ---- camera ----
 let facing = localStorage.getItem('ft_cam') || 'user';
 let mediaStream = null;
 async function startCamera(){
@@ -194,7 +215,7 @@ async function flipCamera(){
     facing = facing === 'env' ? 'user' : 'env';
     try{ localStorage.setItem('ft_cam', facing); }catch(err){}
     try{ await startCamera(); }catch(err){}
-    showToast('Doosra camera nahi mila', 'Wahi wala camera chalu hai', 'warning');
+    pillShow('Doosra camera nahi mila', 'rose', 2500);
   }
 }
 
@@ -216,19 +237,23 @@ async function embed(fromEl, landmarks){
   return v;
 }
 
-function setState(color, big, sub, score){
+// ---- UI ----
+function setRet(color){
   document.querySelectorAll('.ret-c').forEach(el => {
     el.classList.remove('border-cyan-400','border-emerald-400','border-rose-400','border-amber-400');
     el.classList.add('border-' + color + '-400');
   });
-  const st = $('scan-status-text'), cs = $('confidence-score');
-  st.textContent = big || '';
-  $('scan-sub-text').textContent = sub || '';
-  st.className = 'text-base font-bold truncate text-' + (color==='cyan' ? 'white' : color + '-400');
-  cs.textContent = (score != null) ? (score*100).toFixed(0) + '%' : '--%';
-  cs.className = 'text-base font-mono font-bold text-' + color + '-400';
   $('laser-line').style.display = (color === 'cyan') ? '' : 'none';
 }
+let pillTimer = null;
+function pillShow(text, color, ms){
+  const p = $('pill');
+  p.textContent = text;
+  p.className = 'absolute bottom-7 left-1/2 -translate-x-1/2 z-20 glass-panel rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap text-' + (color||'cyan') + '-400';
+  clearTimeout(pillTimer);
+  if(ms) pillTimer = setTimeout(pillHide, ms);
+}
+function pillHide(){ $('pill').classList.add('hidden'); }
 
 function drawOverlay(det){
   const canvas = $('overlay-canvas');
@@ -253,52 +278,80 @@ function drawOverlay(det){
   ctx.restore();
 }
 
-let toastTimeout;
-function showToast(title, desc, type){
-  const toast = $('toast'), iconBox = $('toast-icon');
-  $('toast-title').textContent = title; $('toast-desc').textContent = desc || '';
-  toast.classList.remove('border-cyan-400','border-emerald-400','border-amber-400');
-  iconBox.className = 'w-8 h-8 rounded-full flex items-center justify-center shrink-0 ';
-  if(type === 'success'){ toast.classList.add('border-emerald-400'); iconBox.classList.add('bg-emerald-500/20','text-emerald-400'); iconBox.innerHTML = '<i class="ph-bold ph-check text-lg"></i>'; }
-  else if(type === 'warning'){ toast.classList.add('border-amber-400'); iconBox.classList.add('bg-amber-500/20','text-amber-400'); iconBox.innerHTML = '<i class="ph-bold ph-warning text-lg"></i>'; }
-  else { toast.classList.add('border-cyan-400'); iconBox.classList.add('bg-cyan-500/20','text-cyan-400'); iconBox.innerHTML = '<i class="ph-bold ph-info text-lg"></i>'; }
-  toast.classList.remove('-translate-y-32','opacity-0');
-  clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => toast.classList.add('-translate-y-32','opacity-0'), 3000);
+// ---- match popup ----
+let popupOpen = false, popupTimer = null;
+function restartMark(){
+  const svg = $('pop-mark');
+  const clone = svg.cloneNode(true);
+  svg.parentNode.replaceChild(clone, svg);
+  clone.id = 'pop-mark';
 }
+function openPopup(ok, name, code, scorePct){
+  popupOpen = true;
+  const green = '#10B981', red = '#F43F5E';
+  const c = ok ? green : red;
+  $('pop-glow').className = 'absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full blur-3xl pointer-events-none ' + (ok ? 'bg-emerald-500/25' : 'bg-rose-500/25');
+  $('pop-iconwrap').className = 'relative mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-4 ' + (ok ? 'ring-pulse bg-emerald-500/15' : 'bg-rose-500/15');
+  const mark = $('pop-mark');
+  mark.innerHTML = ok
+    ? '<circle cx="26" cy="26" r="24" stroke="'+c+'" stroke-width="3"/><path d="M14 27 L22 35 L38 18" stroke="'+c+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+    : '<circle cx="26" cy="26" r="24" stroke="'+c+'" stroke-width="3"/><path d="M18 18 L34 34 M34 18 L18 34" stroke="'+c+'" stroke-width="4" stroke-linecap="round"/>';
+  restartMark();
+  $('pop-name').textContent = name;
+  $('pop-code').textContent = code || '';
+  $('pop-score').textContent = scorePct + '% match';
+  $('pop-score').className = 'text-sm font-mono font-bold ' + (ok ? 'text-emerald-400' : 'text-rose-400');
+  $('popup').classList.remove('hiddenx');
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(closePopup, ok ? 2600 : 2000);
+}
+function closePopup(){
+  $('popup').classList.add('hiddenx');
+  setTimeout(() => { popupOpen = false; }, 250);
+}
+$('popup').addEventListener('click', closePopup);
 
 // ---- scan loop ----
-let lastSpokenCode = '', lastSpokenAt = 0;
+let lastPopCode = '', lastPopAt = 0, lastNoPopAt = 0, noStreakSince = 0;
 async function loop(){
   if(!running) return;
+  if(popupOpen){ setTimeout(loop, 300); return; }
   try{
     const detOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 });
     const det = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks();
     drawOverlay(det);
     if(!det || (det.detection.box.width / (video.videoWidth||1)) < 0.14){
-      setState('cyan', 'Face dikhaiye', 'Camera ke saamne, paas se dekhiye', null);
+      setRet('cyan'); pillHide(); noStreakSince = 0;
       setTimeout(loop, 120); return;
     }
     const v = await embed(video, det.landmarks);
-    let best=-2, second=-2, bestCode=null, secondCode=null;
+    let best=-2, bestCode=null;
     for(const g of gallery){
       let m=-2;
       for(const gv of g.v){ let d=0; for(let i=0;i<gv.length;i++) d+=gv[i]*v[i]; if(d>m)m=d; }
-      if(m>best){ second=best; secondCode=bestCode; best=m; bestCode=g.code; }
-      else if(m>second){ second=m; secondCode=g.code; }
+      if(m>best){ best=m; bestCode=g.code; }
     }
     const nm = names[bestCode] || bestCode;
     const now = Date.now();
     if(best >= MATCH_THR){
-      setState('emerald', nm, bestCode, best);
-      if(bestCode !== lastSpokenCode || now - lastSpokenAt > 4000){
-        lastSpokenCode = bestCode; lastSpokenAt = now;
+      setRet('emerald'); pillHide(); noStreakSince = 0;
+      if(bestCode !== lastPopCode || now - lastPopAt > 6000){
+        lastPopCode = bestCode; lastPopAt = now;
         speak(speakName(nm));
+        openPopup(true, nm, bestCode, (best*100).toFixed(0));
       }
     } else if(best >= DOUBT_THR){
-      setState('amber', 'Shayad: ' + nm, 'Seedha / roshni mein dekhiye', best);
+      setRet('amber'); noStreakSince = 0;
+      pillShow('Shayad ' + nm + ' — seedha dekhiye', 'amber');
     } else {
-      setState('rose', 'Match nahi mila', 'Sabse paas: ' + nm, best);
+      setRet('rose');
+      pillShow('Pehchana nahi ja raha…', 'rose');
+      if(!noStreakSince) noStreakSince = now;
+      // 2.5s se lagataar koi match nahi -> ek baar popup
+      if(now - noStreakSince > 2500 && now - lastNoPopAt > 8000){
+        lastNoPopAt = now; noStreakSince = 0;
+        openPopup(false, 'Match nahi mila', 'Sabse paas: ' + nm, (best*100).toFixed(0));
+      }
     }
   }catch(e){
     console.warn('scan skip:', e && e.message);
@@ -307,20 +360,21 @@ async function loop(){
 }
 
 (async function init(){
+  const lt = $('load-text');
   try{
-    setState('cyan', 'Taiyari ho rahi hai…', 'Config', null);
+    lt.textContent = 'Config load ho rahi hai…';
     const cfg = await nxLoadConfig();
     sb = window.supabase.createClient(cfg.url, cfg.key);
-    setState('cyan', 'Taiyari ho rahi hai…', 'Face models', null);
+    lt.textContent = 'Face models load ho rahe hain…';
     const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
     await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
     await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-    setState('cyan', 'Taiyari ho rahi hai…', 'Engine v2 (13MB — sirf pehli baar slow)', null);
+    lt.textContent = 'Engine load ho raha hai (pehli baar thoda time lagta hai)…';
     ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
     const resp = await fetch('face_embed_v2.onnx');
     if(!resp.ok) throw new Error('face_embed_v2.onnx nahi mili (' + resp.status + ')');
     session = await ort.InferenceSession.create(await resp.arrayBuffer(), { executionProviders:['wasm'], graphOptimizationLevel:'all' });
-    setState('cyan', 'Taiyari ho rahi hai…', 'Enrolled faces', null);
+    lt.textContent = 'Enrolled faces load ho rahe hain…';
     const res = await sb.from('employees').select('"Employee code",Name,Descriptor2').not('Descriptor2','is',null).ilike('Status','active');
     if(res.error) throw new Error('Employees load fail: ' + res.error.message);
     gallery = [];
@@ -334,13 +388,13 @@ async function loop(){
       }catch(e){}
     });
     if(!gallery.length) throw new Error('Koi enrolled face nahi mila');
+    lt.textContent = 'Camera chalu ho raha hai…';
     await startCamera();
-    setState('cyan', 'Face dikhaiye', '', null);
+    $('loading').style.display = 'none';
     running = true;
     loop();
   }catch(e){
-    setState('rose', 'Shuru nahi ho paya', String(e && e.message || e), null);
-    showToast('Error', String(e && e.message || e), 'warning');
+    lt.innerHTML = '<span style="color:#fda4af">Shuru nahi ho paya:<br>' + String(e && e.message || e) + '</span>';
   }
 })();
 </script>
