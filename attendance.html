@@ -1256,6 +1256,7 @@ function nxConfirm(msg, title){
                                 reticle.classList.remove('detecting');
                                 reticle.classList.add('ok'); setTimeout(() => reticle.classList.remove('ok'), 1500);
                                 autoLearn(match.label, detection.descriptor, match.distance);   // background self-training (only after confirm)
+                                try{ if (nxsReady) nxsObserve(nxsAlign(video, detection.landmarks), match.label, match.distance, 'confirmed'); }catch(e){}   // shadow engine: observe-only
                                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                                 scannerWrapper.classList.remove('active-scan');
                                 _lastPunchActivity = Date.now();
@@ -1277,6 +1278,16 @@ function nxConfirm(msg, title){
                             }
                         }
                     } else {
+                        // shadow engine: purane engine ne is chehre ko REJECT kiya — naya kya kehta, note karo (15s throttle)
+                        try{
+                            if (nxsReady && Date.now() - nxsLastRejectAt > 15000) {
+                                nxsLastRejectAt = Date.now();
+                                nxsObserve(nxsAlign(video, detection.landmarks),
+                                           match.label !== 'unknown' ? match.label : null,
+                                           (match && isFinite(match.distance)) ? match.distance : null,
+                                           ambiguous ? 'rejected_ambiguous' : 'rejected');
+                            }
+                        }catch(e){}
                         resetScanState();
                     }
                 } else {
@@ -1367,6 +1378,132 @@ function nxConfirm(msg, title){
                     console.log('auto-learned:', code, '->', all.length, 'samples');
                 }
             }catch(e){}
+        }
+        /* ============ SHADOW FACE ENGINE v2 (observe-only) ============
+           Naya face-recognition engine (insightface w600k, 512-d) jo purane ke
+           SAATH chupchap chalta hai. Ye KABHI punch ka faisla nahi karta —
+           har confirmed/rejected match par sirf apna opinion face_shadow_log
+           mein likhta hai, taaki switch se pehle live data par dono engines
+           ka muqabla dekha ja sake. Fail ho to kiosk par zero asar (sab try/catch).
+           Per-device off: ?shadow=off  |  wapas on: ?shadow=on                 */
+        (function(){ try{ const q = new URLSearchParams(location.search).get('shadow'); if(q==='off') localStorage.setItem('nx_shadow','off'); if(q==='on') localStorage.removeItem('nx_shadow'); }catch(e){} })();
+        let nxsSession = null, nxsGallery = [], nxsReady = false, nxsTried = false, nxsLastRejectAt = 0;
+        const NXS_TEMPLATE = [[38.2946,51.6963],[73.5318,51.5014],[56.0252,71.7366],[41.5493,92.3655],[70.7299,92.2041]];
+        function nxsFivePts(landmarks){
+            const pts = landmarks.positions;
+            const mean = idx => { let x=0,y=0; idx.forEach(i=>{x+=pts[i].x;y+=pts[i].y;}); return [x/idx.length, y/idx.length]; };
+            return [ mean([36,37,38,39,40,41]), mean([42,43,44,45,46,47]), [pts[30].x,pts[30].y], [pts[48].x,pts[48].y], [pts[54].x,pts[54].y] ];
+        }
+        function nxsSimilarity(src, dst){
+            let S=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], T=[0,0,0,0];
+            for(let i=0;i<src.length;i++){
+                const x=src[i][0], y=src[i][1], u=dst[i][0], v=dst[i][1];
+                const rows=[[x,-y,1,0,u],[y,x,0,1,v]];
+                for(let ri=0;ri<2;ri++){ const r=rows[ri];
+                    for(let a=0;a<4;a++){ for(let b=0;b<4;b++) S[a][b]+=r[a]*r[b]; T[a]+=r[a]*r[4]; }
+                }
+            }
+            const M=S.map((row,i)=>row.concat([T[i]]));
+            for(let c=0;c<4;c++){
+                let p=c; for(let r=c+1;r<4;r++) if(Math.abs(M[r][c])>Math.abs(M[p][c])) p=r;
+                const tmp=M[c]; M[c]=M[p]; M[p]=tmp;
+                for(let r=0;r<4;r++){ if(r===c) continue; const f=M[r][c]/M[c][c];
+                    for(let k=c;k<5;k++) M[r][k]-=f*M[c][k]; }
+            }
+            return [M[0][4]/M[0][0], M[1][4]/M[1][1], M[2][4]/M[2][2], M[3][4]/M[3][3]];
+        }
+        // punch ke waqt video frame se aligned 112x112 crop — sync, sasta (koi AI nahi chalta yahan)
+        function nxsAlign(videoEl, landmarks){
+            const t = nxsSimilarity(nxsFivePts(landmarks), NXS_TEMPLATE);
+            const c = document.createElement('canvas'); c.width = 112; c.height = 112;
+            const ctx = c.getContext('2d');
+            ctx.setTransform(t[0], t[1], -t[1], t[0], t[2], t[3]);
+            ctx.drawImage(videoEl, 0, 0);
+            return c;
+        }
+        async function nxsEmbed(c112){
+            const d = c112.getContext('2d').getImageData(0,0,112,112).data;
+            const n = 112*112, buf = new Float32Array(3*n);
+            for(let i=0;i<n;i++){
+                buf[i]     = (d[i*4]   - 127.5)/127.5;
+                buf[n+i]   = (d[i*4+1] - 127.5)/127.5;
+                buf[2*n+i] = (d[i*4+2] - 127.5)/127.5;
+            }
+            const out = await nxsSession.run({ 'input.1': new ort.Tensor('float32', buf, [1,3,112,112]) });
+            const e = out[Object.keys(out)[0]].data;
+            let norm=0; for(let i=0;i<e.length;i++) norm += e[i]*e[i];
+            norm = Math.sqrt(norm) || 1;
+            const v = new Float32Array(e.length);
+            for(let i=0;i<e.length;i++) v[i] = e[i]/norm;
+            return v;
+        }
+        // Descriptor2 = JSON array of base64(Int8) vectors -> Float32 unit vectors
+        function nxsDecode(b64){
+            const bin = atob(b64); const n = bin.length; const v = new Float32Array(n); let s = 0;
+            for(let i=0;i<n;i++){ let x = bin.charCodeAt(i); if(x>127) x-=256; v[i]=x; s+=x*x; }
+            s = Math.sqrt(s)||1; for(let i=0;i<n;i++) v[i]/=s; return v;
+        }
+        async function nxsLoadGallery(){
+            const res = await supabaseClient.from('employees')
+                .select('"Employee code",Descriptor2').not('Descriptor2','is',null).ilike('Status','active');
+            if (res.error || !res.data) return;
+            const gal = [];
+            res.data.forEach(row => {
+                try{
+                    const arr = JSON.parse(row.Descriptor2);
+                    if (Array.isArray(arr) && arr.length)
+                        gal.push({ code: row['Employee code'], v: arr.map(nxsDecode) });
+                }catch(e){}
+            });
+            nxsGallery = gal;
+        }
+        async function nxsInit(){
+            if (nxsTried) return;
+            if (localStorage.getItem('nx_shadow') === 'off') { nxsTried = true; return; }
+            if (typeof supabaseClient === 'undefined' || !supabaseClient || !window.ort){ setTimeout(nxsInit, 10000); return; }
+            nxsTried = true;
+            try{
+                ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
+                const resp = await fetch('face_embed_v2.onnx');
+                if (!resp.ok) { console.warn('[Nexus] shadow model missing (' + resp.status + ') — shadow off'); return; }
+                const buf = await resp.arrayBuffer();
+                if (!buf || buf.byteLength < 1000000) return;
+                nxsSession = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+                await nxsLoadGallery();
+                nxsReady = !!(nxsSession && nxsGallery.length);
+                console.log('[Nexus] shadow engine ready:', nxsReady, '(' + nxsGallery.length + ' enrolled)');
+            }catch(e){ console.warn('[Nexus] shadow engine init failed (ignored):', e && e.message); }
+        }
+        setTimeout(nxsInit, 8000);   // kiosk ke main startup ke raste se bilkul bahar
+        // punch ke faisle ke BAAD, alag se — kabhi punch slow nahi karta
+        function nxsObserve(c112, oldLabel, oldDist, note){
+            if (!nxsReady || !c112) return;
+            setTimeout(async () => {
+                try{
+                    const v = await nxsEmbed(c112);
+                    let best=-2, second=-2, bestCode=null, secondCode=null;
+                    for (let gi=0; gi<nxsGallery.length; gi++){
+                        const g = nxsGallery[gi]; let m=-2;
+                        for (let k=0; k<g.v.length; k++){
+                            const gv = g.v[k]; let d=0;
+                            for (let i=0;i<gv.length;i++) d += gv[i]*v[i];
+                            if (d>m) m=d;
+                        }
+                        if (m>best){ second=best; secondCode=bestCode; best=m; bestCode=g.code; }
+                        else if (m>second){ second=m; secondCode=g.code; }
+                    }
+                    await supabaseClient.from('face_shadow_log').insert({
+                        employee_code: oldLabel || null,
+                        old_distance: (oldDist!=null && isFinite(oldDist)) ? Number(oldDist.toFixed(3)) : null,
+                        new_best_code: bestCode,
+                        new_best_sim: Number(best.toFixed(3)),
+                        new_second_code: secondCode,
+                        new_second_sim: second>-2 ? Number(second.toFixed(3)) : null,
+                        agree: !!(oldLabel && bestCode === oldLabel),
+                        note: note || null
+                    });
+                }catch(e){}
+            }, 250);
         }
         // unknown-face tracker: a real face is visible but it matches nobody
         let _unkSince = 0, _unkSpokeAt = 0;
