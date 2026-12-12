@@ -6,153 +6,70 @@
 <title>Nexus Face Test</title>
 <link rel="icon" type="image/png" href="nexus-icon-192.png">
 <script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
 <script>
 window.tailwind && (tailwind.config = {
   theme: { extend: {
     fontFamily: { sans: ['Inter','sans-serif'], mono: ['JetBrains Mono','monospace'] },
-    colors: { cyber: { dark:'#090D16', card:'#111827', accent:'#00F0FF' } },
+    colors: { cyber: { dark:'#090D16' } },
     animation: { 'scan-line':'scanLine 2.5s ease-in-out infinite' },
     keyframes: { scanLine: { '0%, 100%':{ top:'6%', opacity:'0.2' }, '50%':{ top:'90%', opacity:'1' } } }
   } }
 });
 </script>
 <style>
-  .no-scrollbar::-webkit-scrollbar { display:none; }
-  .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
   .glass-panel { background:rgba(17,24,39,.75); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,.08); }
   video.mirror { transform:scaleX(-1); }
 </style>
 </head>
-<body class="bg-cyber-dark text-white font-sans antialiased flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden">
+<body class="bg-cyber-dark text-white font-sans antialiased h-[100dvh] overflow-hidden">
 
 <!-- safelist for runtime color classes -->
 <div class="hidden border-cyan-400 border-emerald-400 border-rose-400 border-amber-400 text-emerald-400 text-rose-400 text-amber-400 text-cyan-400 bg-emerald-500/20 bg-amber-500/20 bg-cyan-500/20"></div>
 
-<div class="relative w-full max-w-md mx-auto h-full bg-cyber-dark flex flex-col justify-between overflow-hidden">
+<div class="relative w-full max-w-md mx-auto h-full bg-black overflow-hidden">
 
   <!-- Toast -->
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 w-[92%] max-w-[380px] glass-panel rounded-2xl p-3.5 shadow-lg border-l-4 border-cyan-400 transform -translate-y-32 opacity-0 transition-all duration-300 z-50 flex items-center gap-3">
     <div id="toast-icon" class="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0"><i class="ph-bold ph-info text-lg"></i></div>
     <div class="flex-1 min-w-0">
-      <p id="toast-title" class="text-xs font-semibold text-white truncate">Taiyari…</p>
+      <p id="toast-title" class="text-xs font-semibold text-white truncate"></p>
       <p id="toast-desc" class="text-[11px] text-slate-400 truncate"></p>
     </div>
   </div>
 
-  <main class="flex-1 overflow-y-auto no-scrollbar relative flex flex-col pt-3">
+  <!-- Full-screen camera -->
+  <video id="video" autoplay playsinline muted class="mirror absolute inset-0 w-full h-full object-cover"></video>
+  <canvas id="overlay-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+  <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(9,13,22,0.8)_100%)] pointer-events-none"></div>
 
-    <!-- ============ VIEW: SCANNER ============ -->
-    <section id="view-scanner" class="flex-1 flex flex-col px-5 pt-2 pb-4">
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
-            Nexus <span class="text-cyan-400">Face Test</span>
-          </h1>
-          <p class="text-[11px] text-slate-400 font-mono">NAYA ENGINE v2 &middot; 512D &middot; TEST MODE</p>
-        </div>
-        <button onclick="flipCamera()" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-slate-700/50 transition active:scale-95" title="Camera badlein">
-          <i class="ph-bold ph-camera-rotate text-lg"></i>
-        </button>
-      </div>
+  <!-- Reticle -->
+  <div class="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+    <div class="relative w-64 h-80 rounded-[48px] border border-cyan-400/30 flex items-center justify-center">
+      <div class="absolute -top-1 -left-1 w-8 h-8 border-t-4 border-l-4 border-cyan-400 rounded-tl-2xl transition-colors duration-300 ret-c"></div>
+      <div class="absolute -top-1 -right-1 w-8 h-8 border-t-4 border-r-4 border-cyan-400 rounded-tr-2xl transition-colors duration-300 ret-c"></div>
+      <div class="absolute -bottom-1 -left-1 w-8 h-8 border-b-4 border-l-4 border-cyan-400 rounded-bl-2xl transition-colors duration-300 ret-c"></div>
+      <div class="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-cyan-400 rounded-br-2xl transition-colors duration-300 ret-c"></div>
+      <div id="laser-line" class="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#00F0FF] animate-scan-line"></div>
+    </div>
+  </div>
 
-      <div class="relative flex-1 min-h-[360px] rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-inner flex items-center justify-center">
-        <video id="video" autoplay playsinline muted class="mirror absolute inset-0 w-full h-full object-cover"></video>
-        <canvas id="overlay-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
-        <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,rgba(9,13,22,0.85)_100%)] pointer-events-none"></div>
+  <!-- Camera flip -->
+  <button onclick="flipCamera()" class="absolute top-4 right-4 z-30 p-3 rounded-2xl glass-panel text-cyan-400 transition active:scale-95" title="Camera badlein">
+    <i class="ph-bold ph-camera-rotate text-xl"></i>
+  </button>
 
-        <!-- Reticle -->
-        <div class="relative w-60 h-72 rounded-[48px] border border-cyan-400/30 flex items-center justify-center pointer-events-none z-10">
-          <div class="absolute -top-1 -left-1 w-8 h-8 border-t-4 border-l-4 border-cyan-400 rounded-tl-2xl transition-colors duration-300 ret-c"></div>
-          <div class="absolute -top-1 -right-1 w-8 h-8 border-t-4 border-r-4 border-cyan-400 rounded-tr-2xl transition-colors duration-300 ret-c"></div>
-          <div class="absolute -bottom-1 -left-1 w-8 h-8 border-b-4 border-l-4 border-cyan-400 rounded-bl-2xl transition-colors duration-300 ret-c"></div>
-          <div class="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-cyan-400 rounded-br-2xl transition-colors duration-300 ret-c"></div>
-          <div id="laser-line" class="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#00F0FF] animate-scan-line"></div>
-        </div>
-
-        <!-- Top pills -->
-        <div class="absolute top-3 left-3 right-3 flex justify-between items-center pointer-events-none z-20">
-          <span id="eng-badge" class="px-2.5 py-1 rounded-full glass-panel text-[10px] font-mono text-amber-300 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> ENGINE LOAD HO RAHA HAI…
-          </span>
-          <span class="px-2.5 py-1 rounded-full glass-panel text-[10px] font-mono text-slate-300">512D VECTOR</span>
-        </div>
-
-        <!-- Bottom HUD -->
-        <div class="absolute bottom-3 left-3 right-3 glass-panel rounded-2xl p-3 flex items-center justify-between z-20">
-          <div class="min-w-0 pr-2">
-            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Result</p>
-            <p id="scan-status-text" class="text-sm font-bold text-white truncate">Taiyari ho rahi hai…</p>
-            <p id="scan-sub-text" class="text-[10px] text-slate-400 truncate"></p>
-          </div>
-          <div class="text-right shrink-0">
-            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Score</p>
-            <p id="confidence-score" class="text-sm font-mono font-bold text-cyan-400">--%</p>
-            <p class="text-[9px] text-slate-500 font-mono">pass &ge; 50%</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Stat chips -->
-      <div class="mt-4 grid grid-cols-4 gap-2.5">
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
-          <p id="stGal" class="text-base font-bold font-mono">&ndash;</p><p class="text-[9.5px] text-slate-400 mt-0.5">Enrolled</p>
-        </div>
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
-          <p class="text-base font-bold font-mono"><span id="stDet">&ndash;</span><span class="text-[9px] text-slate-500">ms</span></p><p class="text-[9.5px] text-slate-400 mt-0.5">Detect</p>
-        </div>
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
-          <p class="text-base font-bold font-mono"><span id="stEmb">&ndash;</span><span class="text-[9px] text-slate-500">ms</span></p><p class="text-[9.5px] text-slate-400 mt-0.5">Engine</p>
-        </div>
-        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
-          <p id="stSim" class="text-base font-bold font-mono">&ndash;</p><p class="text-[9.5px] text-slate-400 mt-0.5">Score</p>
-        </div>
-      </div>
-      <p class="text-[10.5px] text-slate-500 text-center mt-2.5"><i class="ph-bold ph-shield-check text-emerald-400"></i> Test mode &mdash; koi punch nahi lagta, kuch bhi save nahi hota</p>
-    </section>
-
-    <!-- ============ VIEW: ENROLLED ============ -->
-    <section id="view-enrolled" class="hidden flex-1 flex-col px-5 pt-2 pb-4">
-      <div class="mb-4">
-        <h2 class="text-lg font-bold">Enrolled Log</h2>
-        <p id="enr-count" class="text-xs text-slate-400">&ndash;</p>
-      </div>
-      <div class="relative mb-4">
-        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-        <input type="text" id="enr-search" onkeyup="renderEnrolled()" placeholder="Naam ya code dhundo…" class="w-full bg-slate-900/90 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition">
-      </div>
-      <div id="enr-list" class="space-y-2 overflow-y-auto no-scrollbar pb-4"></div>
-    </section>
-
-    <!-- ============ VIEW: ACTIVITY (session-only) ============ -->
-    <section id="view-activity" class="hidden flex-1 flex-col px-5 pt-2 pb-4">
-      <div class="mb-4">
-        <h2 class="text-lg font-bold">Scan Activity</h2>
-        <p class="text-xs text-slate-400">Sirf is screen ka record &mdash; page band hote hi gayab, kahin save nahi hota</p>
-      </div>
-      <div id="logs-list" class="space-y-2.5 overflow-y-auto no-scrollbar pb-4">
-        <div class="text-center py-10 px-4 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl">
-          <i class="ph-duotone ph-scan text-4xl text-slate-600 mb-2"></i>
-          <p class="text-xs text-slate-400">Abhi koi scan nahi hua.</p>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Bottom Nav -->
-  <nav class="glass-panel border-t border-slate-800/80 px-6 py-3 pb-5 flex items-center justify-around z-40">
-    <button onclick="switchTab('scanner')" id="nav-scanner" class="flex flex-col items-center gap-1 text-cyan-400 transition">
-      <i class="ph-fill ph-scan text-xl"></i><span class="text-[10px] font-semibold">Scanner</span>
-    </button>
-    <button onclick="switchTab('enrolled')" id="nav-enrolled" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition">
-      <i class="ph ph-users text-xl"></i><span class="text-[10px] font-medium">Enrolled</span>
-    </button>
-    <button onclick="switchTab('activity')" id="nav-activity" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition">
-      <i class="ph ph-pulse text-xl"></i><span class="text-[10px] font-medium">Activity</span>
-    </button>
-  </nav>
+  <!-- Bottom HUD -->
+  <div class="absolute bottom-5 left-4 right-4 glass-panel rounded-2xl p-3.5 flex items-center justify-between z-20">
+    <div class="min-w-0 pr-2">
+      <p id="scan-status-text" class="text-base font-bold text-white truncate">Taiyari ho rahi hai&hellip;</p>
+      <p id="scan-sub-text" class="text-[11px] text-slate-400 truncate"></p>
+    </div>
+    <div class="text-right shrink-0">
+      <p id="confidence-score" class="text-base font-mono font-bold text-cyan-400">--%</p>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -162,8 +79,8 @@ window.tailwind && (tailwind.config = {
 <script>
 // ================= TEST-ONLY PAGE =================
 // Reads: config (GAS), employees (code, Name, Descriptor2). Writes: NOTHING.
-const MATCH_THR = 0.50;   // pakka match (offline test: apna banda >=0.67, galat banda <=0.46)
-const DOUBT_THR = 0.42;   // beech ka = "shayad" zone, naam nahi bolte
+const MATCH_THR = 0.50;
+const DOUBT_THR = 0.42;
 
 const $ = id => document.getElementById(id);
 
@@ -272,7 +189,7 @@ async function startCamera(){
 async function flipCamera(){
   facing = facing === 'env' ? 'user' : 'env';
   try{ localStorage.setItem('ft_cam', facing); }catch(e){}
-  try{ await startCamera(); showToast('Camera badla', (facing==='env'?'Back':'Front') + ' camera chalu', 'success'); }
+  try{ await startCamera(); }
   catch(e){
     facing = facing === 'env' ? 'user' : 'env';
     try{ localStorage.setItem('ft_cam', facing); }catch(err){}
@@ -299,9 +216,7 @@ async function embed(fromEl, landmarks){
   return v;
 }
 
-// ---- UI helpers ----
 function setState(color, big, sub, score){
-  // color: 'cyan' | 'emerald' | 'rose' | 'amber'
   document.querySelectorAll('.ret-c').forEach(el => {
     el.classList.remove('border-cyan-400','border-emerald-400','border-rose-400','border-amber-400');
     el.classList.add('border-' + color + '-400');
@@ -309,97 +224,33 @@ function setState(color, big, sub, score){
   const st = $('scan-status-text'), cs = $('confidence-score');
   st.textContent = big || '';
   $('scan-sub-text').textContent = sub || '';
-  st.className = 'text-sm font-bold truncate text-' + (color==='cyan' ? 'white' : color + '-400');
+  st.className = 'text-base font-bold truncate text-' + (color==='cyan' ? 'white' : color + '-400');
   cs.textContent = (score != null) ? (score*100).toFixed(0) + '%' : '--%';
-  cs.className = 'text-sm font-mono font-bold text-' + color + '-400';
+  cs.className = 'text-base font-mono font-bold text-' + color + '-400';
   $('laser-line').style.display = (color === 'cyan') ? '' : 'none';
 }
 
-// 68-landmark dots overlay
 function drawOverlay(det){
   const canvas = $('overlay-canvas');
   const w = video.clientWidth, h = video.clientHeight;
-  if(!w || !h){ return; }
+  if(!w || !h) return;
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0,0,w,h);
   if(!det) return;
-  // video is object-cover: compute scale+offset from videoWidth to client box
   const vw = video.videoWidth, vh = video.videoHeight;
   if(!vw || !vh) return;
   const s = Math.max(w/vw, h/vh);
   const ox = (w - vw*s)/2, oy = (h - vh*s)/2;
-  const mirrored = video.classList.contains('mirror');
   ctx.save();
-  if(mirrored){ ctx.translate(w,0); ctx.scale(-1,1); }
+  if(video.classList.contains('mirror')){ ctx.translate(w,0); ctx.scale(-1,1); }
   ctx.fillStyle = '#00F0FF';
   det.landmarks.positions.forEach(pt => {
     ctx.beginPath();
     ctx.arc(pt.x*s+ox, pt.y*s+oy, 1.8, 0, 2*Math.PI);
     ctx.fill();
   });
-  const b = det.detection.box;
-  ctx.strokeStyle = 'rgba(0,240,255,0.5)'; ctx.lineWidth = 1.5;
-  ctx.strokeRect(b.x*s+ox, b.y*s+oy, b.width*s, b.height*s);
   ctx.restore();
-}
-
-// ---- session-only activity log (memory only, never saved) ----
-const logs = [];
-function addLog(name, code, scorePct, ok){
-  logs.unshift({ name, code, scorePct, ok, time: new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) });
-  if(logs.length > 60) logs.pop();
-  renderLogs();
-}
-function renderLogs(){
-  const list = $('logs-list');
-  if(!logs.length) return;
-  list.innerHTML = logs.map(l => `
-    <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-3 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl ${l.ok ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'} flex items-center justify-center">
-          <i class="ph-bold ${l.ok ? 'ph-check-circle' : 'ph-x-circle'} text-lg"></i>
-        </div>
-        <div>
-          <p class="text-xs font-semibold text-white">${l.name}</p>
-          <p class="text-[10px] text-slate-400 font-mono">${l.code || ''} &middot; ${l.time}</p>
-        </div>
-      </div>
-      <span class="text-xs font-mono font-bold ${l.ok ? 'text-emerald-400' : 'text-rose-400'}">${l.scorePct}%</span>
-    </div>`).join('');
-}
-
-function renderEnrolled(){
-  const q = ($('enr-search').value || '').toLowerCase();
-  const items = gallery
-    .map(g => ({ code: g.code, name: names[g.code] || g.code, n: g.v.length }))
-    .filter(x => !q || x.name.toLowerCase().includes(q) || x.code.toLowerCase().includes(q))
-    .sort((a,b) => a.code < b.code ? -1 : 1);
-  $('enr-count').textContent = gallery.length + ' log naye engine mein enrolled hain';
-  $('enr-list').innerHTML = items.map(x => `
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center justify-center font-bold text-sm">${(x.name||'?').trim().charAt(0)}</div>
-        <div>
-          <p class="text-xs font-semibold text-white">${x.name}</p>
-          <p class="text-[10px] font-mono text-slate-400">${x.code} &middot; ${x.n} sample</p>
-        </div>
-      </div>
-      <i class="ph-bold ph-fingerprint text-slate-600"></i>
-    </div>`).join('') || '<p class="text-xs text-slate-500 text-center py-6">Kuch nahi mila</p>';
-}
-
-function switchTab(tab){
-  ['scanner','enrolled','activity'].forEach(t => {
-    const v = $('view-' + t), b = $('nav-' + t);
-    v.classList.add('hidden'); v.classList.remove('flex');
-    b.classList.remove('text-cyan-400'); b.classList.add('text-slate-400');
-  });
-  const v = $('view-' + tab);
-  v.classList.remove('hidden'); v.classList.add('flex');
-  const b = $('nav-' + tab);
-  b.classList.remove('text-slate-400'); b.classList.add('text-cyan-400');
-  if(tab === 'enrolled') renderEnrolled();
 }
 
 let toastTimeout;
@@ -415,27 +266,20 @@ function showToast(title, desc, type){
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => toast.classList.add('-translate-y-32','opacity-0'), 3000);
 }
-function setEngBadge(html){ $('eng-badge').innerHTML = html; }
 
 // ---- scan loop ----
-let lastSpokenCode = '', lastSpokenAt = 0, lastNoLogAt = 0;
+let lastSpokenCode = '', lastSpokenAt = 0;
 async function loop(){
   if(!running) return;
   try{
     const detOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 });
-    const t0 = performance.now();
     const det = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks();
-    const t1 = performance.now();
-    $('stDet').textContent = Math.round(t1-t0);
     drawOverlay(det);
     if(!det || (det.detection.box.width / (video.videoWidth||1)) < 0.14){
-      setState('cyan', 'Face dhundh rahe hain…', 'Camera ke saamne, paas se dekhiye', null);
-      $('stSim').textContent = '–'; $('stEmb').textContent = '–';
+      setState('cyan', 'Face dikhaiye', 'Camera ke saamne, paas se dekhiye', null);
       setTimeout(loop, 120); return;
     }
     const v = await embed(video, det.landmarks);
-    const t2 = performance.now();
-    $('stEmb').textContent = Math.round(t2-t1);
     let best=-2, second=-2, bestCode=null, secondCode=null;
     for(const g of gallery){
       let m=-2;
@@ -443,21 +287,18 @@ async function loop(){
       if(m>best){ second=best; secondCode=bestCode; best=m; bestCode=g.code; }
       else if(m>second){ second=m; secondCode=g.code; }
     }
-    $('stSim').textContent = (best*100).toFixed(0) + '%';
     const nm = names[bestCode] || bestCode;
     const now = Date.now();
     if(best >= MATCH_THR){
-      setState('emerald', nm, bestCode + ' · doosra paas: ' + (names[secondCode]||'–') + ' (' + (second*100).toFixed(0) + '%)', best);
+      setState('emerald', nm, bestCode, best);
       if(bestCode !== lastSpokenCode || now - lastSpokenAt > 4000){
         lastSpokenCode = bestCode; lastSpokenAt = now;
         speak(speakName(nm));
-        addLog(nm, bestCode, (best*100).toFixed(0), true);
       }
     } else if(best >= DOUBT_THR){
-      setState('amber', 'Shayad: ' + nm, 'Pakka match nahi — seedha / roshni mein dekhiye', best);
+      setState('amber', 'Shayad: ' + nm, 'Seedha / roshni mein dekhiye', best);
     } else {
-      setState('rose', 'Match nahi mila', 'Sabse paas: ' + nm + ' (' + (best*100).toFixed(0) + '%)', best);
-      if(now - lastNoLogAt > 6000){ lastNoLogAt = now; addLog('Match nahi mila', 'paas: ' + (nm||''), (best*100).toFixed(0), false); }
+      setState('rose', 'Match nahi mila', 'Sabse paas: ' + nm, best);
     }
   }catch(e){
     console.warn('scan skip:', e && e.message);
@@ -467,19 +308,19 @@ async function loop(){
 
 (async function init(){
   try{
-    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> CONFIG LOAD…');
+    setState('cyan', 'Taiyari ho rahi hai…', 'Config', null);
     const cfg = await nxLoadConfig();
     sb = window.supabase.createClient(cfg.url, cfg.key);
-    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> FACE MODELS…');
+    setState('cyan', 'Taiyari ho rahi hai…', 'Face models', null);
     const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
     await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
     await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> ENGINE v2 (13MB)…');
+    setState('cyan', 'Taiyari ho rahi hai…', 'Engine v2 (13MB — sirf pehli baar slow)', null);
     ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
     const resp = await fetch('face_embed_v2.onnx');
     if(!resp.ok) throw new Error('face_embed_v2.onnx nahi mili (' + resp.status + ')');
     session = await ort.InferenceSession.create(await resp.arrayBuffer(), { executionProviders:['wasm'], graphOptimizationLevel:'all' });
-    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> ENROLLED FACES…');
+    setState('cyan', 'Taiyari ho rahi hai…', 'Enrolled faces', null);
     const res = await sb.from('employees').select('"Employee code",Name,Descriptor2').not('Descriptor2','is',null).ilike('Status','active');
     if(res.error) throw new Error('Employees load fail: ' + res.error.message);
     gallery = [];
@@ -492,16 +333,12 @@ async function loop(){
         }
       }catch(e){}
     });
-    $('stGal').textContent = gallery.length;
     if(!gallery.length) throw new Error('Koi enrolled face nahi mila');
     await startCamera();
-    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> ENGINE READY &middot; LIVE');
-    setState('cyan', 'Face dikhaiye', 'Scanner taiyar hai', null);
-    showToast('Engine taiyar', gallery.length + ' log enrolled — face dikhaiye', 'success');
+    setState('cyan', 'Face dikhaiye', '', null);
     running = true;
     loop();
   }catch(e){
-    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> ERROR');
     setState('rose', 'Shuru nahi ho paya', String(e && e.message || e), null);
     showToast('Error', String(e && e.message || e), 'warning');
   }
