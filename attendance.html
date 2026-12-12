@@ -22,6 +22,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script src="names_hi.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
     <script>
@@ -612,10 +613,13 @@ setTimeout(nxHideSplash, 25000); // failsafe (never stuck)
             return s.trim();
         }
         function speakName(name){
-            // transliterate each word; keep it readable for the Hindi voice
+            // dictionary first (sahi uchharan: KUMAR -> \u0915\u0941\u092E\u093E\u0930, VERMA -> \u0935\u0930\u094D\u092E\u093E),
+            // letter-by-letter transliteration sirf anjaan shabdon ke liye
+            const map = window.NX_NAME_DEV || {};
             return String(name || '').trim().split(/\s+/).map(w => {
-                // if it already has Devanagari, leave it; else transliterate
-                return /[\u0900-\u097F]/.test(w) ? w : toDevanagari(w);
+                if (/[\u0900-\u097F]/.test(w)) return w;   // already Devanagari
+                const key = w.toUpperCase().replace(/[^A-Z]/g, '');
+                return map[key] || toDevanagari(w);
             }).join(' ');
         }
         let _nxVoicesReady = false;

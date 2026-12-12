@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Nexus Face Test</title>
+<link rel="icon" type="image/png" href="nexus-icon-192.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background:#0b1220; color:#e5edf7; font-family:system-ui,-apple-system,'Segoe UI',sans-serif; min-height:100vh; display:flex; flex-direction:column; align-items:center; }
+  .banner { width:100%; background:#7c2d12; color:#fed7aa; text-align:center; font-size:13px; font-weight:600; padding:8px 12px; letter-spacing:.3px; }
+  header { width:100%; max-width:560px; display:flex; align-items:center; gap:10px; padding:14px 16px 6px; }
+  header img { height:34px; }
+  header .t { font-size:17px; font-weight:700; }
+  header .s { font-size:11.5px; opacity:.55; }
+  .wrap { width:100%; max-width:560px; padding:10px 16px 30px; display:flex; flex-direction:column; gap:12px; }
+  .cam { position:relative; width:100%; aspect-ratio:4/3; background:#000; border-radius:16px; overflow:hidden; border:2px solid #1e293b; }
+  .cam.ok { border-color:#16a34a; } .cam.no { border-color:#dc2626; } .cam.doubt { border-color:#d97706; }
+  video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+  .result { border-radius:14px; padding:16px; text-align:center; background:#111c2e; border:1px solid #1e293b; min-height:108px; display:flex; flex-direction:column; justify-content:center; gap:4px; }
+  .result .big { font-size:26px; font-weight:800; }
+  .result .mid { font-size:14px; opacity:.85; }
+  .result .small { font-size:12px; opacity:.55; }
+  .ok .big { color:#4ade80; } .no .big { color:#f87171; } .doubt .big { color:#fbbf24; }
+  .stats { display:flex; gap:8px; }
+  .stat { flex:1; background:#111c2e; border:1px solid #1e293b; border-radius:10px; padding:8px 6px; text-align:center; }
+  .stat .v { font-size:16px; font-weight:700; } .stat .k { font-size:10.5px; opacity:.5; margin-top:2px; }
+  .status { font-size:12px; opacity:.6; text-align:center; min-height:16px; }
+  .err { color:#fca5a5; font-size:12.5px; text-align:center; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div class="banner">TEST MODE &mdash; yahan se koi punch nahi lagta, koi data save nahi hota</div>
+<header>
+  <img src="nexus-logo.png" alt="" onerror="this.style.display='none'">
+  <div><div class="t">Face Engine Tester</div><div class="s">Naya engine (v2) &mdash; sirf dekhne/jaanchne ke liye</div></div>
+</header>
+<div class="wrap">
+  <div class="cam" id="cam"><video id="video" autoplay muted playsinline></video></div>
+  <div class="result" id="result"><div class="big" id="rBig">Taiyari ho rahi hai&hellip;</div><div class="mid" id="rMid"></div><div class="small" id="rSmall"></div></div>
+  <div class="stats">
+    <div class="stat"><div class="v" id="stGal">&ndash;</div><div class="k">Log enrolled</div></div>
+    <div class="stat"><div class="v" id="stDet">&ndash;</div><div class="k">Face dhundha (ms)</div></div>
+    <div class="stat"><div class="v" id="stEmb">&ndash;</div><div class="k">Engine match (ms)</div></div>
+    <div class="stat"><div class="v" id="stSim">&ndash;</div><div class="k">Match score</div></div>
+  </div>
+  <div class="status" id="status">&nbsp;</div>
+  <div class="err" id="err"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
+<script src="names_hi.js"></script>
+<script>
+// ================= TEST-ONLY PAGE =================
+// Reads: config (GAS), employees (code, Name, Descriptor2). Writes: NOTHING.
+const MATCH_THR = 0.50;   // isse upar = pakka match (offline test: apna banda >=0.67, galat banda <=0.46)
+const DOUBT_THR = 0.42;   // beech ka = "shayad" zone, naam nahi bolte
+
+const $ = id => document.getElementById(id);
+const camBox = $('cam'), rBig = $('rBig'), rMid = $('rMid'), rSmall = $('rSmall');
+
+const NX_CONFIG_URL = 'https://script.google.com/macros/s/AKfycbyLyxuzYzGZ1odibF_-ORvn314hFY_zKg4595HpDZrhMObhqbcAh_LIw60sTc4b_dPI/exec';
+function nxLoadConfig(){
+  return new Promise((resolve, reject) => {
+    const cached = (() => { try { return JSON.parse(localStorage.getItem('nx_cfg') || 'null'); } catch(e){ return null; } })();
+    let settled = false;
+    const cb = 'nxCfg' + Math.floor(Math.random() * 1e6);
+    const timer = setTimeout(() => { if(settled) return; settled = true; delete window[cb];
+      if(cached && cached.url) resolve(cached); else reject(new Error('Config load nahi hui (GAS timeout)')); }, 8000);
+    window[cb] = data => { if(settled) return; settled = true; clearTimeout(timer); delete window[cb];
+      if(data && data.url && data.key){ try{ localStorage.setItem('nx_cfg', JSON.stringify(data)); }catch(e){} resolve(data); }
+      else if(cached && cached.url) resolve(cached);
+      else reject(new Error('Config mein url/key nahi mili')); };
+    const s = document.createElement('script');
+    s.src = NX_CONFIG_URL + '?callback=' + cb + '&t=' + Date.now();
+    s.onerror = () => { if(settled) return; settled = true; clearTimeout(timer); delete window[cb];
+      if(cached && cached.url) resolve(cached); else reject(new Error('Config endpoint tak pahunch nahi paya')); };
+    document.head.appendChild(s);
+  });
+}
+
+// ---- Hindi name speech (dictionary first, letter-fallback only for unknown words) ----
+function toDevanagariFallback(word){
+  let s = String(word||'').toLowerCase();
+  const pairs = [['chh','छ'],['sh','श'],['ch','च'],['th','थ'],['dh','ध'],['ph','फ'],['bh','भ'],['gh','घ'],['kh','ख'],['jh','झ'],
+    ['aa','ा'],['ee','ी'],['ii','ी'],['oo','ू'],['uu','ू'],['ai','ै'],['au','ौ'],
+    ['a','_A_'],['b','ब'],['c','क'],['d','द'],['e','े'],['f','फ'],['g','ग'],['h','ह'],['i','ि'],['j','ज'],['k','क'],['l','ल'],
+    ['m','म'],['n','न'],['o','ो'],['p','प'],['q','क'],['r','र'],['s','स'],['t','त'],['u','ु'],['v','व'],['w','व'],['x','क्स'],['y','य'],['z','ज़']];
+  for(const [lat, dev] of pairs){ s = s.split(lat).join(dev); }
+  return s.split('_A_').join('').trim();
+}
+function speakName(name){
+  const map = window.NX_NAME_DEV || {};
+  return String(name||'').trim().split(/\s+/).map(w => {
+    if (/[ऀ-ॿ]/.test(w)) return w;
+    const key = w.toUpperCase().replace(/[^A-Z]/g,'');
+    return map[key] || toDevanagariFallback(w);
+  }).join(' ');
+}
+let _voices = [];
+function _loadVoices(){ try{ _voices = speechSynthesis.getVoices() || []; }catch(e){} }
+if('speechSynthesis' in window){ _loadVoices(); try{ speechSynthesis.onvoiceschanged = _loadVoices; }catch(e){} }
+function speak(text){
+  try{
+    if(!('speechSynthesis' in window) || !text) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text));
+    u.lang = 'hi-IN'; u.rate = 0.98;
+    if(!_voices.length) _loadVoices();
+    const hi = _voices.find(v => /hi[-_]IN/i.test(v.lang)) || _voices.find(v => /hindi/i.test(v.name||''));
+    if(hi) u.voice = hi;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+document.addEventListener('click', () => { try{ const w = new SpeechSynthesisUtterance(' '); w.volume = 0; speechSynthesis.speak(w); }catch(e){} });
+
+// ---- new engine bits (same maths as the kiosk shadow engine) ----
+const TEMPLATE = [[38.2946,51.6963],[73.5318,51.5014],[56.0252,71.7366],[41.5493,92.3655],[70.7299,92.2041]];
+function fivePts(landmarks){
+  const pts = landmarks.positions;
+  const mean = idx => { let x=0,y=0; idx.forEach(i=>{x+=pts[i].x;y+=pts[i].y;}); return [x/idx.length, y/idx.length]; };
+  return [ mean([36,37,38,39,40,41]), mean([42,43,44,45,46,47]), [pts[30].x,pts[30].y], [pts[48].x,pts[48].y], [pts[54].x,pts[54].y] ];
+}
+function similarity(src, dst){
+  let S=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]], T=[0,0,0,0];
+  for(let i=0;i<src.length;i++){
+    const x=src[i][0], y=src[i][1], u=dst[i][0], v=dst[i][1];
+    const rows=[[x,-y,1,0,u],[y,x,0,1,v]];
+    for(let ri=0;ri<2;ri++){ const r=rows[ri];
+      for(let a=0;a<4;a++){ for(let b=0;b<4;b++) S[a][b]+=r[a]*r[b]; T[a]+=r[a]*r[4]; } }
+  }
+  const M=S.map((row,i)=>row.concat([T[i]]));
+  for(let c=0;c<4;c++){
+    let p=c; for(let r=c+1;r<4;r++) if(Math.abs(M[r][c])>Math.abs(M[p][c])) p=r;
+    const tmp=M[c]; M[c]=M[p]; M[p]=tmp;
+    for(let r=0;r<4;r++){ if(r===c) continue; const f=M[r][c]/M[c][c];
+      for(let k=c;k<5;k++) M[r][k]-=f*M[c][k]; }
+  }
+  return [M[0][4]/M[0][0],M[1][4]/M[1][1],M[2][4]/M[2][2],M[3][4]/M[3][3]];
+}
+function decodeB64(b64){
+  const bin = atob(b64); const n = bin.length; const v = new Float32Array(n); let s = 0;
+  for(let i=0;i<n;i++){ let x = bin.charCodeAt(i); if(x>127) x-=256; v[i]=x; s+=x*x; }
+  s = Math.sqrt(s)||1; for(let i=0;i<n;i++) v[i]/=s; return v;
+}
+
+let sb=null, session=null, gallery=[], names={}, running=false;
+const video = $('video');
+const alignCanvas = document.createElement('canvas'); alignCanvas.width = 112; alignCanvas.height = 112;
+
+async function embed(fromEl, landmarks){
+  const t = similarity(fivePts(landmarks), TEMPLATE);
+  const ctx = alignCanvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(t[0], t[1], -t[1], t[0], t[2], t[3]);
+  ctx.drawImage(fromEl, 0, 0);
+  ctx.setTransform(1,0,0,1,0,0);
+  const d = ctx.getImageData(0,0,112,112).data;
+  const n = 112*112, buf = new Float32Array(3*n);
+  for(let i=0;i<n;i++){ buf[i]=(d[i*4]-127.5)/127.5; buf[n+i]=(d[i*4+1]-127.5)/127.5; buf[2*n+i]=(d[i*4+2]-127.5)/127.5; }
+  const out = await session.run({ 'input.1': new ort.Tensor('float32', buf, [1,3,112,112]) });
+  const e = out[Object.keys(out)[0]].data;
+  let norm=0; for(let i=0;i<e.length;i++) norm+=e[i]*e[i];
+  norm = Math.sqrt(norm)||1;
+  const v = new Float32Array(e.length);
+  for(let i=0;i<e.length;i++) v[i]=e[i]/norm;
+  return v;
+}
+
+function setResult(cls, big, mid, small){
+  camBox.className = 'cam ' + (cls||'');
+  $('result').className = 'result ' + (cls||'');
+  rBig.textContent = big || ''; rMid.textContent = mid || ''; rSmall.textContent = small || '';
+}
+
+let lastSpokenCode = '', lastSpokenAt = 0;
+async function loop(){
+  if(!running) return;
+  try{
+    const detOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 });
+    const t0 = performance.now();
+    const det = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks();
+    const t1 = performance.now();
+    $('stDet').textContent = Math.round(t1-t0);
+    if(!det || (det.detection.box.width / (video.videoWidth||1)) < 0.14){
+      setResult('', 'Camera ke saamne aaiye', 'Face paas se dikhna chahiye', '');
+      $('stSim').textContent = '–'; $('stEmb').textContent = '–';
+      setTimeout(loop, 120); return;
+    }
+    const v = await embed(video, det.landmarks);
+    const t2 = performance.now();
+    $('stEmb').textContent = Math.round(t2-t1);
+    let best=-2, second=-2, bestCode=null, secondCode=null;
+    for(const g of gallery){
+      let m=-2;
+      for(const gv of g.v){ let d=0; for(let i=0;i<gv.length;i++) d+=gv[i]*v[i]; if(d>m)m=d; }
+      if(m>best){ second=best; secondCode=bestCode; best=m; bestCode=g.code; }
+      else if(m>second){ second=m; secondCode=g.code; }
+    }
+    $('stSim').textContent = (best*100).toFixed(0) + '%';
+    const nm = names[bestCode] || bestCode;
+    if(best >= MATCH_THR){
+      setResult('ok', nm, bestCode + '  ·  score ' + (best*100).toFixed(0) + '%', 'Doosra sabse paas: ' + (names[secondCode]||secondCode||'–') + ' (' + (second*100).toFixed(0) + '%)');
+      const now = Date.now();
+      if(bestCode !== lastSpokenCode || now - lastSpokenAt > 4000){
+        lastSpokenCode = bestCode; lastSpokenAt = now;
+        speak(speakName(nm));
+      }
+    } else if(best >= DOUBT_THR){
+      setResult('doubt', 'Shayad: ' + nm, 'Score ' + (best*100).toFixed(0) + '% — pakka match nahi (' + (MATCH_THR*100) + '% chahiye)', 'Thoda seedha / roshni mein dekhiye');
+    } else {
+      setResult('no', 'Match nahi mila', 'Sabse paas: ' + nm + ' (' + (best*100).toFixed(0) + '%)', 'Ye vyakti enrolled nahi hai ya face saaf nahi dikh raha');
+    }
+  }catch(e){
+    $('err').textContent = 'Scan error: ' + (e && e.message || e);
+  }
+  setTimeout(loop, 250);
+}
+
+(async function init(){
+  try{
+    $('status').textContent = 'Config load ho rahi hai…';
+    const cfg = await nxLoadConfig();
+    sb = window.supabase.createClient(cfg.url, cfg.key);
+    $('status').textContent = 'Face models load ho rahe hain…';
+    const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
+    await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+    await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+    $('status').textContent = 'Naya engine load ho raha hai (13MB, sirf pehli baar slow)…';
+    ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
+    const resp = await fetch('face_embed_v2.onnx');
+    if(!resp.ok) throw new Error('face_embed_v2.onnx nahi mili (' + resp.status + ')');
+    session = await ort.InferenceSession.create(await resp.arrayBuffer(), { executionProviders:['wasm'], graphOptimizationLevel:'all' });
+    $('status').textContent = 'Enrolled faces load ho rahe hain…';
+    const res = await sb.from('employees').select('"Employee code",Name,Descriptor2').not('Descriptor2','is',null).ilike('Status','active');
+    if(res.error) throw new Error('Employees load fail: ' + res.error.message);
+    gallery = [];
+    (res.data||[]).forEach(row => {
+      try{
+        const arr = JSON.parse(row.Descriptor2);
+        if(Array.isArray(arr) && arr.length && typeof arr[0] === 'string'){
+          gallery.push({ code: row['Employee code'], v: arr.map(decodeB64) });
+          names[row['Employee code']] = row.Name || row['Employee code'];
+        }
+      }catch(e){}
+    });
+    $('stGal').textContent = gallery.length;
+    if(!gallery.length) throw new Error('Koi enrolled face nahi mila (Descriptor2 khali)');
+    $('status').textContent = 'Camera chalu ho raha hai…';
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    video.srcObject = stream;
+    await new Promise(r => { video.onloadedmetadata = r; });
+    $('status').textContent = 'Taiyar — face dikhaiye. (Test mode: kuch bhi save nahi hota)';
+    setResult('', 'Face dikhaiye', '', '');
+    running = true;
+    loop();
+  }catch(e){
+    $('err').textContent = 'Shuru nahi ho paya: ' + (e && e.message || e);
+    setResult('no', 'Error', String(e && e.message || e), '');
+  }
+})();
+</script>
+</body>
+</html>
