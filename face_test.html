@@ -5,178 +5,154 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Nexus Face Test</title>
 <link rel="icon" type="image/png" href="nexus-icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web"></script>
+<script>
+window.tailwind && (tailwind.config = {
+  theme: { extend: {
+    fontFamily: { sans: ['Inter','sans-serif'], mono: ['JetBrains Mono','monospace'] },
+    colors: { cyber: { dark:'#090D16', card:'#111827', accent:'#00F0FF' } },
+    animation: { 'scan-line':'scanLine 2.5s ease-in-out infinite' },
+    keyframes: { scanLine: { '0%, 100%':{ top:'6%', opacity:'0.2' }, '50%':{ top:'90%', opacity:'1' } } }
+  } }
+});
+</script>
 <style>
-  :root {
-    color-scheme: dark;
-    --bg:#070d1a; --card:#0e1627; --card2:#111b30; --line:#1c2a44; --txt:#e8eef8; --dim:#8294b2;
-    --ok:#22c55e; --no:#ef4444; --doubt:#f59e0b; --accent:#3b82f6;
-  }
-  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-  body {
-    background:
-      radial-gradient(1200px 500px at 50% -200px, rgba(59,130,246,.12), transparent 60%),
-      var(--bg);
-    color:var(--txt); font-family:'Inter',system-ui,-apple-system,sans-serif;
-    min-height:100vh; display:flex; flex-direction:column; align-items:center;
-  }
-  .shell { width:100%; max-width:520px; padding:18px 18px 34px; display:flex; flex-direction:column; gap:14px; }
-
-  /* ---------- top bar ---------- */
-  .top { display:flex; align-items:center; gap:12px; padding:2px 2px 0; }
-  .top img { height:36px; width:auto; }
-  .top .tt { flex:1; }
-  .top .t1 { font-size:16px; font-weight:700; letter-spacing:-.01em; }
-  .top .t2 { font-size:11.5px; color:var(--dim); margin-top:1px; }
-  .pill {
-    font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
-    color:#fbbf24; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.35);
-    padding:5px 10px; border-radius:999px; white-space:nowrap;
-  }
-  .note { font-size:11.5px; color:var(--dim); text-align:center; margin-top:-6px; }
-  .note b { color:#fbbf24; font-weight:600; }
-
-  /* ---------- camera ---------- */
-  .cam {
-    position:relative; width:100%; aspect-ratio:4/3; background:#000;
-    border-radius:20px; overflow:hidden; border:1.5px solid var(--line);
-    box-shadow:0 18px 50px -18px rgba(0,0,0,.75);
-    transition:border-color .25s, box-shadow .25s;
-  }
-  .cam.ok    { border-color:var(--ok);    box-shadow:0 0 0 3px rgba(34,197,94,.14), 0 18px 50px -18px rgba(0,0,0,.75); }
-  .cam.no    { border-color:var(--no);    box-shadow:0 0 0 3px rgba(239,68,68,.12), 0 18px 50px -18px rgba(0,0,0,.75); }
-  .cam.doubt { border-color:var(--doubt); box-shadow:0 0 0 3px rgba(245,158,11,.14), 0 18px 50px -18px rgba(0,0,0,.75); }
-  video { width:100%; height:100%; object-fit:cover; }
+  .no-scrollbar::-webkit-scrollbar { display:none; }
+  .no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
+  .glass-panel { background:rgba(17,24,39,.75); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,.08); }
   video.mirror { transform:scaleX(-1); }
-
-  /* reticle corners */
-  .ret { position:absolute; inset:0; pointer-events:none; }
-  .ret i {
-    position:absolute; width:34px; height:34px; border:3px solid rgba(255,255,255,.55); border-radius:8px;
-    transition:border-color .25s;
-  }
-  .ret i:nth-child(1){ top:16px; left:16px; border-right:none; border-bottom:none; border-top-left-radius:14px; }
-  .ret i:nth-child(2){ top:16px; right:16px; border-left:none; border-bottom:none; border-top-right-radius:14px; }
-  .ret i:nth-child(3){ bottom:16px; left:16px; border-right:none; border-top:none; border-bottom-left-radius:14px; }
-  .ret i:nth-child(4){ bottom:16px; right:16px; border-left:none; border-top:none; border-bottom-right-radius:14px; }
-  .cam.ok .ret i { border-color:rgba(34,197,94,.9); }
-  .cam.no .ret i { border-color:rgba(239,68,68,.85); }
-  .cam.doubt .ret i { border-color:rgba(245,158,11,.9); }
-
-  /* scan line */
-  .scanline {
-    position:absolute; left:8%; right:8%; top:12%; height:2px; border-radius:2px;
-    background:linear-gradient(90deg, transparent, rgba(99,169,255,.85), transparent);
-    animation:scan 2.6s ease-in-out infinite; pointer-events:none;
-  }
-  @keyframes scan { 0%,100%{ top:14%; opacity:.25 } 50%{ top:82%; opacity:.9 } }
-  .cam.ok .scanline, .cam.no .scanline { display:none; }
-
-  .flip {
-    position:absolute; right:12px; bottom:12px; z-index:5;
-    width:46px; height:46px; border-radius:50%;
-    background:rgba(10,16,30,.72); backdrop-filter:blur(6px);
-    border:1px solid rgba(255,255,255,.18); color:#fff;
-    display:flex; align-items:center; justify-content:center; cursor:pointer;
-  }
-  .flip:active { transform:scale(.93); }
-  .flip svg { width:22px; height:22px; }
-
-  /* ---------- result ---------- */
-  .result {
-    position:relative; border-radius:18px; padding:20px 18px 18px;
-    background:linear-gradient(180deg, var(--card2), var(--card));
-    border:1px solid var(--line); overflow:hidden;
-    display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;
-    min-height:140px; justify-content:center; transition:border-color .25s;
-  }
-  .result::before {
-    content:''; position:absolute; left:0; top:0; bottom:0; width:4px; border-radius:4px;
-    background:var(--line); transition:background .25s;
-  }
-  .result.ok::before { background:var(--ok); } .result.ok { border-color:rgba(34,197,94,.4); }
-  .result.no::before { background:var(--no); } .result.no { border-color:rgba(239,68,68,.35); }
-  .result.doubt::before { background:var(--doubt); } .result.doubt { border-color:rgba(245,158,11,.4); }
-  .r-big { font-size:25px; font-weight:800; letter-spacing:-.02em; line-height:1.2; }
-  .result.ok .r-big { color:#4ade80; } .result.no .r-big { color:#f87171; } .result.doubt .r-big { color:#fbbf24; }
-  .r-mid { font-size:13.5px; color:var(--txt); opacity:.9; }
-  .r-small { font-size:12px; color:var(--dim); }
-  .chip {
-    display:inline-block; font-size:11px; font-weight:600; letter-spacing:.05em;
-    background:rgba(59,130,246,.14); color:#93c5fd; border:1px solid rgba(59,130,246,.3);
-    border-radius:7px; padding:3px 9px; margin-top:2px;
-  }
-
-  /* score meter */
-  .meter { width:100%; max-width:300px; margin-top:10px; }
-  .meter .bar { height:7px; border-radius:99px; background:#16203a; overflow:hidden; position:relative; }
-  .meter .fill { height:100%; width:0%; border-radius:99px; background:var(--accent); transition:width .35s ease, background .25s; }
-  .result.ok .fill { background:var(--ok); } .result.no .fill { background:var(--no); } .result.doubt .fill { background:var(--doubt); }
-  .meter .lbls { display:flex; justify-content:space-between; font-size:10px; color:var(--dim); margin-top:5px; }
-
-  /* ---------- stats ---------- */
-  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
-  .stat {
-    background:var(--card); border:1px solid var(--line); border-radius:14px;
-    padding:11px 6px 9px; text-align:center;
-  }
-  .stat .v { font-size:17px; font-weight:700; letter-spacing:-.01em; }
-  .stat .v small { font-size:10px; font-weight:600; color:var(--dim); }
-  .stat .k { font-size:9.8px; color:var(--dim); margin-top:3px; font-weight:500; letter-spacing:.02em; }
-
-  .status { font-size:12px; color:var(--dim); text-align:center; min-height:16px; }
-  .err { color:#fca5a5; font-size:12.5px; text-align:center; white-space:pre-wrap; }
-
-  /* loading shimmer on big text */
-  .wait { opacity:.55; animation:pulse 1.4s ease-in-out infinite; }
-  @keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:.8} }
 </style>
 </head>
-<body>
-<div class="shell">
-  <div class="top">
-    <img src="nexus-logo.png" alt="" onerror="this.style.display='none'">
-    <div class="tt">
-      <div class="t1">Face Engine Tester</div>
-      <div class="t2">Nexus &middot; Naya engine v2 &middot; sirf jaanch ke liye</div>
-    </div>
-    <div class="pill">Test Mode</div>
-  </div>
-  <div class="note">Is page se <b>koi punch nahi lagta, kuch save nahi hota</b> &mdash; befikar hoke test karo</div>
+<body class="bg-cyber-dark text-white font-sans antialiased flex flex-col min-h-[100dvh] h-[100dvh] overflow-hidden">
 
-  <div class="cam" id="cam">
-    <video id="video" class="mirror" autoplay muted playsinline></video>
-    <div class="ret"><i></i><i></i><i></i><i></i></div>
-    <div class="scanline" id="scanline"></div>
-    <button class="flip" id="flipBtn" type="button" title="Camera badlein" aria-label="Camera badlein">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 8h4l2-3h6l2 3h4v11H3z" opacity=".45"/>
-        <path d="M16.5 12.5a4.5 4.5 0 0 1-7.9 2.9M7.5 12.5a4.5 4.5 0 0 1 7.9-2.9"/>
-        <path d="M16.6 8.8l-.1 2.2-2.2-.1M7.4 16.2l.1-2.2 2.2.1"/>
-      </svg>
+<!-- safelist for runtime color classes -->
+<div class="hidden border-cyan-400 border-emerald-400 border-rose-400 border-amber-400 text-emerald-400 text-rose-400 text-amber-400 text-cyan-400 bg-emerald-500/20 bg-amber-500/20 bg-cyan-500/20"></div>
+
+<div class="relative w-full max-w-md mx-auto h-full bg-cyber-dark flex flex-col justify-between overflow-hidden">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 w-[92%] max-w-[380px] glass-panel rounded-2xl p-3.5 shadow-lg border-l-4 border-cyan-400 transform -translate-y-32 opacity-0 transition-all duration-300 z-50 flex items-center gap-3">
+    <div id="toast-icon" class="w-8 h-8 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0"><i class="ph-bold ph-info text-lg"></i></div>
+    <div class="flex-1 min-w-0">
+      <p id="toast-title" class="text-xs font-semibold text-white truncate">Taiyari…</p>
+      <p id="toast-desc" class="text-[11px] text-slate-400 truncate"></p>
+    </div>
+  </div>
+
+  <main class="flex-1 overflow-y-auto no-scrollbar relative flex flex-col pt-3">
+
+    <!-- ============ VIEW: SCANNER ============ -->
+    <section id="view-scanner" class="flex-1 flex flex-col px-5 pt-2 pb-4">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+            Nexus <span class="text-cyan-400">Face Test</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-mono">NAYA ENGINE v2 &middot; 512D &middot; TEST MODE</p>
+        </div>
+        <button onclick="flipCamera()" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-slate-700/50 transition active:scale-95" title="Camera badlein">
+          <i class="ph-bold ph-camera-rotate text-lg"></i>
+        </button>
+      </div>
+
+      <div class="relative flex-1 min-h-[360px] rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-inner flex items-center justify-center">
+        <video id="video" autoplay playsinline muted class="mirror absolute inset-0 w-full h-full object-cover"></video>
+        <canvas id="overlay-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+        <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,rgba(9,13,22,0.85)_100%)] pointer-events-none"></div>
+
+        <!-- Reticle -->
+        <div class="relative w-60 h-72 rounded-[48px] border border-cyan-400/30 flex items-center justify-center pointer-events-none z-10">
+          <div class="absolute -top-1 -left-1 w-8 h-8 border-t-4 border-l-4 border-cyan-400 rounded-tl-2xl transition-colors duration-300 ret-c"></div>
+          <div class="absolute -top-1 -right-1 w-8 h-8 border-t-4 border-r-4 border-cyan-400 rounded-tr-2xl transition-colors duration-300 ret-c"></div>
+          <div class="absolute -bottom-1 -left-1 w-8 h-8 border-b-4 border-l-4 border-cyan-400 rounded-bl-2xl transition-colors duration-300 ret-c"></div>
+          <div class="absolute -bottom-1 -right-1 w-8 h-8 border-b-4 border-r-4 border-cyan-400 rounded-br-2xl transition-colors duration-300 ret-c"></div>
+          <div id="laser-line" class="absolute left-2 right-2 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_15px_#00F0FF] animate-scan-line"></div>
+        </div>
+
+        <!-- Top pills -->
+        <div class="absolute top-3 left-3 right-3 flex justify-between items-center pointer-events-none z-20">
+          <span id="eng-badge" class="px-2.5 py-1 rounded-full glass-panel text-[10px] font-mono text-amber-300 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> ENGINE LOAD HO RAHA HAI…
+          </span>
+          <span class="px-2.5 py-1 rounded-full glass-panel text-[10px] font-mono text-slate-300">512D VECTOR</span>
+        </div>
+
+        <!-- Bottom HUD -->
+        <div class="absolute bottom-3 left-3 right-3 glass-panel rounded-2xl p-3 flex items-center justify-between z-20">
+          <div class="min-w-0 pr-2">
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Result</p>
+            <p id="scan-status-text" class="text-sm font-bold text-white truncate">Taiyari ho rahi hai…</p>
+            <p id="scan-sub-text" class="text-[10px] text-slate-400 truncate"></p>
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Score</p>
+            <p id="confidence-score" class="text-sm font-mono font-bold text-cyan-400">--%</p>
+            <p class="text-[9px] text-slate-500 font-mono">pass &ge; 50%</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stat chips -->
+      <div class="mt-4 grid grid-cols-4 gap-2.5">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
+          <p id="stGal" class="text-base font-bold font-mono">&ndash;</p><p class="text-[9.5px] text-slate-400 mt-0.5">Enrolled</p>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
+          <p class="text-base font-bold font-mono"><span id="stDet">&ndash;</span><span class="text-[9px] text-slate-500">ms</span></p><p class="text-[9.5px] text-slate-400 mt-0.5">Detect</p>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
+          <p class="text-base font-bold font-mono"><span id="stEmb">&ndash;</span><span class="text-[9px] text-slate-500">ms</span></p><p class="text-[9.5px] text-slate-400 mt-0.5">Engine</p>
+        </div>
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-2.5 text-center">
+          <p id="stSim" class="text-base font-bold font-mono">&ndash;</p><p class="text-[9.5px] text-slate-400 mt-0.5">Score</p>
+        </div>
+      </div>
+      <p class="text-[10.5px] text-slate-500 text-center mt-2.5"><i class="ph-bold ph-shield-check text-emerald-400"></i> Test mode &mdash; koi punch nahi lagta, kuch bhi save nahi hota</p>
+    </section>
+
+    <!-- ============ VIEW: ENROLLED ============ -->
+    <section id="view-enrolled" class="hidden flex-1 flex-col px-5 pt-2 pb-4">
+      <div class="mb-4">
+        <h2 class="text-lg font-bold">Enrolled Log</h2>
+        <p id="enr-count" class="text-xs text-slate-400">&ndash;</p>
+      </div>
+      <div class="relative mb-4">
+        <i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+        <input type="text" id="enr-search" onkeyup="renderEnrolled()" placeholder="Naam ya code dhundo…" class="w-full bg-slate-900/90 border border-slate-800 rounded-xl py-2.5 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition">
+      </div>
+      <div id="enr-list" class="space-y-2 overflow-y-auto no-scrollbar pb-4"></div>
+    </section>
+
+    <!-- ============ VIEW: ACTIVITY (session-only) ============ -->
+    <section id="view-activity" class="hidden flex-1 flex-col px-5 pt-2 pb-4">
+      <div class="mb-4">
+        <h2 class="text-lg font-bold">Scan Activity</h2>
+        <p class="text-xs text-slate-400">Sirf is screen ka record &mdash; page band hote hi gayab, kahin save nahi hota</p>
+      </div>
+      <div id="logs-list" class="space-y-2.5 overflow-y-auto no-scrollbar pb-4">
+        <div class="text-center py-10 px-4 bg-slate-900/50 border border-dashed border-slate-800 rounded-2xl">
+          <i class="ph-duotone ph-scan text-4xl text-slate-600 mb-2"></i>
+          <p class="text-xs text-slate-400">Abhi koi scan nahi hua.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Nav -->
+  <nav class="glass-panel border-t border-slate-800/80 px-6 py-3 pb-5 flex items-center justify-around z-40">
+    <button onclick="switchTab('scanner')" id="nav-scanner" class="flex flex-col items-center gap-1 text-cyan-400 transition">
+      <i class="ph-fill ph-scan text-xl"></i><span class="text-[10px] font-semibold">Scanner</span>
     </button>
-  </div>
-
-  <div class="result" id="result">
-    <div class="r-big wait" id="rBig">Taiyari ho rahi hai&hellip;</div>
-    <div class="r-mid" id="rMid"></div>
-    <div class="r-small" id="rSmall"></div>
-    <div class="meter">
-      <div class="bar"><div class="fill" id="scoreFill"></div></div>
-      <div class="lbls"><span>0%</span><span id="thrLbl">pass &ge; 50%</span><span>100%</span></div>
-    </div>
-  </div>
-
-  <div class="stats">
-    <div class="stat"><div class="v" id="stGal">&ndash;</div><div class="k">Log enrolled</div></div>
-    <div class="stat"><div class="v" id="stDet">&ndash;<small> ms</small></div><div class="k">Face detect</div></div>
-    <div class="stat"><div class="v" id="stEmb">&ndash;<small> ms</small></div><div class="k">Engine match</div></div>
-    <div class="stat"><div class="v" id="stSim">&ndash;</div><div class="k">Match score</div></div>
-  </div>
-
-  <div class="status" id="status">&nbsp;</div>
-  <div class="err" id="err"></div>
+    <button onclick="switchTab('enrolled')" id="nav-enrolled" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition">
+      <i class="ph ph-users text-xl"></i><span class="text-[10px] font-medium">Enrolled</span>
+    </button>
+    <button onclick="switchTab('activity')" id="nav-activity" class="flex flex-col items-center gap-1 text-slate-400 hover:text-slate-200 transition">
+      <i class="ph ph-pulse text-xl"></i><span class="text-[10px] font-medium">Activity</span>
+    </button>
+  </nav>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -186,12 +162,10 @@
 <script>
 // ================= TEST-ONLY PAGE =================
 // Reads: config (GAS), employees (code, Name, Descriptor2). Writes: NOTHING.
-const MATCH_THR = 0.50;   // isse upar = pakka match (offline test: apna banda >=0.67, galat banda <=0.46)
+const MATCH_THR = 0.50;   // pakka match (offline test: apna banda >=0.67, galat banda <=0.46)
 const DOUBT_THR = 0.42;   // beech ka = "shayad" zone, naam nahi bolte
 
 const $ = id => document.getElementById(id);
-const camBox = $('cam'), rBig = $('rBig'), rMid = $('rMid'), rSmall = $('rSmall');
-$('thrLbl').textContent = 'pass ≥ ' + Math.round(MATCH_THR*100) + '%';
 
 const NX_CONFIG_URL = 'https://script.google.com/macros/s/AKfycbyLyxuzYzGZ1odibF_-ORvn314hFY_zKg4595HpDZrhMObhqbcAh_LIw60sTc4b_dPI/exec';
 function nxLoadConfig(){
@@ -200,7 +174,7 @@ function nxLoadConfig(){
     let settled = false;
     const cb = 'nxCfg' + Math.floor(Math.random() * 1e6);
     const timer = setTimeout(() => { if(settled) return; settled = true; delete window[cb];
-      if(cached && cached.url) resolve(cached); else reject(new Error('Config load nahi hui (GAS timeout)')); }, 8000);
+      if(cached && cached.url) resolve(cached); else reject(new Error('Config load nahi hui (timeout)')); }, 8000);
     window[cb] = data => { if(settled) return; settled = true; clearTimeout(timer); delete window[cb];
       if(data && data.url && data.key){ try{ localStorage.setItem('nx_cfg', JSON.stringify(data)); }catch(e){} resolve(data); }
       else if(cached && cached.url) resolve(cached);
@@ -213,7 +187,7 @@ function nxLoadConfig(){
   });
 }
 
-// ---- Hindi name speech (dictionary first, letter-fallback only for unknown words) ----
+// ---- Hindi name speech (dictionary first) ----
 function toDevanagariFallback(word){
   let s = String(word||'').toLowerCase();
   const pairs = [['chh','छ'],['sh','श'],['ch','च'],['th','थ'],['dh','ध'],['ph','फ'],['bh','भ'],['gh','घ'],['kh','ख'],['jh','झ'],
@@ -248,7 +222,7 @@ function speak(text){
 }
 document.addEventListener('click', () => { try{ const w = new SpeechSynthesisUtterance(' '); w.volume = 0; speechSynthesis.speak(w); }catch(e){} });
 
-// ---- new engine bits (same maths as the kiosk shadow engine) ----
+// ---- engine maths (same as kiosk shadow engine) ----
 const TEMPLATE = [[38.2946,51.6963],[73.5318,51.5014],[56.0252,71.7366],[41.5493,92.3655],[70.7299,92.2041]];
 function fivePts(landmarks){
   const pts = landmarks.positions;
@@ -282,7 +256,7 @@ let sb=null, session=null, gallery=[], names={}, running=false;
 const video = $('video');
 const alignCanvas = document.createElement('canvas'); alignCanvas.width = 112; alignCanvas.height = 112;
 
-// ---- camera: front/back toggle ----
+// ---- camera: front/back ----
 let facing = localStorage.getItem('ft_cam') || 'user';
 let mediaStream = null;
 async function startCamera(){
@@ -292,21 +266,20 @@ async function startCamera(){
     audio: false
   });
   video.srcObject = mediaStream;
-  video.classList.toggle('mirror', facing !== 'env');   // back camera is never mirrored
+  video.classList.toggle('mirror', facing !== 'env');
   await new Promise(r => { video.onloadedmetadata = r; });
 }
-$('flipBtn').addEventListener('click', async () => {
+async function flipCamera(){
   facing = facing === 'env' ? 'user' : 'env';
   try{ localStorage.setItem('ft_cam', facing); }catch(e){}
-  $('status').textContent = 'Camera badla ja raha hai…';
-  try{ await startCamera(); $('status').textContent = (facing === 'env' ? 'Back' : 'Front') + ' camera chalu — face dikhaiye'; }
+  try{ await startCamera(); showToast('Camera badla', (facing==='env'?'Back':'Front') + ' camera chalu', 'success'); }
   catch(e){
     facing = facing === 'env' ? 'user' : 'env';
     try{ localStorage.setItem('ft_cam', facing); }catch(err){}
     try{ await startCamera(); }catch(err){}
-    $('status').textContent = 'Doosra camera nahi mil paya — wahi wala chalu hai';
+    showToast('Doosra camera nahi mila', 'Wahi wala camera chalu hai', 'warning');
   }
-});
+}
 
 async function embed(fromEl, landmarks){
   const t = similarity(fivePts(landmarks), TEMPLATE);
@@ -326,18 +299,126 @@ async function embed(fromEl, landmarks){
   return v;
 }
 
-function setResult(cls, big, mid, small, score){
-  camBox.className = 'cam ' + (cls||'');
-  $('result').className = 'result ' + (cls||'');
-  rBig.classList.remove('wait');
-  rBig.textContent = big || ''; rSmall.textContent = small || '';
-  rMid.innerHTML = '';
-  if (mid && mid.chip){ const c = document.createElement('span'); c.className='chip'; c.textContent = mid.chip; rMid.appendChild(c); }
-  if (mid && mid.text){ const s = document.createElement('div'); s.textContent = mid.text; s.style.marginTop='4px'; rMid.appendChild(s); }
-  $('scoreFill').style.width = (score != null ? Math.max(0, Math.min(100, score*100)) : 0) + '%';
+// ---- UI helpers ----
+function setState(color, big, sub, score){
+  // color: 'cyan' | 'emerald' | 'rose' | 'amber'
+  document.querySelectorAll('.ret-c').forEach(el => {
+    el.classList.remove('border-cyan-400','border-emerald-400','border-rose-400','border-amber-400');
+    el.classList.add('border-' + color + '-400');
+  });
+  const st = $('scan-status-text'), cs = $('confidence-score');
+  st.textContent = big || '';
+  $('scan-sub-text').textContent = sub || '';
+  st.className = 'text-sm font-bold truncate text-' + (color==='cyan' ? 'white' : color + '-400');
+  cs.textContent = (score != null) ? (score*100).toFixed(0) + '%' : '--%';
+  cs.className = 'text-sm font-mono font-bold text-' + color + '-400';
+  $('laser-line').style.display = (color === 'cyan') ? '' : 'none';
 }
 
-let lastSpokenCode = '', lastSpokenAt = 0;
+// 68-landmark dots overlay
+function drawOverlay(det){
+  const canvas = $('overlay-canvas');
+  const w = video.clientWidth, h = video.clientHeight;
+  if(!w || !h){ return; }
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  if(!det) return;
+  // video is object-cover: compute scale+offset from videoWidth to client box
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if(!vw || !vh) return;
+  const s = Math.max(w/vw, h/vh);
+  const ox = (w - vw*s)/2, oy = (h - vh*s)/2;
+  const mirrored = video.classList.contains('mirror');
+  ctx.save();
+  if(mirrored){ ctx.translate(w,0); ctx.scale(-1,1); }
+  ctx.fillStyle = '#00F0FF';
+  det.landmarks.positions.forEach(pt => {
+    ctx.beginPath();
+    ctx.arc(pt.x*s+ox, pt.y*s+oy, 1.8, 0, 2*Math.PI);
+    ctx.fill();
+  });
+  const b = det.detection.box;
+  ctx.strokeStyle = 'rgba(0,240,255,0.5)'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(b.x*s+ox, b.y*s+oy, b.width*s, b.height*s);
+  ctx.restore();
+}
+
+// ---- session-only activity log (memory only, never saved) ----
+const logs = [];
+function addLog(name, code, scorePct, ok){
+  logs.unshift({ name, code, scorePct, ok, time: new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) });
+  if(logs.length > 60) logs.pop();
+  renderLogs();
+}
+function renderLogs(){
+  const list = $('logs-list');
+  if(!logs.length) return;
+  list.innerHTML = logs.map(l => `
+    <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl ${l.ok ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'} flex items-center justify-center">
+          <i class="ph-bold ${l.ok ? 'ph-check-circle' : 'ph-x-circle'} text-lg"></i>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-white">${l.name}</p>
+          <p class="text-[10px] text-slate-400 font-mono">${l.code || ''} &middot; ${l.time}</p>
+        </div>
+      </div>
+      <span class="text-xs font-mono font-bold ${l.ok ? 'text-emerald-400' : 'text-rose-400'}">${l.scorePct}%</span>
+    </div>`).join('');
+}
+
+function renderEnrolled(){
+  const q = ($('enr-search').value || '').toLowerCase();
+  const items = gallery
+    .map(g => ({ code: g.code, name: names[g.code] || g.code, n: g.v.length }))
+    .filter(x => !q || x.name.toLowerCase().includes(q) || x.code.toLowerCase().includes(q))
+    .sort((a,b) => a.code < b.code ? -1 : 1);
+  $('enr-count').textContent = gallery.length + ' log naye engine mein enrolled hain';
+  $('enr-list').innerHTML = items.map(x => `
+    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center justify-center font-bold text-sm">${(x.name||'?').trim().charAt(0)}</div>
+        <div>
+          <p class="text-xs font-semibold text-white">${x.name}</p>
+          <p class="text-[10px] font-mono text-slate-400">${x.code} &middot; ${x.n} sample</p>
+        </div>
+      </div>
+      <i class="ph-bold ph-fingerprint text-slate-600"></i>
+    </div>`).join('') || '<p class="text-xs text-slate-500 text-center py-6">Kuch nahi mila</p>';
+}
+
+function switchTab(tab){
+  ['scanner','enrolled','activity'].forEach(t => {
+    const v = $('view-' + t), b = $('nav-' + t);
+    v.classList.add('hidden'); v.classList.remove('flex');
+    b.classList.remove('text-cyan-400'); b.classList.add('text-slate-400');
+  });
+  const v = $('view-' + tab);
+  v.classList.remove('hidden'); v.classList.add('flex');
+  const b = $('nav-' + tab);
+  b.classList.remove('text-slate-400'); b.classList.add('text-cyan-400');
+  if(tab === 'enrolled') renderEnrolled();
+}
+
+let toastTimeout;
+function showToast(title, desc, type){
+  const toast = $('toast'), iconBox = $('toast-icon');
+  $('toast-title').textContent = title; $('toast-desc').textContent = desc || '';
+  toast.classList.remove('border-cyan-400','border-emerald-400','border-amber-400');
+  iconBox.className = 'w-8 h-8 rounded-full flex items-center justify-center shrink-0 ';
+  if(type === 'success'){ toast.classList.add('border-emerald-400'); iconBox.classList.add('bg-emerald-500/20','text-emerald-400'); iconBox.innerHTML = '<i class="ph-bold ph-check text-lg"></i>'; }
+  else if(type === 'warning'){ toast.classList.add('border-amber-400'); iconBox.classList.add('bg-amber-500/20','text-amber-400'); iconBox.innerHTML = '<i class="ph-bold ph-warning text-lg"></i>'; }
+  else { toast.classList.add('border-cyan-400'); iconBox.classList.add('bg-cyan-500/20','text-cyan-400'); iconBox.innerHTML = '<i class="ph-bold ph-info text-lg"></i>'; }
+  toast.classList.remove('-translate-y-32','opacity-0');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => toast.classList.add('-translate-y-32','opacity-0'), 3000);
+}
+function setEngBadge(html){ $('eng-badge').innerHTML = html; }
+
+// ---- scan loop ----
+let lastSpokenCode = '', lastSpokenAt = 0, lastNoLogAt = 0;
 async function loop(){
   if(!running) return;
   try{
@@ -345,15 +426,16 @@ async function loop(){
     const t0 = performance.now();
     const det = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks();
     const t1 = performance.now();
-    $('stDet').innerHTML = Math.round(t1-t0) + '<small> ms</small>';
+    $('stDet').textContent = Math.round(t1-t0);
+    drawOverlay(det);
     if(!det || (det.detection.box.width / (video.videoWidth||1)) < 0.14){
-      setResult('', 'Camera ke saamne aaiye', { text: 'Face paas se, seedha dikhna chahiye' }, '', 0);
-      $('stSim').textContent = '–'; $('stEmb').innerHTML = '–<small> ms</small>';
+      setState('cyan', 'Face dhundh rahe hain…', 'Camera ke saamne, paas se dekhiye', null);
+      $('stSim').textContent = '–'; $('stEmb').textContent = '–';
       setTimeout(loop, 120); return;
     }
     const v = await embed(video, det.landmarks);
     const t2 = performance.now();
-    $('stEmb').innerHTML = Math.round(t2-t1) + '<small> ms</small>';
+    $('stEmb').textContent = Math.round(t2-t1);
     let best=-2, second=-2, bestCode=null, secondCode=null;
     for(const g of gallery){
       let m=-2;
@@ -363,45 +445,41 @@ async function loop(){
     }
     $('stSim').textContent = (best*100).toFixed(0) + '%';
     const nm = names[bestCode] || bestCode;
+    const now = Date.now();
     if(best >= MATCH_THR){
-      setResult('ok', nm,
-        { chip: bestCode + '  ·  ' + (best*100).toFixed(0) + '%' },
-        'Doosra sabse paas: ' + (names[secondCode]||secondCode||'–') + ' (' + (second*100).toFixed(0) + '%)', best);
-      const now = Date.now();
+      setState('emerald', nm, bestCode + ' · doosra paas: ' + (names[secondCode]||'–') + ' (' + (second*100).toFixed(0) + '%)', best);
       if(bestCode !== lastSpokenCode || now - lastSpokenAt > 4000){
         lastSpokenCode = bestCode; lastSpokenAt = now;
         speak(speakName(nm));
+        addLog(nm, bestCode, (best*100).toFixed(0), true);
       }
     } else if(best >= DOUBT_THR){
-      setResult('doubt', 'Shayad: ' + nm,
-        { text: 'Score ' + (best*100).toFixed(0) + '% — pakka match nahi (' + Math.round(MATCH_THR*100) + '% chahiye)' },
-        'Thoda seedha / roshni mein dekhiye', best);
+      setState('amber', 'Shayad: ' + nm, 'Pakka match nahi — seedha / roshni mein dekhiye', best);
     } else {
-      setResult('no', 'Match nahi mila',
-        { text: 'Sabse paas: ' + nm + ' (' + (best*100).toFixed(0) + '%)' },
-        'Ye vyakti enrolled nahi hai ya face saaf nahi dikh raha', best);
+      setState('rose', 'Match nahi mila', 'Sabse paas: ' + nm + ' (' + (best*100).toFixed(0) + '%)', best);
+      if(now - lastNoLogAt > 6000){ lastNoLogAt = now; addLog('Match nahi mila', 'paas: ' + (nm||''), (best*100).toFixed(0), false); }
     }
   }catch(e){
-    $('err').textContent = 'Scan error: ' + (e && e.message || e);
+    console.warn('scan skip:', e && e.message);
   }
   setTimeout(loop, 250);
 }
 
 (async function init(){
   try{
-    $('status').textContent = 'Config load ho rahi hai…';
+    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> CONFIG LOAD…');
     const cfg = await nxLoadConfig();
     sb = window.supabase.createClient(cfg.url, cfg.key);
-    $('status').textContent = 'Face models load ho rahe hain…';
+    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> FACE MODELS…');
     const MODEL_URL = 'https://justadudewhohacks.github.io/face-api.js/models';
     await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
     await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-    $('status').textContent = 'Naya engine load ho raha hai (13MB, sirf pehli baar slow)…';
+    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> ENGINE v2 (13MB)…');
     ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
     const resp = await fetch('face_embed_v2.onnx');
     if(!resp.ok) throw new Error('face_embed_v2.onnx nahi mili (' + resp.status + ')');
     session = await ort.InferenceSession.create(await resp.arrayBuffer(), { executionProviders:['wasm'], graphOptimizationLevel:'all' });
-    $('status').textContent = 'Enrolled faces load ho rahe hain…';
+    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span> ENROLLED FACES…');
     const res = await sb.from('employees').select('"Employee code",Name,Descriptor2').not('Descriptor2','is',null).ilike('Status','active');
     if(res.error) throw new Error('Employees load fail: ' + res.error.message);
     gallery = [];
@@ -415,16 +493,17 @@ async function loop(){
       }catch(e){}
     });
     $('stGal').textContent = gallery.length;
-    if(!gallery.length) throw new Error('Koi enrolled face nahi mila (Descriptor2 khali)');
-    $('status').textContent = 'Camera chalu ho raha hai…';
+    if(!gallery.length) throw new Error('Koi enrolled face nahi mila');
     await startCamera();
-    $('status').textContent = 'Taiyar — face dikhaiye · Test mode: kuch save nahi hota';
-    setResult('', 'Face dikhaiye', null, '', 0);
+    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> ENGINE READY &middot; LIVE');
+    setState('cyan', 'Face dikhaiye', 'Scanner taiyar hai', null);
+    showToast('Engine taiyar', gallery.length + ' log enrolled — face dikhaiye', 'success');
     running = true;
     loop();
   }catch(e){
-    $('err').textContent = 'Shuru nahi ho paya: ' + (e && e.message || e);
-    setResult('no', 'Error', { text: String(e && e.message || e) }, '', 0);
+    setEngBadge('<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> ERROR');
+    setState('rose', 'Shuru nahi ho paya', String(e && e.message || e), null);
+    showToast('Error', String(e && e.message || e), 'warning');
   }
 })();
 </script>
