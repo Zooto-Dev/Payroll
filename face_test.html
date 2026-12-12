@@ -78,11 +78,11 @@ window.tailwind && (tailwind.config = {
   <div id="popup" class="hiddenx absolute inset-0 z-50 bg-black/60 backdrop-blur-[6px] flex items-center justify-center p-7">
     <div class="card w-full max-w-[330px] glass-panel rounded-[30px] px-6 pt-8 pb-7 text-center relative overflow-hidden">
       <div id="pop-glow" class="absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-emerald-500/25 blur-3xl pointer-events-none"></div>
-      <div id="pop-iconwrap" class="relative mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-4 ring-pulse bg-emerald-500/15">
-        <svg id="pop-mark" class="mark-svg w-14 h-14" viewBox="0 0 52 52" fill="none">
-          <circle cx="26" cy="26" r="24" stroke="#10B981" stroke-width="3"/>
-          <path d="M14 27 L22 35 L38 18" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+      <div id="pop-photowrap" class="relative mx-auto w-28 h-28 mb-4 ring-pulse rounded-[26px]">
+        <img id="pop-photo" alt="" class="w-28 h-28 rounded-[26px] object-cover border-2 border-emerald-400/80 bg-slate-800">
+        <div id="pop-badge" class="absolute -bottom-2.5 -right-2.5 w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center border-4 border-[#0d1321] shadow-lg">
+          <i class="ph-bold ph-check text-lg"></i>
+        </div>
       </div>
       <p id="pop-name" class="relative text-2xl font-extrabold tracking-tight leading-tight"></p>
       <p id="pop-code" class="relative text-[12px] font-mono text-slate-400 mt-1.5"></p>
@@ -278,25 +278,35 @@ function drawOverlay(det){
   ctx.restore();
 }
 
+// ---- captured face photo for the popup ----
+function captureFace(det){
+  try{
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if(!vw || !vh) return '';
+    const b = det.detection.box;
+    const L = Math.max(b.width, b.height) * 1.6;
+    let x = b.x + b.width/2 - L/2, y = b.y + b.height/2 - L/2 - L*0.06;
+    x = Math.max(0, Math.min(vw - L, x)); y = Math.max(0, Math.min(vh - L, y));
+    const size = Math.min(L, vw, vh);
+    const c = document.createElement('canvas'); c.width = 220; c.height = 220;
+    const ctx = c.getContext('2d');
+    if(video.classList.contains('mirror')){ ctx.translate(220, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(video, x, y, size, size, 0, 0, 220, 220);
+    return c.toDataURL('image/jpeg', 0.85);
+  }catch(e){ return ''; }
+}
+
 // ---- match popup ----
 let popupOpen = false, popupTimer = null;
-function restartMark(){
-  const svg = $('pop-mark');
-  const clone = svg.cloneNode(true);
-  svg.parentNode.replaceChild(clone, svg);
-  clone.id = 'pop-mark';
-}
-function openPopup(ok, name, code, scorePct){
+function openPopup(ok, name, code, scorePct, photoUrl){
   popupOpen = true;
-  const green = '#10B981', red = '#F43F5E';
-  const c = ok ? green : red;
   $('pop-glow').className = 'absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full blur-3xl pointer-events-none ' + (ok ? 'bg-emerald-500/25' : 'bg-rose-500/25');
-  $('pop-iconwrap').className = 'relative mx-auto w-20 h-20 rounded-full flex items-center justify-center mb-4 ' + (ok ? 'ring-pulse bg-emerald-500/15' : 'bg-rose-500/15');
-  const mark = $('pop-mark');
-  mark.innerHTML = ok
-    ? '<circle cx="26" cy="26" r="24" stroke="'+c+'" stroke-width="3"/><path d="M14 27 L22 35 L38 18" stroke="'+c+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
-    : '<circle cx="26" cy="26" r="24" stroke="'+c+'" stroke-width="3"/><path d="M18 18 L34 34 M34 18 L18 34" stroke="'+c+'" stroke-width="4" stroke-linecap="round"/>';
-  restartMark();
+  $('pop-photowrap').className = 'relative mx-auto w-28 h-28 mb-4 rounded-[26px]' + (ok ? ' ring-pulse' : '');
+  const ph = $('pop-photo');
+  if(photoUrl){ ph.src = photoUrl; ph.style.display = ''; } else { ph.removeAttribute('src'); }
+  ph.className = 'w-28 h-28 rounded-[26px] object-cover bg-slate-800 border-2 ' + (ok ? 'border-emerald-400/80' : 'border-rose-400/80');
+  $('pop-badge').className = 'absolute -bottom-2.5 -right-2.5 w-10 h-10 rounded-full text-white flex items-center justify-center border-4 border-[#0d1321] shadow-lg ' + (ok ? 'bg-emerald-500' : 'bg-rose-500');
+  $('pop-badge').innerHTML = '<i class="ph-bold ' + (ok ? 'ph-check' : 'ph-x') + ' text-lg"></i>';
   $('pop-name').textContent = name;
   $('pop-code').textContent = code || '';
   $('pop-score').textContent = scorePct + '% match';
@@ -337,8 +347,9 @@ async function loop(){
       setRet('emerald'); pillHide(); noStreakSince = 0;
       if(bestCode !== lastPopCode || now - lastPopAt > 6000){
         lastPopCode = bestCode; lastPopAt = now;
+        const snap = captureFace(det);
         speak(speakName(nm));
-        openPopup(true, nm, bestCode, (best*100).toFixed(0));
+        openPopup(true, nm, bestCode, (best*100).toFixed(0), snap);
       }
     } else if(best >= DOUBT_THR){
       setRet('amber'); noStreakSince = 0;
@@ -350,7 +361,7 @@ async function loop(){
       // 2.5s se lagataar koi match nahi -> ek baar popup
       if(now - noStreakSince > 2500 && now - lastNoPopAt > 8000){
         lastNoPopAt = now; noStreakSince = 0;
-        openPopup(false, 'Match nahi mila', 'Sabse paas: ' + nm, (best*100).toFixed(0));
+        openPopup(false, 'Match nahi mila', 'Sabse paas: ' + nm, (best*100).toFixed(0), captureFace(det));
       }
     }
   }catch(e){
