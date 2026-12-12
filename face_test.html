@@ -5,49 +5,176 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Nexus Face Test</title>
 <link rel="icon" type="image/png" href="nexus-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background:#0b1220; color:#e5edf7; font-family:system-ui,-apple-system,'Segoe UI',sans-serif; min-height:100vh; display:flex; flex-direction:column; align-items:center; }
-  .banner { width:100%; background:#7c2d12; color:#fed7aa; text-align:center; font-size:13px; font-weight:600; padding:8px 12px; letter-spacing:.3px; }
-  header { width:100%; max-width:560px; display:flex; align-items:center; gap:10px; padding:14px 16px 6px; }
-  header img { height:34px; }
-  header .t { font-size:17px; font-weight:700; }
-  header .s { font-size:11.5px; opacity:.55; }
-  .wrap { width:100%; max-width:560px; padding:10px 16px 30px; display:flex; flex-direction:column; gap:12px; }
-  .cam { position:relative; width:100%; aspect-ratio:4/3; background:#000; border-radius:16px; overflow:hidden; border:2px solid #1e293b; }
-  .cam.ok { border-color:#16a34a; } .cam.no { border-color:#dc2626; } .cam.doubt { border-color:#d97706; }
+  :root {
+    color-scheme: dark;
+    --bg:#070d1a; --card:#0e1627; --card2:#111b30; --line:#1c2a44; --txt:#e8eef8; --dim:#8294b2;
+    --ok:#22c55e; --no:#ef4444; --doubt:#f59e0b; --accent:#3b82f6;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body {
+    background:
+      radial-gradient(1200px 500px at 50% -200px, rgba(59,130,246,.12), transparent 60%),
+      var(--bg);
+    color:var(--txt); font-family:'Inter',system-ui,-apple-system,sans-serif;
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  }
+  .shell { width:100%; max-width:520px; padding:18px 18px 34px; display:flex; flex-direction:column; gap:14px; }
+
+  /* ---------- top bar ---------- */
+  .top { display:flex; align-items:center; gap:12px; padding:2px 2px 0; }
+  .top img { height:36px; width:auto; }
+  .top .tt { flex:1; }
+  .top .t1 { font-size:16px; font-weight:700; letter-spacing:-.01em; }
+  .top .t2 { font-size:11.5px; color:var(--dim); margin-top:1px; }
+  .pill {
+    font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+    color:#fbbf24; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.35);
+    padding:5px 10px; border-radius:999px; white-space:nowrap;
+  }
+  .note { font-size:11.5px; color:var(--dim); text-align:center; margin-top:-6px; }
+  .note b { color:#fbbf24; font-weight:600; }
+
+  /* ---------- camera ---------- */
+  .cam {
+    position:relative; width:100%; aspect-ratio:4/3; background:#000;
+    border-radius:20px; overflow:hidden; border:1.5px solid var(--line);
+    box-shadow:0 18px 50px -18px rgba(0,0,0,.75);
+    transition:border-color .25s, box-shadow .25s;
+  }
+  .cam.ok    { border-color:var(--ok);    box-shadow:0 0 0 3px rgba(34,197,94,.14), 0 18px 50px -18px rgba(0,0,0,.75); }
+  .cam.no    { border-color:var(--no);    box-shadow:0 0 0 3px rgba(239,68,68,.12), 0 18px 50px -18px rgba(0,0,0,.75); }
+  .cam.doubt { border-color:var(--doubt); box-shadow:0 0 0 3px rgba(245,158,11,.14), 0 18px 50px -18px rgba(0,0,0,.75); }
   video { width:100%; height:100%; object-fit:cover; }
   video.mirror { transform:scaleX(-1); }
-  .flip { position:absolute; right:10px; bottom:10px; z-index:5; background:rgba(15,23,42,.8); color:#e5edf7; border:1px solid #334155; border-radius:10px; padding:10px 14px; font-size:14px; font-weight:600; }
-  .flip:active { background:#1e293b; }
-  .result { border-radius:14px; padding:16px; text-align:center; background:#111c2e; border:1px solid #1e293b; min-height:108px; display:flex; flex-direction:column; justify-content:center; gap:4px; }
-  .result .big { font-size:26px; font-weight:800; }
-  .result .mid { font-size:14px; opacity:.85; }
-  .result .small { font-size:12px; opacity:.55; }
-  .ok .big { color:#4ade80; } .no .big { color:#f87171; } .doubt .big { color:#fbbf24; }
-  .stats { display:flex; gap:8px; }
-  .stat { flex:1; background:#111c2e; border:1px solid #1e293b; border-radius:10px; padding:8px 6px; text-align:center; }
-  .stat .v { font-size:16px; font-weight:700; } .stat .k { font-size:10.5px; opacity:.5; margin-top:2px; }
-  .status { font-size:12px; opacity:.6; text-align:center; min-height:16px; }
+
+  /* reticle corners */
+  .ret { position:absolute; inset:0; pointer-events:none; }
+  .ret i {
+    position:absolute; width:34px; height:34px; border:3px solid rgba(255,255,255,.55); border-radius:8px;
+    transition:border-color .25s;
+  }
+  .ret i:nth-child(1){ top:16px; left:16px; border-right:none; border-bottom:none; border-top-left-radius:14px; }
+  .ret i:nth-child(2){ top:16px; right:16px; border-left:none; border-bottom:none; border-top-right-radius:14px; }
+  .ret i:nth-child(3){ bottom:16px; left:16px; border-right:none; border-top:none; border-bottom-left-radius:14px; }
+  .ret i:nth-child(4){ bottom:16px; right:16px; border-left:none; border-top:none; border-bottom-right-radius:14px; }
+  .cam.ok .ret i { border-color:rgba(34,197,94,.9); }
+  .cam.no .ret i { border-color:rgba(239,68,68,.85); }
+  .cam.doubt .ret i { border-color:rgba(245,158,11,.9); }
+
+  /* scan line */
+  .scanline {
+    position:absolute; left:8%; right:8%; top:12%; height:2px; border-radius:2px;
+    background:linear-gradient(90deg, transparent, rgba(99,169,255,.85), transparent);
+    animation:scan 2.6s ease-in-out infinite; pointer-events:none;
+  }
+  @keyframes scan { 0%,100%{ top:14%; opacity:.25 } 50%{ top:82%; opacity:.9 } }
+  .cam.ok .scanline, .cam.no .scanline { display:none; }
+
+  .flip {
+    position:absolute; right:12px; bottom:12px; z-index:5;
+    width:46px; height:46px; border-radius:50%;
+    background:rgba(10,16,30,.72); backdrop-filter:blur(6px);
+    border:1px solid rgba(255,255,255,.18); color:#fff;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .flip:active { transform:scale(.93); }
+  .flip svg { width:22px; height:22px; }
+
+  /* ---------- result ---------- */
+  .result {
+    position:relative; border-radius:18px; padding:20px 18px 18px;
+    background:linear-gradient(180deg, var(--card2), var(--card));
+    border:1px solid var(--line); overflow:hidden;
+    display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;
+    min-height:140px; justify-content:center; transition:border-color .25s;
+  }
+  .result::before {
+    content:''; position:absolute; left:0; top:0; bottom:0; width:4px; border-radius:4px;
+    background:var(--line); transition:background .25s;
+  }
+  .result.ok::before { background:var(--ok); } .result.ok { border-color:rgba(34,197,94,.4); }
+  .result.no::before { background:var(--no); } .result.no { border-color:rgba(239,68,68,.35); }
+  .result.doubt::before { background:var(--doubt); } .result.doubt { border-color:rgba(245,158,11,.4); }
+  .r-big { font-size:25px; font-weight:800; letter-spacing:-.02em; line-height:1.2; }
+  .result.ok .r-big { color:#4ade80; } .result.no .r-big { color:#f87171; } .result.doubt .r-big { color:#fbbf24; }
+  .r-mid { font-size:13.5px; color:var(--txt); opacity:.9; }
+  .r-small { font-size:12px; color:var(--dim); }
+  .chip {
+    display:inline-block; font-size:11px; font-weight:600; letter-spacing:.05em;
+    background:rgba(59,130,246,.14); color:#93c5fd; border:1px solid rgba(59,130,246,.3);
+    border-radius:7px; padding:3px 9px; margin-top:2px;
+  }
+
+  /* score meter */
+  .meter { width:100%; max-width:300px; margin-top:10px; }
+  .meter .bar { height:7px; border-radius:99px; background:#16203a; overflow:hidden; position:relative; }
+  .meter .fill { height:100%; width:0%; border-radius:99px; background:var(--accent); transition:width .35s ease, background .25s; }
+  .result.ok .fill { background:var(--ok); } .result.no .fill { background:var(--no); } .result.doubt .fill { background:var(--doubt); }
+  .meter .lbls { display:flex; justify-content:space-between; font-size:10px; color:var(--dim); margin-top:5px; }
+
+  /* ---------- stats ---------- */
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
+  .stat {
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:11px 6px 9px; text-align:center;
+  }
+  .stat .v { font-size:17px; font-weight:700; letter-spacing:-.01em; }
+  .stat .v small { font-size:10px; font-weight:600; color:var(--dim); }
+  .stat .k { font-size:9.8px; color:var(--dim); margin-top:3px; font-weight:500; letter-spacing:.02em; }
+
+  .status { font-size:12px; color:var(--dim); text-align:center; min-height:16px; }
   .err { color:#fca5a5; font-size:12.5px; text-align:center; white-space:pre-wrap; }
+
+  /* loading shimmer on big text */
+  .wait { opacity:.55; animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:.8} }
 </style>
 </head>
 <body>
-<div class="banner">TEST MODE &mdash; yahan se koi punch nahi lagta, koi data save nahi hota</div>
-<header>
-  <img src="nexus-logo.png" alt="" onerror="this.style.display='none'">
-  <div><div class="t">Face Engine Tester</div><div class="s">Naya engine (v2) &mdash; sirf dekhne/jaanchne ke liye</div></div>
-</header>
-<div class="wrap">
-  <div class="cam" id="cam"><video id="video" class="mirror" autoplay muted playsinline></video><button class="flip" id="flipBtn" type="button">&#128260; Camera badlein</button></div>
-  <div class="result" id="result"><div class="big" id="rBig">Taiyari ho rahi hai&hellip;</div><div class="mid" id="rMid"></div><div class="small" id="rSmall"></div></div>
+<div class="shell">
+  <div class="top">
+    <img src="nexus-logo.png" alt="" onerror="this.style.display='none'">
+    <div class="tt">
+      <div class="t1">Face Engine Tester</div>
+      <div class="t2">Nexus &middot; Naya engine v2 &middot; sirf jaanch ke liye</div>
+    </div>
+    <div class="pill">Test Mode</div>
+  </div>
+  <div class="note">Is page se <b>koi punch nahi lagta, kuch save nahi hota</b> &mdash; befikar hoke test karo</div>
+
+  <div class="cam" id="cam">
+    <video id="video" class="mirror" autoplay muted playsinline></video>
+    <div class="ret"><i></i><i></i><i></i><i></i></div>
+    <div class="scanline" id="scanline"></div>
+    <button class="flip" id="flipBtn" type="button" title="Camera badlein" aria-label="Camera badlein">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 8h4l2-3h6l2 3h4v11H3z" opacity=".45"/>
+        <path d="M16.5 12.5a4.5 4.5 0 0 1-7.9 2.9M7.5 12.5a4.5 4.5 0 0 1 7.9-2.9"/>
+        <path d="M16.6 8.8l-.1 2.2-2.2-.1M7.4 16.2l.1-2.2 2.2.1"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="result" id="result">
+    <div class="r-big wait" id="rBig">Taiyari ho rahi hai&hellip;</div>
+    <div class="r-mid" id="rMid"></div>
+    <div class="r-small" id="rSmall"></div>
+    <div class="meter">
+      <div class="bar"><div class="fill" id="scoreFill"></div></div>
+      <div class="lbls"><span>0%</span><span id="thrLbl">pass &ge; 50%</span><span>100%</span></div>
+    </div>
+  </div>
+
   <div class="stats">
     <div class="stat"><div class="v" id="stGal">&ndash;</div><div class="k">Log enrolled</div></div>
-    <div class="stat"><div class="v" id="stDet">&ndash;</div><div class="k">Face dhundha (ms)</div></div>
-    <div class="stat"><div class="v" id="stEmb">&ndash;</div><div class="k">Engine match (ms)</div></div>
+    <div class="stat"><div class="v" id="stDet">&ndash;<small> ms</small></div><div class="k">Face detect</div></div>
+    <div class="stat"><div class="v" id="stEmb">&ndash;<small> ms</small></div><div class="k">Engine match</div></div>
     <div class="stat"><div class="v" id="stSim">&ndash;</div><div class="k">Match score</div></div>
   </div>
+
   <div class="status" id="status">&nbsp;</div>
   <div class="err" id="err"></div>
 </div>
@@ -64,6 +191,7 @@ const DOUBT_THR = 0.42;   // beech ka = "shayad" zone, naam nahi bolte
 
 const $ = id => document.getElementById(id);
 const camBox = $('cam'), rBig = $('rBig'), rMid = $('rMid'), rSmall = $('rSmall');
+$('thrLbl').textContent = 'pass ≥ ' + Math.round(MATCH_THR*100) + '%';
 
 const NX_CONFIG_URL = 'https://script.google.com/macros/s/AKfycbyLyxuzYzGZ1odibF_-ORvn314hFY_zKg4595HpDZrhMObhqbcAh_LIw60sTc4b_dPI/exec';
 function nxLoadConfig(){
@@ -152,6 +280,7 @@ function decodeB64(b64){
 
 let sb=null, session=null, gallery=[], names={}, running=false;
 const video = $('video');
+const alignCanvas = document.createElement('canvas'); alignCanvas.width = 112; alignCanvas.height = 112;
 
 // ---- camera: front/back toggle ----
 let facing = localStorage.getItem('ft_cam') || 'user';
@@ -172,14 +301,12 @@ $('flipBtn').addEventListener('click', async () => {
   $('status').textContent = 'Camera badla ja raha hai…';
   try{ await startCamera(); $('status').textContent = (facing === 'env' ? 'Back' : 'Front') + ' camera chalu — face dikhaiye'; }
   catch(e){
-    // device par doosra camera nahi hai -> wapas pehle wale par
     facing = facing === 'env' ? 'user' : 'env';
     try{ localStorage.setItem('ft_cam', facing); }catch(err){}
     try{ await startCamera(); }catch(err){}
     $('status').textContent = 'Doosra camera nahi mil paya — wahi wala chalu hai';
   }
 });
-const alignCanvas = document.createElement('canvas'); alignCanvas.width = 112; alignCanvas.height = 112;
 
 async function embed(fromEl, landmarks){
   const t = similarity(fivePts(landmarks), TEMPLATE);
@@ -199,10 +326,15 @@ async function embed(fromEl, landmarks){
   return v;
 }
 
-function setResult(cls, big, mid, small){
+function setResult(cls, big, mid, small, score){
   camBox.className = 'cam ' + (cls||'');
   $('result').className = 'result ' + (cls||'');
-  rBig.textContent = big || ''; rMid.textContent = mid || ''; rSmall.textContent = small || '';
+  rBig.classList.remove('wait');
+  rBig.textContent = big || ''; rSmall.textContent = small || '';
+  rMid.innerHTML = '';
+  if (mid && mid.chip){ const c = document.createElement('span'); c.className='chip'; c.textContent = mid.chip; rMid.appendChild(c); }
+  if (mid && mid.text){ const s = document.createElement('div'); s.textContent = mid.text; s.style.marginTop='4px'; rMid.appendChild(s); }
+  $('scoreFill').style.width = (score != null ? Math.max(0, Math.min(100, score*100)) : 0) + '%';
 }
 
 let lastSpokenCode = '', lastSpokenAt = 0;
@@ -213,15 +345,15 @@ async function loop(){
     const t0 = performance.now();
     const det = await faceapi.detectSingleFace(video, detOpts).withFaceLandmarks();
     const t1 = performance.now();
-    $('stDet').textContent = Math.round(t1-t0);
+    $('stDet').innerHTML = Math.round(t1-t0) + '<small> ms</small>';
     if(!det || (det.detection.box.width / (video.videoWidth||1)) < 0.14){
-      setResult('', 'Camera ke saamne aaiye', 'Face paas se dikhna chahiye', '');
-      $('stSim').textContent = '–'; $('stEmb').textContent = '–';
+      setResult('', 'Camera ke saamne aaiye', { text: 'Face paas se, seedha dikhna chahiye' }, '', 0);
+      $('stSim').textContent = '–'; $('stEmb').innerHTML = '–<small> ms</small>';
       setTimeout(loop, 120); return;
     }
     const v = await embed(video, det.landmarks);
     const t2 = performance.now();
-    $('stEmb').textContent = Math.round(t2-t1);
+    $('stEmb').innerHTML = Math.round(t2-t1) + '<small> ms</small>';
     let best=-2, second=-2, bestCode=null, secondCode=null;
     for(const g of gallery){
       let m=-2;
@@ -232,16 +364,22 @@ async function loop(){
     $('stSim').textContent = (best*100).toFixed(0) + '%';
     const nm = names[bestCode] || bestCode;
     if(best >= MATCH_THR){
-      setResult('ok', nm, bestCode + '  ·  score ' + (best*100).toFixed(0) + '%', 'Doosra sabse paas: ' + (names[secondCode]||secondCode||'–') + ' (' + (second*100).toFixed(0) + '%)');
+      setResult('ok', nm,
+        { chip: bestCode + '  ·  ' + (best*100).toFixed(0) + '%' },
+        'Doosra sabse paas: ' + (names[secondCode]||secondCode||'–') + ' (' + (second*100).toFixed(0) + '%)', best);
       const now = Date.now();
       if(bestCode !== lastSpokenCode || now - lastSpokenAt > 4000){
         lastSpokenCode = bestCode; lastSpokenAt = now;
         speak(speakName(nm));
       }
     } else if(best >= DOUBT_THR){
-      setResult('doubt', 'Shayad: ' + nm, 'Score ' + (best*100).toFixed(0) + '% — pakka match nahi (' + (MATCH_THR*100) + '% chahiye)', 'Thoda seedha / roshni mein dekhiye');
+      setResult('doubt', 'Shayad: ' + nm,
+        { text: 'Score ' + (best*100).toFixed(0) + '% — pakka match nahi (' + Math.round(MATCH_THR*100) + '% chahiye)' },
+        'Thoda seedha / roshni mein dekhiye', best);
     } else {
-      setResult('no', 'Match nahi mila', 'Sabse paas: ' + nm + ' (' + (best*100).toFixed(0) + '%)', 'Ye vyakti enrolled nahi hai ya face saaf nahi dikh raha');
+      setResult('no', 'Match nahi mila',
+        { text: 'Sabse paas: ' + nm + ' (' + (best*100).toFixed(0) + '%)' },
+        'Ye vyakti enrolled nahi hai ya face saaf nahi dikh raha', best);
     }
   }catch(e){
     $('err').textContent = 'Scan error: ' + (e && e.message || e);
@@ -280,13 +418,13 @@ async function loop(){
     if(!gallery.length) throw new Error('Koi enrolled face nahi mila (Descriptor2 khali)');
     $('status').textContent = 'Camera chalu ho raha hai…';
     await startCamera();
-    $('status').textContent = 'Taiyar — face dikhaiye. (Test mode: kuch bhi save nahi hota)';
-    setResult('', 'Face dikhaiye', '', '');
+    $('status').textContent = 'Taiyar — face dikhaiye · Test mode: kuch save nahi hota';
+    setResult('', 'Face dikhaiye', null, '', 0);
     running = true;
     loop();
   }catch(e){
     $('err').textContent = 'Shuru nahi ho paya: ' + (e && e.message || e);
-    setResult('no', 'Error', String(e && e.message || e), '');
+    setResult('no', 'Error', { text: String(e && e.message || e) }, '', 0);
   }
 })();
 </script>
