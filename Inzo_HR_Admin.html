@@ -435,6 +435,7 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
       <button class="nav-item nxdi" data-page="mis"><span class="di"><i class="fa-solid fa-chart-pie"></i></span><span style="flex:1"><span class="dt">MIS Report</span><span class="ds">Attendance, expense & manpower</span></span></button>
       <button class="nav-item nxdi" data-page="reports"><span class="di"><i class="fa-solid fa-chart-column"></i></span><span style="flex:1"><span class="dt">Analytics</span><span class="ds">Trends & deep dives</span></span></button>
       <button class="nav-item nxdi" data-page="misspunch"><span class="di"><i class="fa-solid fa-user-clock"></i></span><span style="flex:1"><span class="dt">Miss Punch</span><span class="ds">Missing IN / OUT punches</span></span></button>
+      <button class="nav-item nxdi" data-page="faceaudit"><span class="di"><i class="fa-solid fa-user-secret"></i></span><span style="flex:1"><span class="dt">Face Audit</span><span class="ds">Wrong-person punches detected by AI</span></span></button>
       <button class="nav-item nxdi" data-page="art"><span class="di"><i class="fa-solid fa-user-pen"></i></span><span style="flex:1"><span class="dt">ART</span><span class="ds">Attendance Correction Request Team</span></span></button>
       <button class="nav-item nxdi" data-page="visitors"><span class="di"><i class="fa-solid fa-user-plus"></i></span><span style="flex:1"><span class="dt">Visitors</span><span class="ds">Requests, walk-ins & gate activity</span></span><span id="vrBadge" class="bdg hidden">0</span></button>
     </div></div>
@@ -1764,6 +1765,23 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 </div>
 
 <!-- ================= ID CARDS ================= -->
+<div class="page" id="page-faceaudit">
+  <div class="card">
+    <div class="flex items-center gap-3 flex-wrap">
+      <h3 class="display font-bold m-0 text-sm"><i class="fa-solid fa-user-secret" style="color:var(--brand)"></i> Wrong-Person Punches — AI Photo Audit</h3>
+      <div style="flex:1"></div>
+      <span class="chip chip-gray" style="cursor:pointer" data-fa-unit="">All Units</span>
+      <span class="chip chip-gray" style="cursor:pointer" data-fa-unit="ZM01">Unit 1</span>
+      <span class="chip chip-gray" style="cursor:pointer" data-fa-unit="ZM02">Unit 2</span>
+    </div>
+    <p class="text-[11px] mt-2 mb-0" style="color:var(--muted)">
+      Every December punch photo was re-checked by the new face engine. The cases below are punches where the
+      photo clearly shows a <b>different person</b> than the one the attendance was recorded for.
+      Click a photo to open it full size. This screen is view-only — no record is changed from here.</p>
+    <p class="text-[11px] mt-2 mb-0" id="faSummary" style="color:var(--muted)">Loading…</p>
+  </div>
+  <div class="card" id="faWrap"><p class="m-0 text-sm" style="color:var(--muted)">Loading…</p></div>
+</div>
 <div class="page" id="page-misspunch">
   <div class="card">
     <div class="flex items-end gap-3 flex-wrap">
@@ -3226,7 +3244,7 @@ $('loginBtn').addEventListener('click', async () => {
 $('loginPass').addEventListener('keydown', e => { if(e.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
-const ALL_PAGES = ['dashboard','ceo','mis','employees','hiring','attendance','workhours','shifts','leaves','payroll','advances','expenses','assets','compliance','exits','blacklist','tickets','reports','misspunch','art','visitors','letters','ctcreport','ctccalc','idcards','approvals','trial','voice','settings','faq'];
+const ALL_PAGES = ['dashboard','ceo','mis','employees','hiring','attendance','workhours','shifts','leaves','payroll','advances','expenses','assets','compliance','exits','blacklist','tickets','reports','misspunch','faceaudit','art','visitors','letters','ctcreport','ctccalc','idcards','approvals','trial','voice','settings','faq'];
 let ME_EMAIL = '';
 let FACE_CODES = new Set();
 function isSuper(){
@@ -4166,7 +4184,7 @@ $('rmbApplyBtn') && $('rmbApplyBtn').addEventListener('click', async () => {
 });
 
 /* ---------------- Router ---------------- */
-const TITLES = { mis:'MIS Report', dashboard:'Dashboard', employees:'Employees', attendance:'Attendance Register', workhours:'Work Hours & Overtime', hiring:'Hiring & Recruitment', shifts:'Shift Master', leaves:'Leave Management', payroll:'Payroll', advances:'Advances & Loans', expenses:'Expense & Reimbursement', assets:'Asset Management', compliance:'Statutory Compliance', exits:'Exit & Full-Final', blacklist:'Blacklist \u2014 Gate Block', tickets:'Raised Tickets \u2014 HR / Admin', reports:'Analytics & Reports', letters:'HR Letters', idcards:'ID Card Generator', approvals:'Approvals Inbox', trial:'Trial Workers (Work Pass)', voice:'Voice Box — Grievance, Suggestion & Kaizen', settings:'Settings', ctccalc:'CTC Calculator', ctcreport:'Employee CTC \u2014 All Employees', faq:'FAQ / SOP — Guide to Every Feature', adminctl:'Admin Control Panel', misspunch:'Miss Punch — Missing IN / OUT', art:'ART — Attendance Correction Request Team', visitors:'Visitor Requests — Employee Portal' };
+const TITLES = { mis:'MIS Report', dashboard:'Dashboard', employees:'Employees', attendance:'Attendance Register', workhours:'Work Hours & Overtime', hiring:'Hiring & Recruitment', shifts:'Shift Master', leaves:'Leave Management', payroll:'Payroll', advances:'Advances & Loans', expenses:'Expense & Reimbursement', assets:'Asset Management', compliance:'Statutory Compliance', exits:'Exit & Full-Final', blacklist:'Blacklist \u2014 Gate Block', tickets:'Raised Tickets \u2014 HR / Admin', reports:'Analytics & Reports', letters:'HR Letters', idcards:'ID Card Generator', approvals:'Approvals Inbox', trial:'Trial Workers (Work Pass)', voice:'Voice Box — Grievance, Suggestion & Kaizen', settings:'Settings', ctccalc:'CTC Calculator', ctcreport:'Employee CTC \u2014 All Employees', faq:'FAQ / SOP — Guide to Every Feature', adminctl:'Admin Control Panel', misspunch:'Miss Punch — Missing IN / OUT', faceaudit:'Face Audit — Wrong-Person Punches', art:'ART — Attendance Correction Request Team', visitors:'Visitor Requests — Employee Portal' };
 /* ---- Topbar dropdown open/close ---- */
 function nxCloseDD(){ document.querySelectorAll('.nxg').forEach(g=>g.classList.remove('open')); }
 const _nxNav = document.querySelector('.nxnav');
@@ -4203,6 +4221,7 @@ document.querySelectorAll('.nav-item[data-page]').forEach(btn => {
 function nxLoadPage(page){
   if(page === 'dashboard'){ loadDashboard(); loadBlockedPunches(); }
   if(page === 'misspunch') mpInit();
+  if(page === 'faceaudit') faLoad();
   if(page === 'art') artInit();
   if(page === 'visitors') vrInit();
   if(page === 'mis') loadMis();
@@ -4230,6 +4249,47 @@ function nxLoadPage(page){
   if(page === 'idcards'){ renderIdIssues(); }
   if(page === 'workhours'){ psRefreshBadge(); }
 }
+
+/* ---------------- Face Audit (wrong-person punches) ---------------- */
+let FA_ROWS = null, FA_UNIT = '';
+async function faLoad(){
+  const wrap = $('faWrap');
+  try{
+    if(!FA_ROWS){
+      const r = await sb.from('face_audit_flags').select('*').order('punch_date', { ascending: false }).order('confidence', { ascending: false });
+      if(r.error) throw r.error;
+      FA_ROWS = r.data || [];
+    }
+    const rows = FA_ROWS.filter(x => !FA_UNIT || String(x.recorded_code||'').startsWith(FA_UNIT));
+    const u1 = FA_ROWS.filter(x => String(x.recorded_code||'').startsWith('ZM01')).length;
+    const u2 = FA_ROWS.filter(x => String(x.recorded_code||'').startsWith('ZM02')).length;
+    $('faSummary').innerHTML = '<b>' + FA_ROWS.length + '</b> flagged punches this month &mdash; Unit 1: <b>' + u1 + '</b>, Unit 2: <b>' + u2 + '</b>. Showing: <b>' + rows.length + '</b>.';
+    if(!rows.length){ wrap.innerHTML = '<p class="m-0 text-sm" style="color:var(--muted)">No flagged punches for this filter.</p>'; return; }
+    wrap.innerHTML = rows.map(x => {
+      const conf = Math.round(Number(x.confidence || 0) * 100);
+      const d = new Date(x.punch_date + 'T12:00:00');
+      const ds = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+      return '<div class="flex items-center gap-3 py-2" style="border-bottom:1px solid var(--line)">'
+        + (x.photo_url
+            ? '<img src="' + x.photo_url + '" loading="lazy" style="width:64px;height:64px;border-radius:12px;object-fit:cover;cursor:pointer;border:2px solid #fca5a5" onclick="window.open(\'' + x.photo_url + '\',\'_blank\')">'
+            : '<div style="width:64px;height:64px;border-radius:12px;background:var(--line);display:flex;align-items:center;justify-content:center"><i class="fa-solid fa-image-slash" style="color:var(--muted)"></i></div>')
+        + '<div style="flex:1;min-width:0">'
+        +   '<div class="text-xs"><span style="color:#dc2626;font-weight:700">Recorded as: ' + (x.recorded_name || '') + '</span> <span style="color:var(--muted)">(' + (x.recorded_code || '') + ')</span></div>'
+        +   '<div class="text-xs mt-0.5"><span style="color:#16a34a;font-weight:700">Person in photo: ' + (x.actual_name || '') + '</span> <span style="color:var(--muted)">(' + (x.actual_code || '') + ')</span></div>'
+        +   '<div class="text-[11px] mt-0.5" style="color:var(--muted)">' + ds + ' &middot; ' + (x.kind || '') + ' punch</div>'
+        + '</div>'
+        + '<span class="chip ' + (conf >= 70 ? 'chip-red' : 'chip-gray') + '">' + conf + '% match</span>'
+        + '</div>';
+    }).join('');
+  }catch(e){
+    wrap.innerHTML = '<p class="m-0 text-sm" style="color:#dc2626">Could not load the audit list: ' + ((e && e.message) || e) + '</p>';
+  }
+}
+document.querySelectorAll('[data-fa-unit]').forEach(ch => ch.addEventListener('click', () => {
+  FA_UNIT = ch.dataset.faUnit || '';
+  document.querySelectorAll('[data-fa-unit]').forEach(c => c.classList.toggle('chip-blue', c === ch));
+  faLoad();
+}));
 
 /* ===== Khud taaza hone wala panel =====
    Pehle data sirf page khulte waqt padha jaata tha aur JS ki memory me pada rehta tha.
