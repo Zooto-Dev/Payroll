@@ -80,7 +80,8 @@ Deno.serve(async (req: Request) => {
   if (missing) return json({ error: missing }, 400);
 
   const me = callerClient(auth);
-  const { data: begin, error: bErr } = await me.rpc("nx_payout_begin", { p_code: code });
+  const wantMode = String(input.mode || "AUTO").toUpperCase() === "AMAZONPAY" ? "AMAZONPAY" : "AUTO";
+  const { data: begin, error: bErr } = await me.rpc("nx_payout_begin", { p_code: code, p_mode: wantMode });
   if (bErr) return json({ error: bErr.message }, 400);
   if (!begin || begin.error) return json({ error: begin?.error || "Could not start the payment" }, 400);
 
@@ -88,21 +89,30 @@ Deno.serve(async (req: Request) => {
   const transferId = transferIdOf(payoutId);
   const benName = clean(begin.employee_name || code, /[^A-Za-z ]/g, 100) || "Employee";
   const remarks = clean(`Expense reimbursement ${begin.claim_count} claim payout ${payoutId}`, /[^A-Za-z0-9 ]/g, 70);
-  const instrument: Record<string, string> = begin.mode === "UPI"
-    ? { vpa: begin.upi_id }
-    : { bank_account_number: begin.account_no, bank_ifsc: begin.ifsc };
+  const isWallet = begin.mode === "AMAZONPAY";
+  const instrument: Record<string, string> = isWallet
+    ? {}
+    : (begin.mode === "UPI"
+        ? { vpa: begin.upi_id }
+        : { bank_account_number: begin.account_no, bank_ifsc: begin.ifsc });
 
   // The partner bank rejects transfers with inline payee details (BENE_NOT_REGISTERED),
   // so the beneficiary is registered first. The id is derived from the payment details:
   // if the employee's account/UPI changes, a new id is registered automatically.
-  const instKey = begin.mode === "UPI" ? ("u|" + begin.upi_id) : ("b|" + begin.account_no + "|" + begin.ifsc);
+  // Wallet (Amazon Pay) payees are identified by the phone number.
+  const instKey = isWallet ? ("a|" + begin.phone)
+    : begin.mode === "UPI" ? ("u|" + begin.upi_id)
+    : ("b|" + begin.account_no + "|" + begin.ifsc);
   const beneId = ("NXB_" + code + "_" + (await sha10(instKey))).toUpperCase();
+  const benePayload: Record<string, unknown> = { beneficiary_id: beneId, beneficiary_name: benName };
+  if (!isWallet) benePayload.beneficiary_instrument_details = instrument;
+  if (isWallet || begin.phone) benePayload.beneficiary_contact_details = { beneficiary_phone: begin.phone };
   let bHttp = 0; let bRes: any = {};
   try {
     const br = await fetch(`${CF_BASE}/beneficiary`, {
       method: "POST",
       headers: await cfHeaders(),
-      body: JSON.stringify({ beneficiary_id: beneId, beneficiary_name: benName, beneficiary_instrument_details: instrument }),
+      body: JSON.stringify(benePayload),
     });
     bHttp = br.status; bRes = await br.json().catch(() => ({}));
   } catch (e) {
@@ -125,7 +135,7 @@ Deno.serve(async (req: Request) => {
     transfer_id: transferId,
     transfer_amount: Number(Number(begin.amount).toFixed(2)),
     transfer_currency: "INR",
-    transfer_mode: begin.mode === "UPI" ? "upi" : "imps",
+    transfer_mode: isWallet ? "amazonpay" : (begin.mode === "UPI" ? "upi" : "imps"),
     transfer_remarks: remarks,
     beneficiary_details: { beneficiary_id: beneId },
   };

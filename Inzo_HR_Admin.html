@@ -15044,7 +15044,7 @@ function renderExSettle(){
     ${codes.map(c => {
       const upi = (PROFILES[c]||{}).upi_id || '';
       const payee = nxPayeeOf(c);
-      const gwBtn = (nxPayoutOn() && roleAcctMgr()) ? `<button class="btn btn-primary btn-sm" data-act="ex-gw" data-code="${esc(c)}" ${payee.ok ? '' : 'disabled title="No valid UPI ID or bank account on the profile"'}><i class="fa-solid fa-building-columns"></i> Pay via gateway</button> ` : '';
+      const gwBtn = (nxPayoutOn() && roleAcctMgr()) ? `<button class="btn btn-primary btn-sm" data-act="ex-gw" data-code="${esc(c)}" ${payee.ok ? '' : 'disabled title="No valid UPI ID or bank account on the profile"'}><i class="fa-solid fa-building-columns"></i> Pay via gateway</button> <button class="btn btn-ghost btn-sm" data-act="ex-gw-amz" data-code="${esc(c)}" title="TESTING ONLY — money goes to the Amazon Pay wallet linked to the employee's phone number, not to a bank account"><i class="fa-brands fa-amazon"></i> Wallet test</button> ` : '';
       return `<tr><td class="font-semibold">${esc(nameOf(c))} <span class="text-[10px]" style="color:var(--muted)">${esc(c)}</span></td>
         <td><span class="chip chip-blue">${by[c].n}</span></td>
         <td class="font-bold">${fmtINR(by[c].total)}</td>
@@ -15128,15 +15128,16 @@ async function loadExpenses(){
   _exData = data || [];
   // fresh UPI map (an employee may have JUST saved their UPI in ESS — light query, 2 columns)
   try{
-    const { data: up } = await sb.from('hr_profiles').select('employee_code, upi_id');
+    const { data: up } = await sb.from('hr_profiles').select('employee_code, upi_id, phone');
     (up || []).forEach(r => {
       const k = String(r.employee_code || '').trim();
       if(!k) return;
       if(!PROFILES[k]) PROFILES[k] = {};
       PROFILES[k].upi_id = r.upi_id || null;
+      PROFILES[k].phone = r.phone || PROFILES[k].phone || null;
       // case-insensitive safety: also map the uppercase key if the stored case differs
       const ku = k.toUpperCase();
-      if(ku !== k){ if(!PROFILES[ku]) PROFILES[ku] = {}; PROFILES[ku].upi_id = r.upi_id || null; }
+      if(ku !== k){ if(!PROFILES[ku]) PROFILES[ku] = {}; PROFILES[ku].upi_id = r.upi_id || null; PROFILES[ku].phone = r.phone || PROFILES[ku].phone || null; }
     });
   }catch(e){}
   renderExSettle();
@@ -18731,21 +18732,28 @@ function nxPayeeOf(code){
   if(/^\d{9,18}$/.test(acct) && /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return { mode:'BANK', text: 'x'.repeat(Math.max(acct.length - 4, 0)) + acct.slice(-4) + ' / ' + ifsc + (p.bank_verify_status === 'VERIFIED' ? '' : ' (not verified by employee)'), ok: true, unverified: p.bank_verify_status !== 'VERIFIED' };
   return { mode:'', text: 'No valid UPI ID or account + IFSC on the profile', ok: false };
 }
-async function nxGwPay(code){
+async function nxGwPay(code, wallet){
   if(!nxPayoutOn()) return notify('Direct payment is switched off — enable it in Settings once the gateway is live', 'error');
   if(!roleAcctMgr()) return notify('Only Accounts or an admin can pay reimbursements', 'error');
   const emp = EMP.find(x => x['Employee code'] === code) || {};
   const rows = _exData.filter(x => x.employee_code === code && x.status === 'APPROVED' && !x.payout_id);
   const total = rows.reduce((a, x) => a + (Number(x.amount) || 0), 0);
   if(!rows.length) return notify('No approved claim is waiting for payment for this employee', 'error');
-  const payee = nxPayeeOf(code);
-  if(!payee.ok) return notify(payee.text, 'error');
+  let payee;
+  if(wallet){
+    const ph = String((PROFILES[code]||{}).phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    if(!/^[6-9]\d{9}$/.test(ph)) return notify('No valid 10-digit phone number on the profile — the Amazon Pay wallet is identified by the phone number', 'error');
+    payee = { mode: 'AMAZON PAY WALLET', text: 'xxxxxx' + ph.slice(-4), ok: true };
+  } else {
+    payee = nxPayeeOf(code);
+    if(!payee.ok) return notify(payee.text, 'error');
+  }
   const cfg = nxPayoutCfg();
   if(total > Number(cfg.max_per_claim || 0)) return notify('This payment of ' + fmtINR(total) + ' is above the per-payment cap of ' + fmtINR(cfg.max_per_claim) + ' (Settings)', 'error');
-  const ok = await nxConfirm('Pay ' + fmtINR(total) + ' to ' + (emp.Name || code) + ' through the gateway?\n\n' + rows.length + ' approved claim(s): ' + rows.map(x => x.category + ' ' + fmtINR(x.amount)).join(', ') + '\nPayee (' + payee.mode + '): ' + payee.text + (payee.unverified ? '\n\nWARNING: the employee has not verified this bank account.' : '') + '\n\nThe money leaves the company wallet immediately. This cannot be undone from here.', 'Pay via gateway');
+  const ok = await nxConfirm('Pay ' + fmtINR(total) + ' to ' + (emp.Name || code) + ' through the gateway?\n\n' + rows.length + ' approved claim(s): ' + rows.map(x => x.category + ' ' + fmtINR(x.amount)).join(', ') + '\nPayee (' + payee.mode + '): ' + payee.text + (payee.unverified ? '\n\nWARNING: the employee has not verified this bank account.' : '') + (wallet ? '\n\nTESTING ONLY: the money goes to the Amazon Pay WALLET linked to this phone number — NOT to a bank account. The person must have Amazon Pay active on this number.' : '') + '\n\nThe money leaves the company wallet immediately. This cannot be undone from here.', wallet ? 'Amazon Pay wallet test' : 'Pay via gateway');
   if(!ok) return;
   notify('Sending payment…', 'info');
-  const { error, data } = await nxInvoke('pay-expense', { employee_code: code });
+  const { error, data } = await nxInvoke('pay-expense', wallet ? { employee_code: code, mode: 'amazonpay' } : { employee_code: code });
   if(error){ notify(error, 'error'); loadExpenses(); return; }
   const st = data.status;
   if(st === 'PAID') notify('Paid ' + fmtINR(data.amount) + ' to ' + (emp.Name || code) + (data.utr ? ' · UTR ' + data.utr : '') + (data.env === 'sandbox' ? ' (TEST mode)' : ''), 'success');
@@ -18783,7 +18791,7 @@ async function renderExGw(){
     </tbody></table></div>` : '<p class="m-0 text-xs p-3" style="color:var(--muted)">No gateway payment yet.</p>';
 }
 document.addEventListener('click', async e => {
-  const el = e.target.closest && e.target.closest('[data-act="ex-gw"],[data-act="gw-status"],#exGwSyncBtn,#exGwIpBtn');
+  const el = e.target.closest && e.target.closest('[data-act="ex-gw"],[data-act="ex-gw-amz"],[data-act="gw-status"],#exGwSyncBtn,#exGwIpBtn');
   if(!el) return;
   if(el.id === 'exGwSyncBtn') return nxGwSync();
   if(el.id === 'exGwIpBtn'){
@@ -18793,6 +18801,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if(el.dataset.act === 'ex-gw') return nxGwPay(el.dataset.code);
+  if(el.dataset.act === 'ex-gw-amz') return nxGwPay(el.dataset.code, true);
   if(el.dataset.act === 'gw-status'){
     const { error, data } = await nxInvoke('pay-expense', { action: 'status', payout_id: Number(el.dataset.id) });
     if(error) return notify(error, 'error');
