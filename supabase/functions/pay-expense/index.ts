@@ -8,6 +8,11 @@ import { CF_BASE, CF_ENV, CORS, callerClient, cfConfigured, cfHeaders, json, map
 
 const clean = (s: string, re: RegExp, max: number) => String(s || "").replace(re, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
+async function sha10(s: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 10);
+}
+
 async function cfGetStatus(transferId: string) {
   const r = await fetch(`${CF_BASE}/transfers?transfer_id=${encodeURIComponent(transferId)}`, { headers: await cfHeaders() });
   const body = await r.json().catch(() => ({}));
@@ -86,13 +91,39 @@ Deno.serve(async (req: Request) => {
   const instrument: Record<string, string> = begin.mode === "UPI"
     ? { vpa: begin.upi_id }
     : { bank_account_number: begin.account_no, bank_ifsc: begin.ifsc };
+
+  // The partner bank rejects transfers with inline payee details (BENE_NOT_REGISTERED),
+  // so the beneficiary is registered first. The id is derived from the payment details:
+  // if the employee's account/UPI changes, a new id is registered automatically.
+  const instKey = begin.mode === "UPI" ? ("u|" + begin.upi_id) : ("b|" + begin.account_no + "|" + begin.ifsc);
+  const beneId = ("NXB_" + code + "_" + (await sha10(instKey))).toUpperCase();
+  let bHttp = 0; let bRes: any = {};
+  try {
+    const br = await fetch(`${CF_BASE}/beneficiary`, {
+      method: "POST",
+      headers: await cfHeaders(),
+      body: JSON.stringify({ beneficiary_id: beneId, beneficiary_name: benName, beneficiary_instrument_details: instrument }),
+    });
+    bHttp = br.status; bRes = await br.json().catch(() => ({}));
+  } catch (e) {
+    await svc.rpc("nx_payout_settle", { p_payout_id: payoutId, p_status: "FAILED", p_provider_id: null, p_utr: null, p_error: "Could not reach the gateway to register the payee: " + String(e).slice(0, 150) });
+    return json({ ok: false, payout_id: payoutId, status: "FAILED", error: "Could not reach the gateway to register the payee. Try again in a minute." }, 502);
+  }
+  const beneOk = (bHttp >= 200 && bHttp < 300) || bHttp === 409
+    || /ALREADY/i.test(String(bRes?.code || "")) || /already exist/i.test(String(bRes?.message || ""));
+  if (!beneOk) {
+    const bmsg = String(bRes?.message || bRes?.code || ("HTTP " + bHttp)).slice(0, 250);
+    await svc.rpc("nx_payout_settle", { p_payout_id: payoutId, p_status: "FAILED", p_provider_id: null, p_utr: null, p_error: "Payee registration failed: " + bmsg });
+    return json({ ok: false, payout_id: payoutId, status: "FAILED", error: "Payee registration failed: " + bmsg }, 400);
+  }
+
   const body = {
     transfer_id: transferId,
     transfer_amount: Number(Number(begin.amount).toFixed(2)),
     transfer_currency: "INR",
     transfer_mode: begin.mode === "UPI" ? "upi" : "imps",
     transfer_remarks: remarks,
-    beneficiary_details: { beneficiary_name: benName, beneficiary_instrument_details: instrument },
+    beneficiary_details: { beneficiary_id: beneId },
   };
 
   await svc.rpc("nx_payout_settle", { p_payout_id: payoutId, p_status: "PROCESSING", p_provider_id: null, p_utr: null, p_error: null });
