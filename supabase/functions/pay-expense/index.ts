@@ -109,13 +109,17 @@ Deno.serve(async (req: Request) => {
     await svc.rpc("nx_payout_settle", { p_payout_id: payoutId, p_status: "FAILED", p_provider_id: null, p_utr: null, p_error: "Could not reach the gateway to register the payee: " + String(e).slice(0, 150) });
     return json({ ok: false, payout_id: payoutId, status: "FAILED", error: "Could not reach the gateway to register the payee. Try again in a minute." }, 502);
   }
-  const beneOk = (bHttp >= 200 && bHttp < 300) || bHttp === 409
+  console.log("beneficiary create", JSON.stringify({ id: beneId, http: bHttp, body: JSON.stringify(bRes).slice(0, 250) }));
+  const beneCreated = bHttp >= 200 && bHttp < 300;
+  const beneOk = beneCreated || bHttp === 409
     || /ALREADY/i.test(String(bRes?.code || "")) || /already exist/i.test(String(bRes?.message || ""));
   if (!beneOk) {
     const bmsg = String(bRes?.message || bRes?.code || ("HTTP " + bHttp)).slice(0, 250);
     await svc.rpc("nx_payout_settle", { p_payout_id: payoutId, p_status: "FAILED", p_provider_id: null, p_utr: null, p_error: "Payee registration failed: " + bmsg });
     return json({ ok: false, payout_id: payoutId, status: "FAILED", error: "Payee registration failed: " + bmsg }, 400);
   }
+  // a freshly registered payee can take a moment to become visible to the transfer API
+  if (beneCreated) await new Promise((r) => setTimeout(r, 2000));
 
   const body = {
     transfer_id: transferId,
@@ -130,8 +134,17 @@ Deno.serve(async (req: Request) => {
 
   let http = 0; let res: any = {};
   try {
-    const r = await fetch(`${CF_BASE}/transfers`, { method: "POST", headers: await cfHeaders(), body: JSON.stringify(body) });
-    http = r.status; res = await r.json().catch(() => ({}));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await fetch(`${CF_BASE}/transfers`, { method: "POST", headers: await cfHeaders(), body: JSON.stringify(body) });
+      http = r.status; res = await r.json().catch(() => ({}));
+      // propagation: the payee was registered a moment ago and the transfer API has not seen it yet
+      if (http >= 400 && http !== 409 && /beneficiary id does not exist/i.test(String(res?.message || ""))) {
+        console.log("transfer retry: beneficiary not visible yet, attempt " + (attempt + 1));
+        await new Promise((rs) => setTimeout(rs, 2500));
+        continue;
+      }
+      break;
+    }
   } catch (e) {
     // network failure: do not retry blindly (the transfer may have gone through) — leave PROCESSING, status check will settle it
     await svc.from("expense_payouts").update({ error_text: "Network error while calling the gateway: " + String(e).slice(0, 200), updated_at: new Date().toISOString() }).eq("id", payoutId);
