@@ -1770,14 +1770,15 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
     <div class="flex items-center gap-3 flex-wrap">
       <h3 class="display font-bold m-0 text-sm"><i class="fa-solid fa-user-secret" style="color:var(--brand)"></i> Wrong-Person Punches — AI Photo Audit</h3>
       <div style="flex:1"></div>
+      <button id="faPhotoBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-image"></i> Show photos</button>
       <span class="chip chip-gray" style="cursor:pointer" data-fa-unit="">All Units</span>
       <span class="chip chip-gray" style="cursor:pointer" data-fa-unit="ZM01">Unit 1</span>
       <span class="chip chip-gray" style="cursor:pointer" data-fa-unit="ZM02">Unit 2</span>
     </div>
     <p class="text-[11px] mt-2 mb-0" style="color:var(--muted)">
       Every December punch photo was re-checked by the new face engine. The cases below are punches where the
-      photo clearly shows a <b>different person</b> than the one the attendance was recorded for.
-      Click a photo to open it full size. This screen is view-only — no record is changed from here.</p>
+      photo shows a <b>different person</b> than the one the attendance was recorded for.
+      This screen is view-only — no record is changed from here.</p>
     <p class="text-[11px] mt-2 mb-0" id="faSummary" style="color:var(--muted)">Loading…</p>
   </div>
   <div class="card" id="faWrap"><p class="m-0 text-sm" style="color:var(--muted)">Loading…</p></div>
@@ -3244,7 +3245,7 @@ $('loginBtn').addEventListener('click', async () => {
 $('loginPass').addEventListener('keydown', e => { if(e.key === 'Enter') $('loginBtn').click(); });
 $('logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
-const ALL_PAGES = ['dashboard','ceo','mis','employees','hiring','attendance','workhours','shifts','leaves','payroll','advances','expenses','assets','compliance','exits','blacklist','tickets','reports','misspunch','faceaudit','art','visitors','letters','ctcreport','ctccalc','idcards','approvals','trial','voice','settings','faq'];
+const ALL_PAGES = ['dashboard','ceo','mis','employees','hiring','attendance','workhours','shifts','leaves','payroll','advances','expenses','assets','compliance','exits','blacklist','tickets','reports','misspunch','art','visitors','letters','ctcreport','ctccalc','idcards','approvals','trial','voice','settings','faq'];
 let ME_EMAIL = '';
 let FACE_CODES = new Set();
 function isSuper(){
@@ -3266,7 +3267,10 @@ function canSeeConfidential(){
   return myPerm().confidential === true;
 }
 const CONFIDENTIAL_PAGES = ['payroll','advances','compliance','reports','letters','ctccalc','ctcreport'];
+// Face Audit is restricted to the Head of Operations only.
+function faCanSee(){ return String(ME_EMAIL || '').trim().toLowerCase() === 'pankaj@zootofashion.com'; }
 function applyConfidential(){
+  if(!faCanSee()){ const _fb = document.querySelector('.nav-item[data-page="faceaudit"]'); if(_fb) _fb.classList.add('hidden'); }
   if(canSeeConfidential()) return;
   document.querySelectorAll('.nav-item[data-page]').forEach(b => { if(CONFIDENTIAL_PAGES.includes(b.dataset.page)) b.classList.add('hidden'); });
   document.body.classList.add('no-confidential');
@@ -4209,7 +4213,8 @@ document.querySelectorAll('.nav-item[data-page]').forEach(btn => {
     const allowed = allowedPages();
     if(!canSeeConfidential() && CONFIDENTIAL_PAGES.includes(page)) return notify('You do not have access to confidential (salary) data', 'error');
     if(page === 'tickets' && !tkCanSee()) return notify('Tickets can be viewed only by HR / Admin', 'error');
-    if(page !== 'adminctl' && page !== 'tickets' && allowed && !allowed.includes(page)) return notify('You do not have access to this page', 'error');
+    if(page === 'faceaudit' && !faCanSee()) return notify('You do not have access to this page', 'error');
+    if(page !== 'adminctl' && page !== 'tickets' && page !== 'faceaudit' && allowed && !allowed.includes(page)) return notify('You do not have access to this page', 'error');
     if(page === 'adminctl' && !isSuper()) return;
     document.querySelectorAll('.page').forEach(p => p.classList.remove('show'));
     $('page-' + page).classList.add('show');
@@ -4251,7 +4256,7 @@ function nxLoadPage(page){
 }
 
 /* ---------------- Face Audit (wrong-person punches) ---------------- */
-let FA_ROWS = null, FA_UNIT = '';
+let FA_ROWS = null, FA_UNIT = '', FA_PHOTOS = false;
 async function faLoad(){
   const wrap = $('faWrap');
   try{
@@ -4265,22 +4270,27 @@ async function faLoad(){
     const u2 = FA_ROWS.filter(x => String(x.recorded_code||'').startsWith('ZM02')).length;
     $('faSummary').innerHTML = '<b>' + FA_ROWS.length + '</b> flagged punches this month &mdash; Unit 1: <b>' + u1 + '</b>, Unit 2: <b>' + u2 + '</b>. Showing: <b>' + rows.length + '</b>.';
     if(!rows.length){ wrap.innerHTML = '<p class="m-0 text-sm" style="color:var(--muted)">No flagged punches for this filter.</p>'; return; }
-    wrap.innerHTML = rows.map(x => {
-      const conf = Math.round(Number(x.confidence || 0) * 100);
-      const d = new Date(x.punch_date + 'T12:00:00');
-      const ds = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-      return '<div class="flex items-center gap-3 py-2" style="border-bottom:1px solid var(--line)">'
-        + (x.photo_url
-            ? '<img src="' + x.photo_url + '" loading="lazy" style="width:64px;height:64px;border-radius:12px;object-fit:cover;cursor:pointer;border:2px solid #fca5a5" onclick="window.open(\'' + x.photo_url + '\',\'_blank\')">'
-            : '<div style="width:64px;height:64px;border-radius:12px;background:var(--line);display:flex;align-items:center;justify-content:center"><i class="fa-solid fa-image-slash" style="color:var(--muted)"></i></div>')
-        + '<div style="flex:1;min-width:0">'
-        +   '<div class="text-xs"><span style="color:#dc2626;font-weight:700">Recorded as: ' + (x.recorded_name || '') + '</span> <span style="color:var(--muted)">(' + (x.recorded_code || '') + ')</span></div>'
-        +   '<div class="text-xs mt-0.5"><span style="color:#16a34a;font-weight:700">Person in photo: ' + (x.actual_name || '') + '</span> <span style="color:var(--muted)">(' + (x.actual_code || '') + ')</span></div>'
-        +   '<div class="text-[11px] mt-0.5" style="color:var(--muted)">' + ds + ' &middot; ' + (x.kind || '') + ' punch</div>'
-        + '</div>'
-        + '<span class="chip ' + (conf >= 70 ? 'chip-red' : 'chip-gray') + '">' + conf + '% match</span>'
-        + '</div>';
-    }).join('');
+    const ph = FA_PHOTOS;
+    wrap.innerHTML = '<div style="overflow-x:auto"><table class="tbl"><thead><tr>'
+      + '<th>Date</th><th>Punch</th><th>Recorded as</th><th>Person in photo</th><th>Match</th>'
+      + (ph ? '<th>Photo</th>' : '')
+      + '</tr></thead><tbody>'
+      + rows.map(x => {
+          const conf = Math.round(Number(x.confidence || 0) * 100);
+          const d = new Date(x.punch_date + 'T12:00:00');
+          const ds = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+          return '<tr>'
+            + '<td style="white-space:nowrap">' + ds + '</td>'
+            + '<td>' + (x.kind || '') + '</td>'
+            + '<td><span style="color:#dc2626;font-weight:600">' + (x.recorded_name || '') + '</span><br><span class="text-[11px]" style="color:var(--muted)">' + (x.recorded_code || '') + '</span></td>'
+            + '<td><span style="color:#16a34a;font-weight:600">' + (x.actual_name || '') + '</span><br><span class="text-[11px]" style="color:var(--muted)">' + (x.actual_code || '') + '</span></td>'
+            + '<td><span class="chip ' + (conf >= 70 ? 'chip-red' : 'chip-gray') + '">' + conf + '%</span></td>'
+            + (ph ? ('<td>' + (x.photo_url
+                ? '<img src="' + x.photo_url + '" loading="lazy" style="width:56px;height:56px;border-radius:10px;object-fit:cover;cursor:pointer;border:1px solid var(--line)" onclick="window.open(\'' + x.photo_url + '\',\'_blank\')">'
+                : '<span class="text-[11px]" style="color:var(--muted)">No photo</span>') + '</td>') : '')
+            + '</tr>';
+        }).join('')
+      + '</tbody></table></div>';
   }catch(e){
     wrap.innerHTML = '<p class="m-0 text-sm" style="color:#dc2626">Could not load the audit list: ' + ((e && e.message) || e) + '</p>';
   }
@@ -4290,6 +4300,13 @@ document.querySelectorAll('[data-fa-unit]').forEach(ch => ch.addEventListener('c
   document.querySelectorAll('[data-fa-unit]').forEach(c => c.classList.toggle('chip-blue', c === ch));
   faLoad();
 }));
+$('faPhotoBtn').addEventListener('click', () => {
+  FA_PHOTOS = !FA_PHOTOS;
+  $('faPhotoBtn').innerHTML = FA_PHOTOS
+    ? '<i class="fa-solid fa-image"></i> Hide photos'
+    : '<i class="fa-solid fa-image"></i> Show photos';
+  faLoad();
+});
 
 /* ===== Khud taaza hone wala panel =====
    Pehle data sirf page khulte waqt padha jaata tha aur JS ki memory me pada rehta tha.
