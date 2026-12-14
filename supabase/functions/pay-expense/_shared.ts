@@ -69,7 +69,15 @@ export function mapTransfer(t: any): Mapped {
   if (st === "SUCCESS" && (code === "" || code === "COMPLETED")) return { status: "PAID", note: desc };
   if (st === "SUCCESS") return { status: "PROCESSING", note: "Sent to beneficiary (" + code + ")" };
   if (st === "REVERSED") return { status: "REVERSED", note: desc || "Reversed by the bank" };
-  if (st === "FAILED" || st === "REJECTED" || st === "MANUALLY_REJECTED") return { status: "FAILED", note: (code ? code + ": " : "") + (desc || "Transfer " + st.toLowerCase()) };
+  if (st === "FAILED" || st === "REJECTED" || st === "MANUALLY_REJECTED") {
+    let note = (code ? code + ": " : "") + (desc || "Transfer " + st.toLowerCase());
+    // Cashfree has UPI payouts from the wallet disabled (their partner-bank issue);
+    // this is the error their side returns for a UPI-mode attempt.
+    if (code === "ERROR_SELECTING_FUND_SOURCE") {
+      note = "UPI payouts are currently disabled by the gateway. Add the employee's bank account and IFSC to the profile and pay again via bank transfer. (" + note + ")";
+    }
+    return { status: "FAILED", note };
+  }
   return { status: "PROCESSING", note: st + (code ? " / " + code : "") };
 }
 
