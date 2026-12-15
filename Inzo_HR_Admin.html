@@ -3261,10 +3261,11 @@ function normPerm(v){
   return Object.assign({ pages: ALL_PAGES.filter(x => x !== 'settings'), approve: { leave:true, ot:false, expense:true, advance:true, attfix:false }, finalize: true, confidential: true, manualAtt: true, dept: '', desig: '' }, v || {});
 }
 function canSeeConfidential(){
-  if(isSuper() || isAdminRole()) return true;   // Admin role = super jaisa: salary/bank data dikhega
-  if(adminRoleOf(ME_EMAIL).dept.includes('ACCOUNT')) return true;
-  if(!(SETTINGS.adminPerms || {})[ME_EMAIL]) return false;
-  return myPerm().confidential === true;
+  if(isSuper()) return true;
+  // Per-admin setting from Admin Control decides; normPerm defaults confidential to true,
+  // so existing admins keep access unless the switch was explicitly turned off.
+  if((SETTINGS.adminPerms || {})[ME_EMAIL]) return myPerm().confidential === true;
+  return adminRoleOf(ME_EMAIL).dept.includes('ACCOUNT');
 }
 const CONFIDENTIAL_PAGES = ['payroll','advances','compliance','reports','letters','ctccalc','ctcreport'];
 // Face Audit is restricted to the Head of Operations only.
@@ -3365,8 +3366,8 @@ function isCEO(){
 function roleCEO(){ const r = myEmpRole().desig; return isSuper() || r.includes('CEO') || r.includes('CHIEF EXECUTIVE') || r.includes('MANAGING DIRECTOR'); }
 // Accounts Manager only
 function roleAcctMgr(){ const r = myEmpRole(); return isSuper() || r.dept.includes('ACCOUNT') || canSeeConfidential(); }
-function canFinalize(){ return isSuper() || isAdminRole() || !((SETTINGS.adminPerms || {})[ME_EMAIL]); }
-function canManualAtt(){ if(MANUAL_ATT_OFF) return false; return isSuper() || isAdminRole() || !((SETTINGS.adminPerms || {})[ME_EMAIL]); }
+function canFinalize(){ return isSuper() || !((SETTINGS.adminPerms || {})[ME_EMAIL]) || myPerm().finalize === true; }
+function canManualAtt(){ if(MANUAL_ATT_OFF) return false; return isSuper() || !((SETTINGS.adminPerms || {})[ME_EMAIL]) || myPerm().manualAtt !== false; }
 function applyPerms(){
   document.body.classList.toggle('not-super', !isSuper());   // export buttons are super-admin only
   const allowed = allowedPages();
