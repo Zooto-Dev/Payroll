@@ -1762,6 +1762,13 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
   </div>
   <p class="text-xs mb-3" style="color:var(--muted)"><i class="fa-solid fa-pen"></i> Click directly on the generated letter to edit any text before printing.</p>
   <div class="paper-desk hidden" id="letterDesk"><div id="letterPaper"></div></div>
+  <div class="card mt-4 hidden" id="letterRegCard">
+    <div class="flex items-center gap-3 flex-wrap mb-2">
+      <h3 class="display font-bold m-0"><i class="fa-solid fa-book" style="color:var(--brand)"></i> Issued Letters Register</h3>
+      <span class="text-[10px]" style="color:var(--muted)">Every letter generated from this page, newest first — visible only to you</span>
+    </div>
+    <div id="letterRegBody"></div>
+  </div>
 </div>
 
 <!-- ================= ID CARDS ================= -->
@@ -4247,7 +4254,7 @@ function nxLoadPage(page){
   if(page === 'exits') loadExits();
   if(page === 'blacklist') loadBlacklist();
   if(page === 'tickets') loadTickets();
-  if(page === 'letters') loadOutbox();
+  if(page === 'letters'){ loadOutbox(); nxLetterRegLoad(); }
   if(page === 'reports') loadReports();
   if(page === 'adminctl'){ NX_AUTH_USERS = null; renderAdminCtl(); }
   if(page === 'ctccalc'){ renderCtcMaster(); }
@@ -12440,6 +12447,18 @@ function annexureHTML(gross, code){
   <p style="font-size:10.5px;color:#64748b">Statutory deductions (PF/ESI/PT) as applicable under law will be deducted from the gross salary.</p>`;
 }
 
+// Key fields of the letter being generated — saved in doc_register.meta so the
+// reason/ground can be read later from the register instead of only the print.
+function nxLetterMetaOf(kind){
+  const g = id => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+  const m = {};
+  if(kind === 'warning'){ m.reason = g('warnReason'); }
+  if(kind === 'showcause'){ m.allegation = g('scAllegation'); m.incident_date = g('scDate'); m.reply_days = g('scDays'); }
+  if(kind === 'termination'){ m.ground = g('termGround'); m.last_working_day = g('termDate'); m.show_cause_dated = g('termScnDate'); m.notice = g('termNotice'); }
+  if(kind === 'promotion'){ m.new_designation = g('promoDesig'); m.new_gross = g('promoGross'); m.effective_from = g('promoDate'); }
+  Object.keys(m).forEach(k => { if(!m[k]) delete m[k]; });
+  return m;
+}
 // generate a unique sequential doc number for a given type, and log it so it can be verified later
 async function logRenderedDoc(kind, title, code, name){
   try{
@@ -12447,11 +12466,59 @@ async function logRenderedDoc(kind, title, code, name){
     let m = txt.match(/Ref:\s*([A-Za-z0-9\/\-]+)/) || txt.match(/Certificate No\.?\s*([A-Za-z0-9\/\-]+)/i);
     const doc_no = m ? m[1].trim() : null;
     if(!doc_no) return;
+    const meta = nxLetterMetaOf(kind);
+    if(kind !== 'pfceiling'){ try{ meta.html = $('letterPaper').innerHTML; }catch(e){} }
     const { data: ex } = await sb.from('doc_register').select('id').ilike('doc_no', doc_no).maybeSingle();
-    if(ex) return;
-    await sb.from('doc_register').insert([{ doc_no, doc_type: kind, employee_code: code || null, employee_name: name || null, title: title || kind, issued_by: ME_EMAIL }]);
+    if(ex) await sb.from('doc_register').update({ title: title || kind, issued_by: ME_EMAIL, meta }).eq('id', ex.id);
+    else await sb.from('doc_register').insert([{ doc_no, doc_type: kind, employee_code: code || null, employee_name: name || null, title: title || kind, issued_by: ME_EMAIL, meta }]);
+    nxLetterRegLoad();
   }catch(e){}
 }
+// Issued Letters Register — restricted to the Head of Operations (same rule as Face Audit).
+async function nxLetterRegLoad(){
+  const card = $('letterRegCard'); if(!card) return;
+  if(!faCanSee()){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const host = $('letterRegBody');
+  host.innerHTML = '<p class="text-xs" style="color:var(--muted)">Loading…</p>';
+  const { data, error } = await sb.from('doc_register')
+    .select('id, doc_no, doc_type, title, employee_code, employee_name, issued_on, issued_by, meta, created_at')
+    .order('created_at', { ascending: false }).limit(150);
+  if(error){ host.innerHTML = `<p class="text-xs" style="color:var(--bad)">${esc(error.message)}</p>`; return; }
+  window._letterReg = data || [];
+  if(!data || !data.length){ host.innerHTML = '<p class="text-sm" style="color:var(--muted)">No letters have been issued yet.</p>'; return; }
+  const dtl = r => {
+    const m = r.meta || {}; const bits = [];
+    if(m.reason) bits.push('Reason: ' + m.reason);
+    if(m.ground) bits.push('Ground: ' + m.ground);
+    if(m.allegation) bits.push('Allegation: ' + m.allegation);
+    if(m.last_working_day) bits.push('Last working day: ' + m.last_working_day);
+    if(m.new_designation) bits.push('New designation: ' + m.new_designation);
+    return bits.map(esc).join('<br>');
+  };
+  host.innerHTML = `<div style="overflow:auto"><table class="tbl"><thead><tr>
+    <th>Date</th><th>Document No</th><th>Letter</th><th>Employee</th><th>Issued by</th><th>Details</th><th></th></tr></thead><tbody>` +
+    data.map(r => `<tr>
+      <td style="white-space:nowrap">${esc(String(r.issued_on || r.created_at || '').slice(0,10))}</td>
+      <td style="white-space:nowrap">${esc(r.doc_no || '—')}</td>
+      <td>${esc(r.title || r.doc_type || '—')}</td>
+      <td>${esc(r.employee_name || '—')}${r.employee_code ? '<br><small style="color:var(--muted)">' + esc(r.employee_code) + '</small>' : ''}</td>
+      <td>${esc(r.issued_by || '—')}</td>
+      <td style="max-width:360px">${dtl(r) || '<span style="color:var(--muted)">Not recorded (issued before details were saved)</span>'}</td>
+      <td>${r.meta && r.meta.html ? `<button class="btn btn-ghost btn-sm" data-act="letter-reg-view" data-id="${r.id}"><i class="fa-solid fa-eye"></i> View</button>` : ''}</td>
+    </tr>`).join('') + '</tbody></table></div>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act="letter-reg-view"]'); if(!b) return;
+  const r = (window._letterReg || []).find(x => String(x.id) === String(b.dataset.id));
+  if(!r || !r.meta || !r.meta.html) return;
+  $('letterPaper').innerHTML = r.meta.html;
+  $('letterDesk').classList.remove('hidden');
+  $('letterPrintBtn').classList.remove('hidden');
+  $('letterDocBtn').classList.add('hidden');
+  window._letterCtx = null;
+  $('letterDesk').scrollIntoView({ behavior: 'smooth' });
+});
 async function nextDocNo(kind, code, name, title){
   const S = getSettings();
   const co = (S.name || 'CO').split(' ')[0].toUpperCase();
