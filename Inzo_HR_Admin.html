@@ -12503,7 +12503,7 @@ async function nxLetterRegLoad(){
       <td style="white-space:nowrap">${esc(String(r.issued_on || r.created_at || '').slice(0,10))}</td>
       <td style="white-space:nowrap">${esc(r.doc_no || '—')}</td>
       <td>${esc(r.title || r.doc_type || '—')}</td>
-      <td>${esc(r.employee_name || '—')}${r.employee_code ? '<br><small style="color:var(--muted)">' + esc(r.employee_code) + '</small>' : ''}</td>
+      <td>${esc(r.employee_name || '') || (r.doc_type === 'offer' ? '<span style="color:var(--muted)">Candidate — name not recorded</span>' : '—')}${r.employee_code ? '<br><small style="color:var(--muted)">' + esc(r.employee_code) + '</small>' : ''}</td>
       <td>${esc(r.issued_by || '—')}</td>
       <td style="max-width:360px">${dtl(r) || '<span style="color:var(--muted)">Not recorded (issued before details were saved)</span>'}</td>
       <td>${r.meta && r.meta.html ? `<button class="btn btn-ghost btn-sm" data-act="letter-reg-view" data-id="${r.id}"><i class="fa-solid fa-eye"></i> View</button>` : ''}</td>
