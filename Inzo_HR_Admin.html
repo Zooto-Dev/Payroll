@@ -4127,7 +4127,7 @@ function activeEmps(){ return EMP.filter(e => String(e.Status).toUpperCase() ===
 function fillEmpSelects(){
   const opts = activeEmps().map(e => `<option value="${esc(e['Employee code'])}">${esc(e.Name)} (${esc(e['Employee code'])})</option>`).join('');
   $('advEmp').innerHTML = opts;
-  $('letterEmp').innerHTML = opts;
+  $('letterEmp').innerHTML = '<option value="">— Select employee —</option>' + opts;
   $('lvEmp').innerHTML = opts;
   $('ulEmp').innerHTML = '<option value="">— select employee —</option>' + opts;
   $('fxEmp').innerHTML = opts;
@@ -12456,6 +12456,7 @@ function nxLetterMetaOf(kind){
   if(kind === 'showcause'){ m.allegation = g('scAllegation'); m.incident_date = g('scDate'); m.reply_days = g('scDays'); }
   if(kind === 'termination'){ m.ground = g('termGround'); m.last_working_day = g('termDate'); m.show_cause_dated = g('termScnDate'); m.notice = g('termNotice'); }
   if(kind === 'promotion'){ m.new_designation = g('promoDesig'); m.new_gross = g('promoGross'); m.effective_from = g('promoDate'); }
+  if(kind === 'offer'){ m.candidate = g('offName'); m.designation = g('offDesig'); m.joining_date = g('offDOJ'); }
   Object.keys(m).forEach(k => { if(!m[k]) delete m[k]; });
   return m;
 }
@@ -12801,8 +12802,12 @@ $('letterGenBtn').addEventListener('click', async () => {
   $('letterPaper').innerHTML = html;
   $('letterDesk').classList.remove('hidden');
   $('letterPrintBtn').classList.remove('hidden');
-  const _emp = EMP.find(x => x['Employee code'] === ($('letterEmp') ? $('letterEmp').value : ''));
-  logRenderedDoc(t, ($('letterType').selectedOptions[0]||{}).text || t, _emp ? _emp['Employee code'] : '', _emp ? _emp.Name : '');
+  // An offer letter is for a candidate, not an employee — never attribute it to
+  // whoever happens to be selected (or first) in the hidden employee dropdown.
+  const _isCand = (t === 'offer');
+  const _emp = _isCand ? null : EMP.find(x => x['Employee code'] === ($('letterEmp') ? $('letterEmp').value : ''));
+  logRenderedDoc(t, ($('letterType').selectedOptions[0]||{}).text || t, _emp ? _emp['Employee code'] : '',
+    _isCand ? ($('offName') ? $('offName').value.trim() : '') : (_emp ? _emp.Name : ''));
   const isEmpLetter = t !== 'offer';
   window._letterCtx = isEmpLetter ? { code: $('letterEmp').value, type: t.toUpperCase() + '_LETTER' } : null;
   $('letterDocBtn').classList.toggle('hidden', !isEmpLetter);
