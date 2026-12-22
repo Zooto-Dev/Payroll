@@ -502,6 +502,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">Your key result areas, as assigned by the management. Your performance is reviewed against these.</p>
         <div id="kraList"><p class="tm-empty">Loading…</p></div>
       </div>
+      <div class="card" id="nxWorkCard" style="margin-top:10px">
+        <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-list-check" style="color:#1d4ed8"></i> My work in Nexus 2.0</h3>
+        <div id="nxWork"><p class="tm-empty">Loading…</p></div>
+      </div>
       </div>
       <div class="req-sec hidden" id="rs-assets">
       <div class="card"><h3 class="display font-bold mt-0 mb-2 text-sm"><i class="fa-solid fa-boxes-stacked" style="color:var(--brand)"></i> My Assets</h3><div id="assetBox"><p class="m-0 text-xs" style="color:var(--muted)">Loading…</p></div></div>
@@ -1607,6 +1611,7 @@ document.querySelectorAll('.req-tile').forEach(t => t.addEventListener('click', 
 }));
 /* ===== My KRA (staff only; rows synced from Nexus 2.0 into kra_records) ===== */
 async function loadKra(){
+  loadNexusWork();
   const box = $('kraList'); if(!box) return;
   box.innerHTML = '<p class="tm-empty">Loading…</p>';
   try{
@@ -1632,6 +1637,29 @@ async function loadKra(){
         </div>
       </div>`).join('') +
       (tw ? `<p style="text-align:right;font-size:11px;color:var(--muted);margin:4px 2px 0">${L('Total weight','कुल वेटेज')}: <b>${tw}%</b></p>` : '');
+  }catch(e){
+    box.innerHTML = `<p class="tm-empty" style="color:#b91c1c">${esc(e.message || 'Could not load')}</p>`;
+  }
+}
+/* ===== My work in Nexus 2.0 (pushed by Nexus into nexus_work; only the employee's own row comes back) =====
+   Every kind of work set in the employee's name in Nexus, each listed once — not counts, dates or scores. */
+async function loadNexusWork(){
+  const box = $('nxWork'); if(!box) return;
+  box.innerHTML = '<p class="tm-empty">Loading…</p>';
+  try{
+    const { data, error } = await sb.rpc('ess_get_nexus_work', { p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE });
+    if(error) throw error;
+    if(!data || data.error) throw new Error((data && data.error) || 'Could not load');
+    if(!data.found){ box.innerHTML = `<p class="tm-empty"><i class="fa-solid fa-link-slash"></i>${L('Your Nexus 2.0 work is not linked yet. It appears here once your employee code is set in Nexus.','आपका Nexus 2.0 का काम अभी जुड़ा नहीं है। Nexus में आपका employee code लगते ही यहाँ दिखेगा।')}</p>`; return; }
+    const work = ((data.data || {}).work || []);
+    if(!work.length){ box.innerHTML = `<p class="tm-empty">${L('Nothing is set in your name in Nexus yet.','Nexus में अभी आपके नाम पर कुछ तय नहीं है।')}</p>`; return; }
+    box.innerHTML = `<p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">${L('The work that is in your name in Nexus 2.0.','Nexus 2.0 में आपके नाम पर ये काम हैं।')}</p>` +
+      work.map((r, i) => `<div style="border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:7px;background:#fff">
+        <div style="display:flex;gap:9px;align-items:baseline"><span style="font-weight:800;color:#1d4ed8;font-size:13px">${i + 1}.</span>
+          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:13px;line-height:1.45">${esc(r.task)}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(r.area || '')}${r.when ? ' · ' + esc(r.when) : ''}</div></div>
+          ${r.tat ? `<span style="font-size:10.5px;font-weight:700;background:#e0e7ff;color:#3730a3;border-radius:999px;padding:2px 9px;white-space:nowrap">TAT ${esc(r.tat)}</span>` : ''}
+        </div></div>`).join('');
   }catch(e){
     box.innerHTML = `<p class="tm-empty" style="color:#b91c1c">${esc(e.message || 'Could not load')}</p>`;
   }
