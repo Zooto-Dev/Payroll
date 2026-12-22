@@ -402,6 +402,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <button class="req-tile" data-rs="payslip"><span class="rt-ic" style="background:#d1fae5;color:#059669"><i class="fa-solid fa-indian-rupee-sign"></i></span><span>Payslips</span></button>
         <button class="req-tile" data-rs="assets"><span class="rt-ic" style="background:#ede9fe;color:#7c3aed"><i class="fa-solid fa-boxes-stacked"></i></span><span>My Assets</span></button>
         <button class="req-tile hidden" id="tilKra" data-rs="kra"><span class="rt-ic" style="background:#fce7f3;color:#be185d"><i class="fa-solid fa-bullseye"></i></span><span>My KRA</span></button>
+        <button class="req-tile hidden" id="tilWpass" data-rs="wpass"><span class="rt-ic" style="background:#d1fae5;color:#059669"><i class="fa-solid fa-id-card-clip"></i></span><span>Work Pass</span></button>
         <button class="req-tile hidden" id="tilAmgr" data-rs="amgr"><span class="rt-ic" style="background:#ccfbf1;color:#0f766e"><i class="fa-solid fa-warehouse"></i></span><span data-en="Asset Mgmt" data-hi="सामान / असेट">Asset Mgmt</span></button>
         <button class="req-tile hidden" id="tilStr" data-rs="strength"><span class="rt-ic" style="background:#ffedd5;color:#c2410c"><i class="fa-solid fa-users-line"></i></span><span data-en="Strength" data-hi="\u0939\u093e\u091c\u093f\u0930\u0940 \u0938\u0902\u0916\u094d\u092f\u093e">Strength</span></button>
         <button class="req-tile hidden" id="tilRoster" data-rs="roster"><span class="rt-ic" style="background:#fef3c7;color:#b45309"><i class="fa-solid fa-calendar-week"></i></span><span data-en="Shift Roster" data-hi="शिफ़्ट रोस्टर">Shift Roster</span></button>
@@ -471,6 +472,29 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
       </div>
       <div class="req-sec hidden" id="rs-payslip">
       <div class="card"><h3 class="display font-bold mt-0 mb-2 text-sm"><i class="fa-solid fa-indian-rupee-sign" style="color:var(--brand)"></i> My Payslips</h3><div id="payBox"></div></div>
+      </div>
+      <div class="req-sec hidden" id="rs-wpass">
+      <div class="card" id="wpCard">
+        <div class="tm-ch">
+          <h3><i class="fa-solid fa-id-card-clip" style="color:#059669"></i> Work Pass — Trial Worker</h3>
+          <span class="chip chip-gray">3 din valid</span>
+        </div>
+        <p class="tm-note">Naye worker ka 3-din trial pass banao. Worker gate kiosk par IN/OUT karega. Trial ke baad yahin se <b>Employee Banao</b> — HR approve karega to payroll me aa jayega.</p>
+        <div class="grid gap-2 mb-2" style="grid-template-columns:1fr 1fr">
+          <input id="wpeName" class="inp m-0" placeholder="Worker ka naam *" style="text-transform:uppercase">
+          <input id="wpePhone" type="tel" maxlength="10" class="inp m-0" placeholder="Mobile">
+          <input id="wpeDept" class="inp m-0" placeholder="Department" style="text-transform:uppercase">
+          <input id="wpeLine" class="inp m-0" placeholder="Line (optional)" style="text-transform:uppercase">
+        </div>
+        <button class="btn btn-primary w-full" onclick="wpEssCreate()" style="background:#059669;border-color:#059669"><i class="fa-solid fa-id-card-clip"></i> Work Pass Banao</button>
+        <div id="wpeList" class="mt-3"></div>
+        <div id="wpePastWrap" class="hidden mt-2">
+          <button id="wpePastBtn" class="btn btn-ghost w-full justify-center" style="font-size:12px;padding:8px" onclick="wpEssTogglePast()">
+            <i class="fa-solid fa-clock-rotate-left"></i> <span id="wpePastLbl"></span>
+          </button>
+          <div id="wpePast" class="hidden mt-2"></div>
+        </div>
+      </div>
       </div>
       <div class="req-sec hidden" id="rs-kra">
       <div class="card">
@@ -909,27 +933,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
     </div>
   </div>
 
-  <div class="card hidden" id="wpCard">
-    <div class="tm-ch">
-      <h3><i class="fa-solid fa-id-card-clip" style="color:#059669"></i> Work Pass — Trial Worker</h3>
-      <span class="chip chip-gray">3 din valid</span>
-    </div>
-    <p class="tm-note">Naye worker ka 3-din trial pass banao. Worker gate kiosk par IN/OUT karega. Trial ke baad yahin se <b>Employee Banao</b> — HR approve karega to payroll me aa jayega.</p>
-    <div class="grid gap-2 mb-2" style="grid-template-columns:1fr 1fr">
-      <input id="wpeName" class="inp m-0" placeholder="Worker ka naam *" style="text-transform:uppercase">
-      <input id="wpePhone" type="tel" maxlength="10" class="inp m-0" placeholder="Mobile">
-      <input id="wpeDept" class="inp m-0" placeholder="Department" style="text-transform:uppercase">
-      <input id="wpeLine" class="inp m-0" placeholder="Line (optional)" style="text-transform:uppercase">
-    </div>
-    <button class="btn btn-primary w-full" onclick="wpEssCreate()" style="background:#059669;border-color:#059669"><i class="fa-solid fa-id-card-clip"></i> Work Pass Banao</button>
-    <div id="wpeList" class="mt-3"></div>
-    <div id="wpePastWrap" class="hidden mt-2">
-      <button id="wpePastBtn" class="btn btn-ghost w-full justify-center" style="font-size:12px;padding:8px" onclick="wpEssTogglePast()">
-        <i class="fa-solid fa-clock-rotate-left"></i> <span id="wpePastLbl"></span>
-      </button>
-      <div id="wpePast" class="hidden mt-2"></div>
-    </div>
-  </div>
 
   <div class="card hidden" id="teamLineCard">
     <div class="tm-ch">
@@ -1464,7 +1467,7 @@ async function loadTeamApprovals(){
       $('tabTeam').classList.remove('hidden');
       $('tabTeam').innerHTML = '<i class="fa-solid fa-people-group"></i>Team' + (reqs.length ? ' <span class="chip chip-bad" style="font-size:9px;padding:1px 6px">' + reqs.length + '</span>' : '');
       card.classList.remove('hidden');
-      const wpc = $('wpCard'); if(wpc){ wpc.classList.remove('hidden'); wpEssLoad(); }
+      const wpt = $('tilWpass'); if(wpt){ wpt.classList.remove('hidden'); wpEssLoad(); }
       const tmc = $('teamMonthCard'); if(tmc){ tmc.classList.remove('hidden'); if(!$('tmMonth').value){ $('tmMonth').value = new Date().toISOString().slice(0,7); } loadTeamMonth(); }
       const arc = $('artEssCard'); if(arc){ arc.classList.remove('hidden'); essArtInit(); }
     }
@@ -1600,7 +1603,7 @@ document.querySelectorAll('.req-tile').forEach(t => t.addEventListener('click', 
   const opening = sec.classList.contains('hidden');
   document.querySelectorAll('.req-sec').forEach(s => s.classList.add('hidden'));
   document.querySelectorAll('.req-tile').forEach(x => x.classList.remove('active'));
-  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'policy') loadPolicies(); if(t.dataset.rs === 'kra') loadKra(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
+  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'policy') loadPolicies(); if(t.dataset.rs === 'kra') loadKra(); if(t.dataset.rs === 'wpass') wpEssLoad(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
 }));
 /* ===== My KRA (staff only; rows synced from Nexus 2.0 into kra_records) ===== */
 async function loadKra(){
