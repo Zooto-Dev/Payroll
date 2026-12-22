@@ -478,6 +478,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">Your key result areas, as assigned by the management. Your performance is reviewed against these.</p>
         <div id="kraList"><p class="tm-empty">Loading…</p></div>
       </div>
+      <div class="card" id="nxWorkCard" style="margin-top:10px">
+        <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-list-check" style="color:#1d4ed8"></i> My work in Nexus 2.0</h3>
+        <div id="nxWork"><p class="tm-empty">Loading…</p></div>
+      </div>
       </div>
       <div class="req-sec hidden" id="rs-assets">
       <div class="card"><h3 class="display font-bold mt-0 mb-2 text-sm"><i class="fa-solid fa-boxes-stacked" style="color:var(--brand)"></i> My Assets</h3><div id="assetBox"><p class="m-0 text-xs" style="color:var(--muted)">Loading…</p></div></div>
@@ -1604,6 +1608,7 @@ document.querySelectorAll('.req-tile').forEach(t => t.addEventListener('click', 
 }));
 /* ===== My KRA (staff only; rows synced from Nexus 2.0 into kra_records) ===== */
 async function loadKra(){
+  loadNexusWork();
   const box = $('kraList'); if(!box) return;
   box.innerHTML = '<p class="tm-empty">Loading…</p>';
   try{
@@ -1629,6 +1634,59 @@ async function loadKra(){
         </div>
       </div>`).join('') +
       (tw ? `<p style="text-align:right;font-size:11px;color:var(--muted);margin:4px 2px 0">${L('Total weight','कुल वेटेज')}: <b>${tw}%</b></p>` : '');
+  }catch(e){
+    box.innerHTML = `<p class="tm-empty" style="color:#b91c1c">${esc(e.message || 'Could not load')}</p>`;
+  }
+}
+/* ===== My work in Nexus 2.0 (pushed by Nexus into nexus_work; only the employee's own row comes back) =====
+   Responsibilities set in the employee's name, their open tasks and their MIS score. */
+async function loadNexusWork(){
+  const box = $('nxWork'); if(!box) return;
+  box.innerHTML = '<p class="tm-empty">Loading…</p>';
+  try{
+    const { data, error } = await sb.rpc('ess_get_nexus_work', { p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE });
+    if(error) throw error;
+    if(!data || data.error) throw new Error((data && data.error) || 'Could not load');
+    if(!data.found){ box.innerHTML = `<p class="tm-empty"><i class="fa-solid fa-link-slash"></i>${L('Your Nexus 2.0 work is not linked yet. It appears here once your employee code is set in Nexus.','आपका Nexus 2.0 का काम अभी जुड़ा नहीं है। Nexus में आपका employee code लगते ही यहाँ दिखेगा।')}</p>`; return; }
+    const d = data.data || {}, c = d.counts || {}, sc = d.score, resp = d.resp || [], tasks = d.tasks || [];
+    const when = x => { const t = new Date(x); return isNaN(t) ? '' : t.toLocaleString('en-IN', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kolkata' }); };
+    const chip = (lbl, v, bg, fg) => `<div style="flex:1;min-width:64px;background:${bg};border-radius:10px;padding:7px 8px;text-align:center"><div style="font-size:17px;font-weight:800;color:${fg}">${v}</div><div style="font-size:10px;color:${fg};opacity:.85">${lbl}</div></div>`;
+    const scCol = s => s == null ? '#475569' : s >= -10 ? '#15803d' : s >= -30 ? '#b45309' : '#b91c1c';
+    let h = `<p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">${L('Updated','अपडेट')}: ${esc(when(data.updated_at || d.at))}</p>`;
+    // score
+    if(sc){
+      h += `<div style="border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#fff">
+        <div style="display:flex;align-items:center;gap:12px"><div style="font-size:26px;font-weight:800;color:${scCol(sc.score)}">${esc(Number(sc.score).toFixed(2))}</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5">${L('MIS score (0 is best)','MIS स्कोर (0 सबसे अच्छा)')}<br>${sc.total} ${L('tasks','काम')} · ${sc.done} ${L('done','पूरे')} · ${sc.on_time} ${L('on time','समय पर')} · ${sc.overdue} ${L('overdue','बाकी देर से')}</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-top:8px;font-size:11px">
+          <div>${L('Work completed','काम पूरा')} <b>${sc.completion}%</b> <span style="color:var(--muted)">(35)</span></div>
+          <div>${L('On time','समय पर')} <b>${sc.on_time_pct}%</b> <span style="color:var(--muted)">(35)</span></div>
+          <div>${L('Volume','कितना काम')} <b>${sc.volume}%</b> <span style="color:var(--muted)">(15)</span></div>
+          <div>${L('Consistency','हर महीने एक जैसा')} <b>${sc.consistency}%</b> <span style="color:var(--muted)">(15)</span></div>
+        </div></div>`;
+    }
+    // counts
+    h += `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">` +
+      chip(L('Delayed','देरी'), c.delayed || 0, '#fee2e2', '#b91c1c') + chip(L('Today','आज'), c.today || 0, '#fef3c7', '#b45309') +
+      chip(L('Upcoming','आगे'), c.upcoming || 0, '#e0e7ff', '#3730a3') + (c.hold ? chip(L('On hold','होल्ड'), c.hold, '#f1f5f9', '#475569') : '') +
+      chip(L('Done (30 days)','पूरे (30 दिन)'), c.done30 || 0, '#dcfce7', '#15803d') + `</div>`;
+    // responsibilities
+    h += `<div style="font-weight:700;font-size:12px;margin:4px 0 6px">${L('Work set in my name','मेरे नाम पर तय काम')} (${resp.length})</div>`;
+    h += resp.length ? resp.map((r, i) => `<div style="border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;background:#fff">
+        <div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#1d4ed8;font-size:12px">${i + 1}.</span><div style="flex:1;min-width:0;font-weight:600;font-size:12.5px">${esc(r.task)}</div>
+        ${r.tat ? `<span style="font-size:10.5px;font-weight:700;background:#e0e7ff;color:#3730a3;border-radius:999px;padding:2px 8px;white-space:nowrap">${esc(r.tat)}</span>` : ''}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(r.area)}${r.when && r.when !== 'Always' ? ' · ' + esc(r.when) : ''}</div></div>`).join('')
+      : `<p class="tm-empty">${L('Nothing is set in your name in Nexus yet.','Nexus में अभी आपके नाम पर कुछ तय नहीं है।')}</p>`;
+    // open tasks
+    h += `<div style="font-weight:700;font-size:12px;margin:12px 0 6px">${L('My open tasks','मेरे खुले काम')} (${tasks.length})</div>`;
+    h += tasks.length ? tasks.map((t, ti) => { const late = t.status === 'Delayed';
+      return `<div class="${ti >= 10 ? 'nxw-more hidden' : ''}" style="border:1.5px solid ${late ? '#fecaca' : 'var(--line)'};border-radius:10px;padding:8px 10px;margin-bottom:6px;background:#fff">
+        <div style="display:flex;gap:8px;align-items:baseline"><div style="flex:1;min-width:0;font-weight:600;font-size:12.5px">${esc(t.task)}</div>
+        <span style="font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap;background:${late ? '#fee2e2' : t.status === 'Pending' ? '#fef3c7' : '#e0e7ff'};color:${late ? '#b91c1c' : t.status === 'Pending' ? '#b45309' : '#3730a3'}">${esc(t.status === 'Pending' ? 'Today' : t.status)}</span></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px">${esc([t.ref, t.party].filter(Boolean).join(' · '))}${t.ref || t.party ? ' · ' : ''}${L('Plan','प्लान')}: ${esc(when(t.planned))}${t.delay_txt ? ` · <b style="color:#b91c1c">${L('Late','देरी')} ${esc(t.delay_txt)}</b>` : ''}</div></div>`; }).join('')
+      : `<p class="tm-empty">${L('No open task right now.','अभी कोई खुला काम नहीं है।')}</p>`;
+    if(tasks.length > 10) h += `<button type="button" class="btn" style="width:100%;font-size:12px" onclick="document.querySelectorAll('#nxWork .nxw-more').forEach(e=>e.classList.remove('hidden'));this.remove()">${L('Show all','सब दिखाएँ')} (${tasks.length})</button>`;
+    box.innerHTML = h;
   }catch(e){
     box.innerHTML = `<p class="tm-empty" style="color:#b91c1c">${esc(e.message || 'Could not load')}</p>`;
   }
