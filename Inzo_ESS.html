@@ -401,6 +401,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <button class="req-tile hidden" id="tilFuel" data-rs="fuel"><span class="rt-ic" style="background:#dbeafe;color:#2563eb"><i class="fa-solid fa-gas-pump"></i></span><span>Fuel Meter</span></button>
         <button class="req-tile" data-rs="payslip"><span class="rt-ic" style="background:#d1fae5;color:#059669"><i class="fa-solid fa-indian-rupee-sign"></i></span><span>Payslips</span></button>
         <button class="req-tile" data-rs="assets"><span class="rt-ic" style="background:#ede9fe;color:#7c3aed"><i class="fa-solid fa-boxes-stacked"></i></span><span>My Assets</span></button>
+        <button class="req-tile hidden" id="tilKra" data-rs="kra"><span class="rt-ic" style="background:#fce7f3;color:#be185d"><i class="fa-solid fa-bullseye"></i></span><span>My KRA</span></button>
         <button class="req-tile hidden" id="tilAmgr" data-rs="amgr"><span class="rt-ic" style="background:#ccfbf1;color:#0f766e"><i class="fa-solid fa-warehouse"></i></span><span data-en="Asset Mgmt" data-hi="सामान / असेट">Asset Mgmt</span></button>
         <button class="req-tile hidden" id="tilStr" data-rs="strength"><span class="rt-ic" style="background:#ffedd5;color:#c2410c"><i class="fa-solid fa-users-line"></i></span><span data-en="Strength" data-hi="\u0939\u093e\u091c\u093f\u0930\u0940 \u0938\u0902\u0916\u094d\u092f\u093e">Strength</span></button>
         <button class="req-tile hidden" id="tilRoster" data-rs="roster"><span class="rt-ic" style="background:#fef3c7;color:#b45309"><i class="fa-solid fa-calendar-week"></i></span><span data-en="Shift Roster" data-hi="शिफ़्ट रोस्टर">Shift Roster</span></button>
@@ -470,6 +471,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
       </div>
       <div class="req-sec hidden" id="rs-payslip">
       <div class="card"><h3 class="display font-bold mt-0 mb-2 text-sm"><i class="fa-solid fa-indian-rupee-sign" style="color:var(--brand)"></i> My Payslips</h3><div id="payBox"></div></div>
+      </div>
+      <div class="req-sec hidden" id="rs-kra">
+      <div class="card">
+        <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-bullseye" style="color:#be185d"></i> My KRA — Key Result Areas</h3>
+        <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">Your key result areas, as assigned by the management. Your performance is reviewed against these.</p>
+        <div id="kraList"><p class="tm-empty">Loading…</p></div>
+      </div>
       </div>
       <div class="req-sec hidden" id="rs-assets">
       <div class="card"><h3 class="display font-bold mt-0 mb-2 text-sm"><i class="fa-solid fa-boxes-stacked" style="color:var(--brand)"></i> My Assets</h3><div id="assetBox"><p class="m-0 text-xs" style="color:var(--muted)">Loading…</p></div></div>
@@ -1592,8 +1600,39 @@ document.querySelectorAll('.req-tile').forEach(t => t.addEventListener('click', 
   const opening = sec.classList.contains('hidden');
   document.querySelectorAll('.req-sec').forEach(s => s.classList.add('hidden'));
   document.querySelectorAll('.req-tile').forEach(x => x.classList.remove('active'));
-  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'policy') loadPolicies(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
+  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'policy') loadPolicies(); if(t.dataset.rs === 'kra') loadKra(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
 }));
+/* ===== My KRA (staff only; rows synced from Nexus 2.0 into kra_records) ===== */
+async function loadKra(){
+  const box = $('kraList'); if(!box) return;
+  box.innerHTML = '<p class="tm-empty">Loading…</p>';
+  try{
+    const { data, error } = await sb.rpc('ess_get_kra', { p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE });
+    if(error) throw error;
+    if(!data || data.error) throw new Error((data && data.error) || 'Could not load');
+    const items = data.items || [];
+    if(!items.length){
+      box.innerHTML = `<p class="tm-empty"><i class="fa-solid fa-bullseye"></i>${L('Your KRAs have not been assigned yet. They will appear here once published.','आपके KRA अभी तय नहीं हुए हैं। publish होते ही यहाँ दिखेंगे।')}</p>`;
+      return;
+    }
+    const period = items[0] && items[0].period ? `<p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">Review period: <b>${esc(items[0].period)}</b></p>` : '';
+    const tw = items.reduce((s, x) => s + (Number(x.weight) || 0), 0);
+    box.innerHTML = period + items.map((x, i) => `
+      <div style="border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff">
+        <div style="display:flex;gap:9px;align-items:baseline">
+          <span style="font-weight:800;color:#be185d;font-size:13px">${i + 1}.</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:13px;line-height:1.45">${esc(x.kra)}</div>
+            ${x.target ? `<div style="font-size:11px;color:var(--muted);margin-top:3px"><i class="fa-solid fa-crosshairs"></i> ${esc(x.target)}</div>` : ''}
+          </div>
+          ${x.weight != null && x.weight !== '' ? `<span style="font-size:11px;font-weight:700;background:#fce7f3;color:#be185d;border-radius:999px;padding:2px 9px;white-space:nowrap">${esc(String(x.weight))}%</span>` : ''}
+        </div>
+      </div>`).join('') +
+      (tw ? `<p style="text-align:right;font-size:11px;color:var(--muted);margin:4px 2px 0">${L('Total weight','कुल वेटेज')}: <b>${tw}%</b></p>` : '');
+  }catch(e){
+    box.innerHTML = `<p class="tm-empty" style="color:#b91c1c">${esc(e.message || 'Could not load')}</p>`;
+  }
+}
 /* ===== HR Policies (company documents for every employee) ===== */
 const POL_CAT_ESS = { POLICY:['Policy','नीति'], SOP:['SOP','SOP'], NOTICE:['Notice','सूचना'], FORM:['Form','फ़ॉर्म'], HANDBOOK:['Handbook','हैंडबुक'], OTHER:['Document','दस्तावेज़'] };
 function polUrl(path){ return SUPABASE_URL + '/storage/v1/object/public/hr-policies/' + String(path || '').split('/').map(encodeURIComponent).join('/'); }
@@ -4595,6 +4634,8 @@ function render(){
   $('stPresent').innerText = att.filter(a => a.date && a.date.startsWith(ym)).length;
   // WFH sirf STAFF ke liye — worker ke paas ye option nahi hai.
   try{ if($('tilWfh')) $('tilWfh').classList.toggle('hidden', !essIsStaff()); }catch(e){}
+  // KRA bhi sirf STAFF ko dikhta hai — data Nexus 2.0 se kra_records me aata hai.
+  try{ if($('tilKra')) $('tilKra').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // Field Duty (OD) bhi sirf STAFF ke liye — worker ka bahar ka din leave hai, OD nahi. Asli rok DB trigger me hai.
   try{ if($('tilField')) $('tilField').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // Gate pass bhi sirf STAFF ko (rule 5 Dec 2026). Asli rok DB trigger me hai.
