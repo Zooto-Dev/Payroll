@@ -3093,9 +3093,9 @@ function wpeCard(w, live){
   } else if(live){
     const mark = !w.expired
       ? (!w.today_in
-          ? `<button class="btn btn-sm btn-ghost" onclick="wpEssMark(${w.id},'IN','${esc(w.name)}')" style="color:#059669;border-color:#6ee7b7">✓ IN</button>`
+          ? `<button class="btn btn-sm btn-ghost" onclick="wpEssMark(${w.id},'IN','${esc(w.name)}')" style="color:#059669;border-color:#6ee7b7">📸 IN</button>`
           : (!w.today_out
-              ? `<button class="btn btn-sm btn-ghost" onclick="wpEssMark(${w.id},'OUT','${esc(w.name)}')" style="color:#059669;border-color:#6ee7b7">✓ OUT</button>`
+              ? `<button class="btn btn-sm btn-ghost" onclick="wpEssMark(${w.id},'OUT','${esc(w.name)}')" style="color:#059669;border-color:#6ee7b7">📸 OUT</button>`
               : `<span class="chip chip-ok" style="font-size:10px">${L("Today done","आज पूरा")}</span>`))
       : '';
     actions = mark
@@ -3154,19 +3154,71 @@ async function wpEssLoad(){
     wpEssRender();
   }catch(e){ host.innerHTML = '<p class="text-xs m-0" style="color:var(--bad)">' + esc(e.message||e) + '</p>'; }
 }
+/* Work-pass punch = photo + server time. Supervisor koi time nahi bhar sakta:
+   camera khulta hai (front/back), photo khinchti hai, aur server apne clock se
+   usi second ka IN/OUT lagata hai. Bina photo ke server request reject karta hai. */
+let _wpcStream = null, _wpcCtx = null, _wpcFace = localStorage.getItem('wpc_cam') || 'environment';
 async function wpEssMark(id, kind, nm){
-  const now = new Date();
-  const def = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
-  const t = await nxPrompt(nm + L(' — today\'s ' + kind + ' time (HH:MM)', ' — आज का ' + kind + ' समय (HH:MM)'),
-                           kind === 'IN' ? L('Mark IN','IN लगाओ') : L('Mark OUT','OUT लगाओ'), def);
-  if(t === null) return;
+  _wpcCtx = { id, kind, nm };
+  let m = $('wpCamBox');
+  if(!m){
+    m = document.createElement('div');
+    m.id = 'wpCamBox';
+    m.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999;display:none;flex-direction:column';
+    m.innerHTML = `
+      <video id="wpcV" autoplay playsinline muted style="flex:1;width:100%;object-fit:cover"></video>
+      <div id="wpcLbl" style="position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;color:#fff;font-weight:700;font-size:15px;text-shadow:0 1px 6px #000;padding:0 16px"></div>
+      <div style="position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-around;align-items:center;padding:16px 10px calc(20px + env(safe-area-inset-bottom,0px))">
+        <button onclick="wpCamClose()" style="width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.45);color:#fff;font-size:20px">✕</button>
+        <button id="wpcShot" onclick="wpCamShot()" style="width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:#059669;color:#fff;font-size:28px">📸</button>
+        <button onclick="wpCamFlip()" style="width:52px;height:52px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.45);color:#fff;font-size:20px">🔄</button>
+      </div>`;
+    document.body.appendChild(m);
+  }
+  m.style.display = 'flex';
+  $('wpcLbl').innerText = nm + ' — ' + (kind === 'IN' ? L('IN photo', 'IN फ़ोटो') : L('OUT photo', 'OUT फ़ोटो'));
+  await wpCamStart();
+}
+async function wpCamStart(){
+  wpCamStopStream();
+  try{ _wpcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: _wpcFace }, audio: false }); }
+  catch(e){
+    try{ _wpcStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
+    catch(e2){ wpCamClose(); return notify(L('The camera did not open. Allow the camera for this site and try again.','कैमरा नहीं खुला। इस साइट को कैमरे की अनुमति देकर दोबारा कीजिए।')); }
+  }
+  const v = $('wpcV'); if(v){ v.srcObject = _wpcStream; v.style.transform = _wpcFace === 'user' ? 'scaleX(-1)' : 'none'; }
+}
+function wpCamStopStream(){ try{ if(_wpcStream) _wpcStream.getTracks().forEach(t => t.stop()); }catch(e){} _wpcStream = null; }
+function wpCamClose(){ wpCamStopStream(); const m = $('wpCamBox'); if(m) m.style.display = 'none'; }
+async function wpCamFlip(){ _wpcFace = _wpcFace === 'user' ? 'environment' : 'user'; try{ localStorage.setItem('wpc_cam', _wpcFace); }catch(e){} await wpCamStart(); }
+async function wpCamShot(){
+  const ctx = _wpcCtx, v = $('wpcV'), btn = $('wpcShot');
+  if(!ctx || !v || !v.videoWidth) return;
+  if(btn) btn.disabled = true;
+  let img = null;
   try{
-    const { data, error } = await sb.rpc('wp_sup_mark', { p_id: id, p_kind: kind, p_time: (t||'').trim() });
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    img = c.toDataURL('image/jpeg', 0.72);
+  }catch(e){}
+  if(!img || img.length < 2000){ if(btn) btn.disabled = false; return notify(L('The photo was not captured. Try again.','फ़ोटो नहीं खिंची। दोबारा करें।')); }
+  wpCamClose();
+  notify(L('Saving…','सेव हो रहा है…'));
+  try{
+    const bin = atob(img.split(',')[1]); const arr = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    const fn = 'work_pass/WP' + ctx.id + '_' + new Date().toISOString().slice(0,10) + '_' + ctx.kind + '_' + Date.now() + '.jpg';
+    const up = await sb.storage.from('attendance-photos').upload(fn, new Blob([arr], { type:'image/jpeg' }), { contentType:'image/jpeg' });
+    if(up.error) throw up.error;
+    const url = SUPABASE_URL + '/storage/v1/object/public/attendance-photos/' + fn;
+    const { data, error } = await sb.rpc('wp_sup_mark', { p_id: ctx.id, p_kind: ctx.kind, p_photo: url });
     if(error) throw error;
     if(data && data.error) return notify(data.error);
-    notify('✓ ' + nm + ' ka ' + data.action + ' mark ho gaya (' + String(data.time).slice(0,5) + ')');
+    notify('✓ ' + ctx.nm + ' — ' + data.action + ' ' + String(data.time).slice(0,5));
     wpEssLoad();
   }catch(e){ notify('Failed: ' + (e.message||e)); }
+  finally{ if(btn) btn.disabled = false; _wpcCtx = null; }
 }
 async function wpEssConvert(id, nm){
   if(!(await nxConfirm(L(nm + ' — send a request to HR to make this worker an employee?',
