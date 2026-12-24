@@ -1685,6 +1685,7 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
     <div><label class="lbl">Document Type</label>
       <select id="letterType" class="inp" style="min-width:220px">
         <option value="offer">Offer Letter (Candidate)</option>
+        <option value="internoffer">Internship Offer Letter</option>
         <option value="appointment">Appointment / Joining Letter</option>
         <option value="nda">NDA / Confidentiality Agreement</option>
         <option value="warning">Warning Letter</option>
@@ -1700,6 +1701,15 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
       </select>
     </div>
     <div id="letterEmpWrap" class="hidden"><label class="lbl">Employee</label><select id="letterEmp" class="inp" style="min-width:220px"></select></div>
+    <div id="inoFieldsWrap" class="hidden flex items-end gap-3 flex-wrap">
+      <div><label class="lbl">Candidate Name</label><input id="inoName" class="inp" placeholder="Full name"></div>
+      <div><label class="lbl">Internship Role</label><input id="inoRole" class="inp" placeholder="Graphic Design Intern"></div>
+      <div><label class="lbl">Department</label><input id="inoDept" class="inp" placeholder="Development"></div>
+      <div><label class="lbl">Start Date</label><input id="inoFrom" type="date" class="inp"></div>
+      <div><label class="lbl">Duration (months)</label><input id="inoMonths" type="number" class="inp" value="3" style="width:110px"></div>
+      <div><label class="lbl">Monthly Stipend (₹) — blank if unpaid</label><input id="inoStipend" type="number" class="inp" placeholder="5000"></div>
+      <div><label class="lbl">Mentor / Reports To (optional)</label><input id="inoMentor" class="inp" placeholder="Department head"></div>
+    </div>
     <div id="offerFieldsWrap" class="flex items-end gap-3 flex-wrap">
       <div><label class="lbl">Candidate Name</label><input id="offName" class="inp" placeholder="Full name"></div>
       <div><label class="lbl">Designation</label><input id="offDesig" class="inp" placeholder="Machine Operator"></div>
@@ -12230,7 +12240,9 @@ $('letterType').addEventListener('change', () => {
   const t = $('letterType').value;
   if(t === 'offer') { offerEsiAuto(); offerPreview(); }
   $('offerFieldsWrap').classList.toggle('hidden', t !== 'offer');
-  $('letterEmpWrap').classList.toggle('hidden', t === 'offer');
+  $('inoFieldsWrap').classList.toggle('hidden', t !== 'internoffer');
+  $('inoFieldsWrap').classList.toggle('flex', t === 'internoffer');
+  $('letterEmpWrap').classList.toggle('hidden', t === 'offer' || t === 'internoffer');
   $('relieveFieldsWrap').classList.toggle('hidden', t !== 'relieving' && t !== 'experience');
   $('warnFieldsWrap').classList.toggle('hidden', t !== 'warning');
   $('scFieldsWrap').classList.toggle('hidden', t !== 'showcause');
@@ -12483,6 +12495,7 @@ function nxLetterMetaOf(kind){
   if(kind === 'termination'){ m.ground = g('termGround'); m.last_working_day = g('termDate'); m.show_cause_dated = g('termScnDate'); m.notice = g('termNotice'); }
   if(kind === 'promotion'){ m.new_designation = g('promoDesig'); m.new_gross = g('promoGross'); m.effective_from = g('promoDate'); }
   if(kind === 'offer'){ m.candidate = g('offName'); m.designation = g('offDesig'); m.joining_date = g('offDOJ'); }
+  if(kind === 'internoffer'){ m.candidate = g('inoName'); m.role = g('inoRole'); m.start_date = g('inoFrom'); m.duration_months = g('inoMonths'); m.stipend = g('inoStipend'); m.mentor = g('inoMentor'); }
   Object.keys(m).forEach(k => { if(!m[k]) delete m[k]; });
   return m;
 }
@@ -12521,6 +12534,7 @@ async function nxLetterRegLoad(){
     if(m.allegation) bits.push('Allegation: ' + m.allegation);
     if(m.last_working_day) bits.push('Last working day: ' + m.last_working_day);
     if(m.new_designation) bits.push('New designation: ' + m.new_designation);
+    if(m.role) bits.push('Role: ' + m.role + (m.duration_months ? ' · ' + m.duration_months + ' months' : '') + (m.stipend ? ' · ₹' + m.stipend + '/month' : ''));
     return bits.map(esc).join('<br>');
   };
   host.innerHTML = `<div style="overflow:auto"><table class="tbl"><thead><tr>
@@ -12653,6 +12667,40 @@ $('letterGenBtn').addEventListener('click', async () => {
     $('letterDocBtn').classList.add('hidden');
     $('letterDesk').scrollIntoView({ behavior:'smooth' });
     logRenderedDoc('intern', 'Internship Certificate', '', $('inName') ? $('inName').value.trim() : '');
+    return;
+  }
+
+  if(t === 'internoffer'){
+    const nm = $('inoName').value.trim(), role = $('inoRole').value.trim(), dept = $('inoDept').value.trim();
+    const from = $('inoFrom').value, months = Math.max(1, Number($('inoMonths').value) || 0);
+    const stip = Number($('inoStipend').value) || 0, mentor = $('inoMentor').value.trim();
+    if(!nm || !role || !from || !months) return notify('Candidate name, internship role, start date and duration are required', 'error');
+    const stipLine = stip > 0
+      ? `You will be paid a consolidated stipend of <b>₹${stip.toLocaleString('en-IN')} per month</b>, payable monthly. No other allowance or benefit shall be applicable.`
+      : `This is an <b>unpaid, training-oriented internship</b>; no stipend, salary or monetary benefit shall be payable.`;
+    html = letterShell('INTERNSHIP OFFER', `${(S.name||'CO').split(' ')[0].toUpperCase()}/HR/INO/${yr}/${Math.floor(100+Math.random()*900)}`,
+      `<p>Dear <b>${esc(nm)}</b>,</p>
+      <p>We are pleased to offer you an internship with <b>${esc(S.name)}</b> as <b>${esc(role)}</b>${dept ? ' in our <b>' + esc(dept) + '</b> department' : ''}, on the following terms:</p>
+      <ol style="padding-left:18px">
+        <li><b>Duration:</b> <b>${months} month${months > 1 ? 's' : ''}</b>, commencing <b>${fmtDate(from)}</b>. Any extension shall be at the sole discretion of the company and confirmed in writing.</li>
+        <li><b>Stipend:</b> ${stipLine}</li>
+        <li><b>Working hours and conduct:</b> You will follow the company's working hours, attendance procedure, dress code and all workplace policies applicable during the internship.</li>
+        ${mentor ? `<li><b>Reporting:</b> You will work under the guidance of <b>${esc(mentor)}</b> and complete the assignments allotted to you.</li>` : ''}
+        <li><b>Nature of engagement:</b> This internship is for learning and training purposes only. It does not constitute employment, and does not create any right to or expectation of employment with the company at any time.</li>
+        <li><b>Confidentiality:</b> All designs, documents, data and information of the company that you access during the internship are strictly confidential, must not be shared or retained, and all company materials shall be returned on completion.</li>
+        <li><b>Certificate:</b> On satisfactory completion of the full internship period, the company will issue an Internship Completion Certificate.</li>
+        <li><b>Termination:</b> Either party may end the internship with 7 days' notice. The company may end it without notice in case of misconduct, irregular attendance or breach of confidentiality.</li>
+      </ol>
+      <p>Kindly sign and return a copy of this letter as your acceptance, and report on the start date with a government ID and your educational documents.</p>
+      <p>We welcome you and wish you a rewarding learning experience with us.</p>`,
+      { ack: 'Accepted by (Intern)' });
+    $('letterPaper').innerHTML = html;
+    $('letterDesk').classList.remove('hidden');
+    $('letterPrintBtn').classList.remove('hidden');
+    window._letterCtx = null;
+    $('letterDocBtn').classList.add('hidden');
+    $('letterDesk').scrollIntoView({ behavior:'smooth' });
+    logRenderedDoc('internoffer', 'Internship Offer Letter', '', nm);
     return;
   }
 
