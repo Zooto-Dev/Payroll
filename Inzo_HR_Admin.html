@@ -6,7 +6,7 @@
 <link rel="shortcut icon" href="nexus-icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="nexus-icon-180.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#16225a">
+<meta name="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nexus HR">
@@ -28,7 +28,7 @@
 <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <style>
 /* ===== NEXUS CINEMATIC SPLASH ===== */
-#nxSplash{position:fixed;inset:0;z-index:99999;background:#f5f3ee;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s ease, visibility .8s}
+#nxSplash{position:fixed;inset:0;z-index:99999;background:#f6f7f9;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s ease, visibility .8s}
 #nxSplash.nx-hide{opacity:0;visibility:hidden;pointer-events:none}
 #nxSplash .nx-glow{position:absolute;width:60vmin;height:60vmin;border-radius:50%;background:radial-gradient(circle, rgba(31,75,155,.10) 0%, transparent 65%);animation:nxPulse 2.6s ease-in-out infinite}
 #nxSplash .nx-logo{height:clamp(64px,15vw,120px);width:auto;opacity:0;animation:nxIn .8s cubic-bezier(.2,.8,.2,1) .15s forwards}
@@ -47,12 +47,12 @@
 @keyframes nxSlide{0%{margin-left:-40%}100%{margin-left:100%}}
 
 :root{
-  /* Nexus — warm ledger canvas + logo-blue accent */
-  --brand:#1f4b9b; --brand-hover:#183c7d; --brand-soft:#eaf0fa;
-  --ink:#232019; --muted:#6e675c; --line:#ddd6c6; --line-soft:#eae5d8;
-  --bg:#eeeae0; --surface:#ffffff; --surface-2:#faf8f3;
+  /* Nexus light — cool gray scale + logo-blue accent */
+  --brand:#1f4b9b; --brand-hover:#183c7d; --brand-soft:#eef3fc;
+  --ink:#1a1d23; --muted:#667085; --line:#e4e7ec; --line-soft:#eef0f4;
+  --bg:#f6f7f9; --surface:#ffffff; --surface-2:#f9fafb;
   --ok:#3a7d54; --warn:#a9701e; --bad:#b3443c;
-  --acc:#1f4b9b; --accsoft:#eaf0fa;
+  --acc:#1f4b9b; --accsoft:#eef3fc;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
@@ -62,37 +62,37 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 /* ---------- Shell ---------- */
 .main{min-height:100vh;display:flex;flex-direction:column}
 /* ============ NEXUS TOPBAR + DROPDOWN NAV ============ */
-.nxbar{height:58px;background:#16225a;border-bottom:none;display:flex;align-items:center;gap:14px;padding:0 20px;position:sticky;top:0;z-index:45;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 10px rgba(22,34,90,.18)}
+.nxbar{height:58px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 20px;position:sticky;top:0;z-index:45;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .nxbrand{display:flex;align-items:center;gap:10px;flex-shrink:0;text-decoration:none}
 .nxbrand img{height:36px;width:auto;display:block}
 .nxbrand .fallback{width:32px;height:32px;border-radius:8px;background:var(--brand);display:grid;place-items:center;color:#fff;font-size:15px;font-weight:700}
-.nxbrand b{font:700 16px/1 'Space Grotesk',sans-serif;letter-spacing:.06em;color:#fff}
-.nxbrand span{font-size:8.5px;letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.55);display:block;margin-top:3px}
+.nxbrand b{font:700 16px/1 'Space Grotesk',sans-serif;letter-spacing:.06em;color:#16225a}
+.nxbrand span{font-size:8.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);display:block;margin-top:3px}
 .nxsearch{position:relative;width:220px;max-width:22vw}
-.nxsearch input{width:100%;height:38px;border:1px solid rgba(255,255,255,.18);border-radius:9px;background:rgba(255,255,255,.08);padding:0 12px 0 36px;font:400 13px Inter;color:#fff;outline:none;cursor:pointer}
-.nxsearch input::placeholder{color:rgba(255,255,255,.45)}
-.nxsearch input:focus{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.14)}
-.nxsearch>i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,.5);font-size:13px}
+.nxsearch input{width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);padding:0 12px 0 36px;font:400 13px Inter;color:var(--ink);outline:none;cursor:pointer}
+.nxsearch input::placeholder{color:#98a2b3}
+.nxsearch input:focus{border-color:var(--brand);background:#fff;box-shadow:0 0 0 3px var(--accsoft)}
+.nxsearch>i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#98a2b3;font-size:13px}
 .nxgrow{flex:1}
 .nxact{display:flex;align-items:center;gap:9px}
-.nxib{width:38px;height:38px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#dce3f5;cursor:pointer;display:grid;place-items:center;font-size:14px;position:relative}
-.nxib:hover{background:rgba(255,255,255,.1)}
-.nxib .d{position:absolute;top:9px;right:10px;width:6px;height:6px;border-radius:50%;background:#f0b429;border:1.5px solid #16225a}
-.nxuser{display:flex;align-items:center;gap:9px;height:38px;padding:0 11px 0 6px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:transparent;cursor:pointer}
-.nxuser:hover{background:rgba(255,255,255,.1)}
-.nxuser .a{width:27px;height:27px;border-radius:7px;background:#fff;display:grid;place-items:center;color:#16225a;font:700 12px Inter}
-.nxuser .nm{font:600 12px/1 Inter;color:#fff}.nxuser .rl{font-size:9px;color:rgba(255,255,255,.55);margin-top:3px}
+.nxib{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:#fff;color:#475467;cursor:pointer;display:grid;place-items:center;font-size:14px;position:relative}
+.nxib:hover{background:var(--surface-2)}
+.nxib .d{position:absolute;top:9px;right:10px;width:6px;height:6px;border-radius:50%;background:var(--bad);border:1.5px solid #fff}
+.nxuser{display:flex;align-items:center;gap:9px;height:38px;padding:0 11px 0 6px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.nxuser:hover{background:var(--surface-2)}
+.nxuser .a{width:27px;height:27px;border-radius:7px;background:var(--brand);display:grid;place-items:center;color:#fff;font:700 12px Inter}
+.nxuser .nm{font:600 12px/1 Inter;color:var(--ink)}.nxuser .rl{font-size:9px;color:var(--muted);margin-top:3px}
 .nxnav{display:flex;align-items:stretch;gap:1px;height:58px}
 .nxg{position:relative;display:flex;align-items:stretch}
-.nxg>button{display:inline-flex;align-items:center;gap:7px;padding:0 12px;border:none;background:transparent;color:#c3cdeb;font:550 12.5px/1 Inter;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:.12s;height:58px}
-.nxg>button>i.li{font-size:13px;color:rgba(255,255,255,.4)}
-.nxg>button>i.ca{font-size:9px;color:rgba(255,255,255,.4);transition:transform .18s}
-.nxg>button:hover{color:#fff}
-.nxg.open>button,.nxg>button.on{color:#fff;border-bottom-color:#f0b429}
-.nxg.open>button>i.li,.nxg>button.on>i.li{color:#f0b429}
+.nxg>button{display:inline-flex;align-items:center;gap:7px;padding:0 12px;border:none;background:transparent;color:#475467;font:550 12.5px/1 Inter;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:.12s;height:58px}
+.nxg>button>i.li{font-size:13px;color:#98a2b3}
+.nxg>button>i.ca{font-size:9px;color:#98a2b3;transition:transform .18s}
+.nxg>button:hover{color:var(--ink)}
+.nxg.open>button,.nxg>button.on{color:var(--brand);border-bottom-color:var(--brand)}
+.nxg.open>button>i.li,.nxg>button.on>i.li{color:var(--brand)}
 .nxg.open>button>i.ca{transform:rotate(180deg)}
-.nxg .bdg{font:700 10px/1 Inter;background:#f0b429;color:#16225a;padding:3px 6px;border-radius:10px;min-width:18px;text-align:center}
-.nxdd{position:absolute;top:calc(100% + 1px);left:6px;min-width:236px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 34px -8px rgba(42,40,36,.2);padding:7px;opacity:0;visibility:hidden;transform:translateY(-5px);transition:.16s;z-index:60}
+.nxg .bdg{font:700 10px/1 Inter;background:var(--bad);color:#fff;padding:3px 6px;border-radius:10px;min-width:18px;text-align:center}
+.nxdd{position:absolute;top:calc(100% + 1px);left:6px;min-width:236px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 34px -8px rgba(16,24,40,.2);padding:7px;opacity:0;visibility:hidden;transform:translateY(-5px);transition:.16s;z-index:60}
 .nxg.open .nxdd{opacity:1;visibility:visible;transform:translateY(0)}
 .nxdi{display:flex;align-items:center;gap:12px;width:100%;border:none;background:transparent;padding:9px 11px;border-radius:8px;cursor:pointer;text-align:left}
 .nxdi:hover{background:var(--surface-2)}
@@ -104,14 +104,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 .nxdi.active .ds{color:var(--muted)}
 .nxdi.active .di{background:var(--brand);color:#fff}
 .nxdi .dbg{margin-left:auto;font:700 9.5px Inter;background:var(--warn);color:#fff;padding:2px 6px;border-radius:10px}
-.nxham{display:none;width:40px;height:40px;border-radius:9px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#fff;font-size:17px;cursor:pointer}
+.nxham{display:none;width:40px;height:40px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:17px;cursor:pointer}
 @media(max-width:1150px){.nxsearch{display:none}}
 @media(max-width:960px){
   .nxbar{gap:10px;padding:0 14px}
   .nxham{display:grid;place-items:center;margin-left:auto}
   .nxuser .nm,.nxuser .rl{display:none}
   /* nav becomes a full-width drawer under the bar */
-  .nxnav{position:fixed;top:58px;left:0;right:0;bottom:0;height:auto;background:var(--surface);flex-direction:column;align-items:stretch;gap:0;padding:8px;overflow-y:auto;transform:translateX(-100%);transition:transform .22s ease;z-index:60;box-shadow:0 20px 40px rgba(42,40,36,.15)}
+  .nxnav{position:fixed;top:58px;left:0;right:0;bottom:0;height:auto;background:var(--surface);flex-direction:column;align-items:stretch;gap:0;padding:8px;overflow-y:auto;transform:translateX(-100%);transition:transform .22s ease;z-index:60;box-shadow:0 20px 40px rgba(16,24,40,.15)}
   .nxnav.open{transform:none}
   .nxg{flex-direction:column;align-items:stretch;border-bottom:1px solid var(--line-soft)}
   .nxg>button{height:46px;justify-content:flex-start;border-bottom:none;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
@@ -147,7 +147,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 .ac-avatar{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#1f4b9b,#1f4b9b);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0}
 .ac-row{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;background:#fff;transition:box-shadow .15s}
 .ac-row:hover{box-shadow:0 4px 16px rgba(15,23,42,.06)}
-.ac-mini{display:inline-block;padding:2px 8px;border-radius:6px;background:#f0ede6;color:#475569;font-size:10px;margin:1px}
+.ac-mini{display:inline-block;padding:2px 8px;border-radius:6px;background:#f2f4f7;color:#475569;font-size:10px;margin:1px}
 #navToggle{display:none!important}
 .sidebar{display:none!important}
 #navOverlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:45}
@@ -162,18 +162,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 }
 .nav-item{display:flex;align-items:center;gap:10px;padding:8px 12px;margin:1px 8px;border-radius:9px;color:#64748b;cursor:pointer;font-weight:500;transition:all .15s;border:none;background:transparent;width:calc(100% - 16px);text-align:left;font-size:13px}
 .nav-item i{width:18px;text-align:center}
-.nav-item:hover{color:var(--ink);background:#f0ede6}
+.nav-item:hover{color:var(--ink);background:#f2f4f7}
 .nav-item.active{color:#fff;background:var(--brand)}
 .nav-item.active:hover{color:#fff;background:var(--brand)}
 body.not-super .super-only{display:none !important;}
 .nav-sec{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 16px);margin:6px 8px 0;padding:7px 9px;border:none;background:transparent;font-size:9.5px;font-weight:700;letter-spacing:.12em;color:#94a3b8;cursor:pointer;border-radius:8px;font-family:'Inter',sans-serif}
-.nav-sec:hover{background:#faf8f4;color:#475569}
+.nav-sec:hover{background:#f9fafb;color:#475569}
 .nav-sec i{transition:transform .2s;font-size:10px}
 .nav-group{overflow:hidden;max-height:400px;transition:max-height .25s ease}
 .nav-group.collapsed{max-height:0}
 .nav-sec.collapsed i{transform:rotate(-90deg)}
 .topbar{background:transparent;border-bottom:none;padding:24px 28px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%;max-width:1320px;margin:0 auto}
-.topbar>div:first-child{border-left:3px solid #f0b429;padding-left:14px}
+.topbar>div:first-child{border-left:3px solid var(--brand);padding-left:14px}
 #pageTitle{font-size:24px;font-weight:700;letter-spacing:-.01em}
 #pageSub{font-size:12.5px;color:var(--muted);margin:3px 0 0}
 .page{display:none;padding:18px 28px 32px;flex:1;animation:pfade .18s ease;width:100%;max-width:1320px;margin:0 auto}
@@ -203,18 +203,18 @@ body.not-super .super-only{display:none !important;}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer;border:1px solid transparent;transition:all .15s}
 .btn-primary{background:var(--brand);color:#fff}
 .btn-primary:hover{background:var(--brand-hover)}
-.btn-ghost{background:#fff;border-color:#ddd8cb;color:var(--ink)}
+.btn-ghost{background:#fff;border-color:#d0d5dd;color:var(--ink)}
 .btn-ghost:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
 .btn-danger{background:#f8eae8;color:var(--bad);border-color:#e6c4c0}
 .btn-danger:hover{background:#f2ddd9}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn-sm{padding:6px 11px;font-size:12px;border-radius:8px}
-.inp{width:100%;padding:9px 12px;border:1px solid #ddd8cb;border-radius:10px;font-size:13.5px;background:#fff;color:var(--ink);outline:none;font-family:'Inter',sans-serif;transition:border-color .12s,box-shadow .12s}
-.inp:hover{border-color:#c6c0b1}
+.inp{width:100%;padding:9px 12px;border:1px solid #d0d5dd;border-radius:10px;font-size:13.5px;background:#fff;color:var(--ink);outline:none;font-family:'Inter',sans-serif;transition:border-color .12s,box-shadow .12s}
+.inp:hover{border-color:#98a2b3}
 .inp:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--accsoft)}
 select.inp{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='%237c766c' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");background-repeat:no-repeat;background-position:right 11px center;padding-right:30px}
 select.inp[multiple]{background-image:none;padding-right:12px}
-.lbl{display:block;font-size:12px;font-weight:600;color:#514f49;margin-bottom:6px}
+.lbl{display:block;font-size:12px;font-weight:600;color:#344054;margin-bottom:6px}
 /* ===== Aligned toolbar system (no wrap, baseline-perfect) ===== */
 .toolbar{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .toolbar .fld{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -225,7 +225,7 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 .toolbar .tb-legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 @media(min-width:1100px){ .toolbar.nowrap{flex-wrap:nowrap} .toolbar.nowrap .tb-legend{flex-wrap:nowrap} }
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
-.tbl th{text-align:left;padding:11px 14px;font-size:12px;color:#514f49;border-bottom:1px solid var(--line);background:#fbfaf6;font-weight:700;white-space:nowrap;position:sticky;top:0;z-index:1}
+.tbl th{text-align:left;padding:11px 14px;font-size:12px;color:#344054;border-bottom:1px solid var(--line);background:#f9fafb;font-weight:700;white-space:nowrap;position:sticky;top:0;z-index:1}
 .tbl td{padding:11px 14px;border-bottom:1px solid var(--line-soft);vertical-align:middle;font-variant-numeric:tabular-nums}
 .tbl tbody tr:last-child td{border-bottom:none}
 .tbl tbody tr:hover{background:#f4f7fc}
@@ -251,7 +251,7 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 .hr-stat{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;background:#fff;border:1px solid var(--line);border-radius:999px}
 .hr-stat b{color:var(--brand)}
 .hr-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px;padding-bottom:10px}
-.hr-col{background:#faf8f4;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;max-height:56vh;min-height:140px}
+.hr-col{background:#f9fafb;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;max-height:56vh;min-height:140px}
 .hr-col-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;font-size:12px;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line)}
 .hr-count{background:var(--brand-soft);color:var(--brand);font-size:11px;padding:2px 9px;border-radius:999px}
 .hr-col.is-joined .hr-count{background:#ecfdf5;color:#047857}
@@ -273,7 +273,7 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 .ap-tab.active .ap-cnt{background:var(--brand);color:#fff}
 
 /* ---------- Modal ---------- */
-.modal{position:fixed;inset:0;background:rgba(22,34,90,.45);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
+.modal{position:fixed;inset:0;background:rgba(16,24,40,.5);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;z-index:60;padding:20px}
 .modal.show{display:flex}
 .modal-box{background:#fff;border-radius:20px;width:100%;max-width:680px;max-height:92vh;overflow-y:auto;padding:26px;box-shadow:0 30px 80px -20px rgba(22,34,90,.5)}
 .modal.show .modal-box{animation:mpop .16s ease}
@@ -283,13 +283,13 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 .reg-wrap{overflow-x:auto}
 .reg{border-collapse:collapse;font-size:11px}
 .reg th,.reg td{border:1px solid var(--line);padding:4px 5px;text-align:center;min-width:26px}
-.reg th{background:#faf8f4;font-weight:600;color:var(--muted)}
+.reg th{background:#f9fafb;font-weight:600;color:var(--muted)}
 .reg td.name-cell{text-align:left;min-width:150px;font-weight:600;position:sticky;left:0;background:#fff;white-space:nowrap}
 .reg th.name-cell{position:sticky;left:0;z-index:2}
 .c-P{background:#ecfdf5;color:#047857;font-weight:700}
 .c-L{background:#fffbeb;color:#b45309;font-weight:700}
 .c-A{background:#fef2f2;color:#dc2626}
-.c-WO{background:#f0ede6;color:#94a3b8}
+.c-WO{background:#f2f4f7;color:#94a3b8}
 .c-H{background:var(--brand-soft);color:var(--brand);font-weight:700}
 .c-LV{background:#f5f3ff;color:#7c3aed;font-weight:700}
 .c-WFH{background:#2563eb;color:#fff;font-weight:700;font-size:8.5px}
@@ -305,7 +305,7 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 .mis-card h4{margin:0 0 12px;font-size:13px;font-weight:700;font-family:'Sora',sans-serif}
 .mis-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:11.5px}
 .mis-row .lbl2{width:110px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#334155;font-weight:600}
-.mis-row .track{flex:1;height:16px;background:#f0ede6;border-radius:6px;overflow:hidden}
+.mis-row .track{flex:1;height:16px;background:#f2f4f7;border-radius:6px;overflow:hidden}
 .mis-row .fill{height:100%;border-radius:6px;display:flex;align-items:center;min-width:2px;transition:width .4s ease}
 .mis-row .val{width:86px;text-align:right;font-weight:700;font-size:11px;color:#2a2824;flex-shrink:0}
 .mis-donut{width:120px;height:120px;border-radius:50%;position:relative;flex-shrink:0}
@@ -314,7 +314,7 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 .mis-leg{font-size:11px;display:flex;flex-direction:column;gap:6px}
 .mis-leg span i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:6px}
 .mis-click{cursor:pointer;border-radius:8px;transition:background .12s}
-.mis-click:hover{background:#faf8f4}
+.mis-click:hover{background:#f9fafb}
 .mis-cmp{display:flex;align-items:baseline;gap:10px}
 .mis-cmp .big{font-size:26px;font-weight:800;font-family:'Sora',sans-serif}
 .mis-up{color:#dc2626;font-weight:700;font-size:12px}
@@ -335,7 +335,7 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 .paper .doc-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2.5px solid var(--ink);padding-bottom:12px;margin-bottom:20px}
 .paper table.ann{width:100%;border-collapse:collapse;font-size:12px;margin:10px 0}
 .paper table.ann th,.paper table.ann td{border:1px solid #cbd5e1;padding:6px 10px;text-align:left}
-.paper table.ann th{background:#f0ede6;font-weight:600}
+.paper table.ann th{background:#f2f4f7;font-weight:600}
 .paper [contenteditable]:focus{outline:2px dashed var(--brand);outline-offset:2px}
 /* F&F statement me rows zyada hain (arrear, PF arrear, ESI… zarurat par aati hain),
    isliye sirf is page ki table thodi kasi — baaki letters jaise the waise hi */
@@ -424,7 +424,7 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 .rg-tbl tbody tr:hover .rg-nm{ background:#f8fafc }
 
 /* ===== Command palette (Ctrl+K) ===== */
-#nxPal{position:fixed;inset:0;z-index:95;background:rgba(22,34,90,.34);backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;padding:11vh 16px 16px}
+#nxPal{position:fixed;inset:0;z-index:95;background:rgba(16,24,40,.4);backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;padding:11vh 16px 16px}
 #nxPal.show{display:flex}
 .nxpal-box{width:100%;max-width:580px;background:#fff;border-radius:16px;box-shadow:0 30px 70px -18px rgba(22,34,90,.5);overflow:hidden;border:1px solid var(--line);animation:palin .14s ease}
 @keyframes palin{from{opacity:0;transform:translateY(-6px) scale(.985)}to{opacity:1;transform:none}}
@@ -445,7 +445,7 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 .btn:active{transform:translateY(1px)}
 .btn-primary{box-shadow:0 1px 2px rgba(22,34,90,.22)}
 .kpi-num{font-size:28px;letter-spacing:-.03em}
-button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
+button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 </style>
@@ -453,8 +453,8 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
 <body><div id="nxSplash"><div class="nx-glow"></div><img src="nexus-logo.png" alt="Nexus" class="nx-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="nx-word" style="display:none"><span class="nx-l">N</span><span class="nx-l nx-c">E</span><span class="nx-l">X</span><span class="nx-l nx-c">U</span><span class="nx-l">S</span></div><div class="nx-sub">HR &nbsp;SUITE</div><div class="nx-bar"><i></i></div></div>
 
 <!-- ================= LOGIN ================= -->
-<div id="loginScreen" class="fixed inset-0 z-50 flex items-center justify-center" style="background:radial-gradient(1000px 560px at 72% -12%, #27408f 0%, #16225a 52%, #101a45 100%)">
-  <div class="card" style="width:100%;max-width:400px;padding:32px;border:none;box-shadow:0 30px 80px -20px rgba(6,10,30,.7)">
+<div id="loginScreen" class="fixed inset-0 z-50 flex items-center justify-center" style="background:linear-gradient(180deg,#eef2f8 0%,#f6f7f9 60%,#f6f7f9 100%)">
+  <div class="card" style="width:100%;max-width:400px;padding:32px;box-shadow:0 20px 60px -20px rgba(16,24,40,.25)">
     <div class="text-center mb-1">
       <img src="nexus-logo.png" alt="Nexus" style="height:48px;width:auto;margin:0 auto 4px" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
       <h1 class="m-0" style="display:none;font-family:'Syncopate',sans-serif;font-weight:700;font-size:24px;letter-spacing:.22em;color:#16225a">N<span style="color:var(--brand)">E</span>X<span style="color:var(--brand)">U</span>S</h1>
@@ -538,7 +538,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
     <button id="helpBtn" class="nxib" title="How this page works"><i class="fa-solid fa-circle-question"></i></button>
     <div class="nxuser" id="nxUserChip"><div class="a">A</div><div><div class="nm">Admin</div><div class="rl" id="adminEmailChip">—</div></div></div>
     <button id="nxBuildChip" class="nxib" title="Build of this page — click to clear the cached version and reload" style="width:auto;padding:0 10px;font-size:10px;white-space:nowrap">—</button>
-    <button id="logoutBtn" class="nxib" title="Logout" style="color:#ffb3a8"><i class="fa-solid fa-power-off"></i></button>
+    <button id="logoutBtn" class="nxib" title="Logout" style="color:var(--bad)"><i class="fa-solid fa-power-off"></i></button>
   </div>
 </div>
 
@@ -1729,7 +1729,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
 
 <!-- ================= LETTERS ================= -->
 <div class="page" id="page-letters">
-  <div class="card mb-4" style="background:linear-gradient(135deg,#faf8f4,#eff6ff);border:1px solid #dbeafe">
+  <div class="card mb-4" style="background:linear-gradient(135deg,#f9fafb,#eff6ff);border:1px solid #dbeafe">
     <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-magnifying-glass" style="color:var(--brand)"></i> Verify a Document</h3>
     <p class="text-xs mt-0 mb-3" style="color:var(--muted)">Enter any Reference / Certificate number printed on a letter or certificate to check who it was issued to and when.</p>
     <div class="flex gap-2 flex-wrap">
@@ -2022,7 +2022,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
       </div>
     </div>
     <p class="text-xs mt-0 mb-3" style="color:var(--muted)">Add an employee as an admin, set their department and what they can approve. Each change saves instantly.</p>
-    <div class="p-3 rounded-xl mb-3" style="background:#faf8f4;border:1px solid var(--line)">
+    <div class="p-3 rounded-xl mb-3" style="background:#f9fafb;border:1px solid var(--line)">
       <div class="text-xs font-semibold mb-2"><i class="fa-solid fa-user-plus" style="color:var(--brand)"></i> Add / create an admin</div>
       <div class="flex gap-2 mb-2 flex-wrap items-center">
         <select id="acEmpPick" class="inp" style="flex:1;min-width:220px"><option value="">— Pick an employee —</option></select>
@@ -2036,7 +2036,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
       </div>
     </div>
       <div id="acCreateHint" class="hidden text-[11px] mb-3 p-2 rounded-lg" style="background:#fffbeb;color:#92400e"></div>
-      <div id="acPagesWrap" class="hidden mb-3 p-4 rounded-xl" style="background:#faf8f4;border:1px solid var(--line)">
+      <div id="acPagesWrap" class="hidden mb-3 p-4 rounded-xl" style="background:#f9fafb;border:1px solid var(--line)">
         <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div class="text-sm font-semibold"><i class="fa-solid fa-user-gear" style="color:var(--brand)"></i> <span id="acWho"></span></div>
           <div>
@@ -2441,7 +2441,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
       <input type="hidden" id="epCTCInput">
     </div>
     <div class="grid grid-cols-4 gap-3" id="epSalWrap"></div>
-    <div class="mt-3 p-3 rounded-xl" style="background:#faf8f4;border:1px solid var(--line)">
+    <div class="mt-3 p-3 rounded-xl" style="background:#f9fafb;border:1px solid var(--line)">
       <div class="flex items-center justify-between">
         <span class="font-semibold text-sm">Monthly Gross <span class="text-[10px] font-normal" style="color:var(--muted)">— salary. Ticking PF/ESI does NOT change this</span></span>
         <span class="money font-bold text-lg" id="epGross">₹0</span>
@@ -2457,7 +2457,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
       <div id="epCTCInfo" class="text-xs mt-2 pt-2" style="border-top:1px dashed var(--line);color:var(--muted)"></div>
     </div>
     </div><!-- /epSalarySection -->
-    <div id="epSalaryHidden" class="hidden mt-5 p-4 rounded-xl text-sm" style="background:#faf8f4;color:var(--muted)"><i class="fa-solid fa-lock"></i> Salary details are confidential and visible only to the Accounts team.</div>
+    <div id="epSalaryHidden" class="hidden mt-5 p-4 rounded-xl text-sm" style="background:#f9fafb;color:var(--muted)"><i class="fa-solid fa-lock"></i> Salary details are confidential and visible only to the Accounts team.</div>
     <h4 class="display font-bold mt-4 mb-2">Statutory Deductions & Tax</h4>
     <div class="grid grid-cols-2 gap-3 mb-2">
       <div class="col-span-2"><label class="flex items-center gap-2 text-sm"><input type="checkbox" id="epOT"> Overtime allowed for this employee</label></div>
@@ -2596,7 +2596,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
     <div class="text-[11px] font-bold uppercase tracking-wide mb-2" style="color:var(--brand)">Job Details</div>
     <div class="grid grid-cols-2 gap-3 mb-4">
       <div><label class="lbl">Unit / Location</label><select id="aeUnit" class="inp"></select></div>
-      <div><label class="lbl">Employee Code <span class="text-[10px]" style="color:var(--muted)">(auto from unit)</span></label><input id="aeCode" class="inp" style="text-transform:uppercase;background:#faf8f4" readonly></div>
+      <div><label class="lbl">Employee Code <span class="text-[10px]" style="color:var(--muted)">(auto from unit)</span></label><input id="aeCode" class="inp" style="text-transform:uppercase;background:#f9fafb" readonly></div>
       <div><label class="lbl">Department</label><select id="aeDept" class="inp"></select></div>
       <div><label class="lbl">Designation</label><select id="aeDesig" class="inp"></select></div>
       <div><label class="lbl">Date of Joining</label><input id="aeDOJ" type="date" class="inp"></div>
@@ -2759,7 +2759,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
     </div>
     <p class="text-xs mb-3" style="color:var(--muted)">Score each parameter — the total (out of 100) decides the grade &amp; reward automatically, so it's fair and objective.</p>
     <div id="kzScoreRows"></div>
-    <div class="mt-3 p-3 rounded-xl" style="background:#faf8f4;border:1px solid var(--line)">
+    <div class="mt-3 p-3 rounded-xl" style="background:#f9fafb;border:1px solid var(--line)">
       <div class="flex items-center justify-between">
         <span class="font-semibold">Total Score</span>
         <span class="display font-bold text-xl" id="kzTotal">0 / 100</span>
@@ -4006,7 +4006,7 @@ async function renderAdminCtl(){
           <button class="btn btn-danger btn-sm" data-act="ac-del" data-em="${esc(em)}" title="Remove from admin list"><i class="fa-solid fa-trash"></i></button>
         </div></td>
       </tr>`; }).join('')}</tbody>
-  </table></div>` : '<div class="p-4 rounded-xl text-center text-xs" style="background:#faf8f4;color:var(--muted)"><i class="fa-solid fa-users-viewfinder mb-1" style="font-size:18px"></i><br>No admins yet — pick an employee above to add one.</div>';
+  </table></div>` : '<div class="p-4 rounded-xl text-center text-xs" style="background:#f9fafb;color:var(--muted)"><i class="fa-solid fa-users-viewfinder mb-1" style="font-size:18px"></i><br>No admins yet — pick an employee above to add one.</div>';
 }
 document.addEventListener('change', async e => {
   if(e.target.classList && e.target.classList.contains('ac-role')){
@@ -4451,7 +4451,7 @@ function nxLoadPage(page){
     if(window.Chart){
       Chart.defaults.font.family = "'Inter', sans-serif";
       Chart.defaults.font.size = 11;
-      Chart.defaults.color = '#6e675c';
+      Chart.defaults.color = '#667085';
       Chart.defaults.borderColor = 'rgba(35,32,25,.07)';
       Chart.defaults.plugins.legend.labels.boxWidth = 10;
       Chart.defaults.plugins.legend.labels.boxHeight = 10;
@@ -4650,7 +4650,7 @@ $('otrLoadBtn').addEventListener('click', async () => {
     <div style="overflow-x:auto"><table class="tbl">
     <thead><tr><th>Code</th><th>Name</th><th>Department</th><th>Section</th><th>Days</th><th>Shift Hrs</th><th>Worked Hrs</th><th>Actual OT</th><th>Approved Hrs</th><th>Payable Hrs</th><th>Rate/hr (\u00d7${S.otMult || 1})</th><th>OT Amount</th></tr></thead>
     <tbody>${OTR_ROWS.map(r => `<tr><td>${esc(r.code)}</td><td class="font-semibold">${esc(r.name)}</td><td>${esc(r.dept)}</td><td>${esc(r.sec||'\u2014')}</td><td>${r.days}</td><td class="money">${r.shH}</td><td class="money">${r.worked}</td><td class="money">${r.actual}</td><td class="money">${r.hours}</td><td class="money" style="color:${r.phours>0?'var(--ok,#16a34a)':'var(--bad,#dc2626)'}" title="${r.unvDays ? r.unvDays + ' day(s) not verified (' + r.unvHrs + ' hrs on hold)' : 'all verified'}">${r.phours}${r.unvDays ? ` <span class="chip chip-warn" style="font-size:9px">+${r.unvHrs} unverified</span>` : ''}</td><td class="money">${fmtINR(r.rate)}</td><td class="money font-semibold">${fmtINR(r.amount)}</td></tr>`).join('')}
-    <tr style="background:#faf8f4"><th colspan="6">TOTAL</th><th class="money">${totalW}</th><th class="money">${totalA}</th><th class="money">${totalH}</th><th class="money">${totalPH}</th><th></th><th class="money">${fmtINR(total)}</th></tr></tbody>
+    <tr style="background:#f9fafb"><th colspan="6">TOTAL</th><th class="money">${totalW}</th><th class="money">${totalA}</th><th class="money">${totalH}</th><th class="money">${totalPH}</th><th></th><th class="money">${fmtINR(total)}</th></tr></tbody>
   </table></div>` : '<p class="text-xs m-0" style="color:var(--muted)">No approved overtime in this month.</p>';
   $('otrCsvBtn').classList.toggle('hidden', !OTR_ROWS.length);
 });
@@ -4765,7 +4765,7 @@ function renderDeptWise(rows){
   host.innerHTML = depts.length ? depts.map(([d, s]) => {
     const absent = s.total - s.present;
     const pct = s.total ? Math.round(s.present / s.total * 100) : 0;
-    return `<div class="p-2 rounded-lg" style="background:#faf8f4;border:1px solid var(--line)">
+    return `<div class="p-2 rounded-lg" style="background:#f9fafb;border:1px solid var(--line)">
       <div class="flex items-center justify-between mb-1">
         <b class="text-xs">${esc(d)}</b>
         <span class="text-[11px]" style="color:var(--muted)">${s.present}/${s.total} present · ${pct}%</span>
@@ -5191,7 +5191,7 @@ function renderDPunchList(){
     + list.map(r => {
     const isLate = isRowLate(r);
     const e = EMP.find(x => x['Employee code'] === r.employee_code);
-    return `<div class="flex items-center justify-between p-2 rounded-lg" style="background:#faf8f4">
+    return `<div class="flex items-center justify-between p-2 rounded-lg" style="background:#f9fafb">
       <div class="flex items-center gap-2">
         ${r.in_photo_url ? `<button class="wh-thumb" data-full="${esc(r.in_photo_url)}" style="width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px" title="View photo"><i class="fa-solid fa-camera" style="color:var(--muted)"></i></button>` : '<div class="w-8 h-8 rounded-full" style="background:var(--line)"></div>'}
         <div><div class="font-semibold text-xs">${esc(r.Name)}</div><div class="text-[10px]" style="color:var(--muted)">${esc(r.employee_code)}${e && e.DEPARTMENT ? ' • ' + esc(e.DEPARTMENT) : ''}</div></div>
@@ -6765,7 +6765,7 @@ function setWageTypeUI(force){
   $('epCatInfo').classList.toggle('hidden', !cat);
   // Production Line ka alag field nahi rakha — Section hi line hai
   if($('epLineWrap')) $('epLineWrap').classList.add('hidden');
-  document.querySelectorAll('#epSalWrap .sal-part').forEach(i => { i.readOnly = cat; i.style.background = cat ? '#faf8f4' : ''; });
+  document.querySelectorAll('#epSalWrap .sal-part').forEach(i => { i.readOnly = cat; i.style.background = cat ? '#f9fafb' : ''; });
   if(cat) applyCategorySalary(!!force);
 }
 // Salary compare ka ek hi tarika — key ka order, number ka type aur zero se farak na pade.
@@ -10255,7 +10255,7 @@ function renderPayTable(){
       <td class="money font-bold" style="color:var(--brand)" id="net-${i}">${fmtINR(net)}</td>
       <td><button class="btn btn-ghost btn-sm" data-act="view-slip" data-i="${i}"><i class="fa-solid fa-receipt"></i></button></td>
     </tr>`;
-  }).join('') + `<tr style="background:#faf8f4;font-weight:700;border-top:2px solid var(--line)">
+  }).join('') + `<tr style="background:#f9fafb;font-weight:700;border-top:2px solid var(--line)">
     <td>TOTAL — ${PAY_ROWS.length} employees</td><td></td><td></td><td></td>
     <td class="money">${fmtINR(T.gross)}</td>
     <td class="money">${fmtINR(T.pf)}</td><td class="money">${fmtINR(T.esi)}</td>
@@ -11371,9 +11371,9 @@ $('advAgrBtn').addEventListener('click', () => {
       Department: ${esc(emp.DEPARTMENT || '—')}) ("the Employee").
     </p>
     <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin:10px 0">
-      <tr><td style="border:1px solid #cbd5e1;padding:7px 10px;background:#faf8f4;width:45%"><b>Loan Amount</b></td><td style="border:1px solid #cbd5e1;padding:7px 10px">₹ ${amount.toLocaleString('en-IN')} (Rupees ${esc(numToWordsA(amount))} only)</td></tr>
-      <tr><td style="border:1px solid #cbd5e1;padding:7px 10px;background:#faf8f4"><b>Monthly EMI (salary deduction)</b></td><td style="border:1px solid #cbd5e1;padding:7px 10px">₹ ${emi.toLocaleString('en-IN')}</td></tr>
-      <tr><td style="border:1px solid #cbd5e1;padding:7px 10px;background:#faf8f4"><b>Tenure</b></td><td style="border:1px solid #cbd5e1;padding:7px 10px">${tenure} month(s), starting from the next payroll</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:7px 10px;background:#f9fafb;width:45%"><b>Loan Amount</b></td><td style="border:1px solid #cbd5e1;padding:7px 10px">₹ ${amount.toLocaleString('en-IN')} (Rupees ${esc(numToWordsA(amount))} only)</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:7px 10px;background:#f9fafb"><b>Monthly EMI (salary deduction)</b></td><td style="border:1px solid #cbd5e1;padding:7px 10px">₹ ${emi.toLocaleString('en-IN')}</td></tr>
+      <tr><td style="border:1px solid #cbd5e1;padding:7px 10px;background:#f9fafb"><b>Tenure</b></td><td style="border:1px solid #cbd5e1;padding:7px 10px">${tenure} month(s), starting from the next payroll</td></tr>
     </table>
     <p style="font-size:12px;line-height:1.85;text-align:justify">
       1. The Employee authorises the Company to deduct the EMI from the monthly salary until the loan is fully recovered.<br>
@@ -11815,7 +11815,7 @@ function gfixRender(){
   const list = gfixMissing();
   $('gfixLeft').innerText = list.length + ' left';
   $('gfixBody').innerHTML = list.length ? list.map(e => `
-    <div class="flex items-center justify-between gap-2 p-2 rounded-lg mb-1" style="background:#faf8f4" id="gfx-${esc(e['Employee code'])}">
+    <div class="flex items-center justify-between gap-2 p-2 rounded-lg mb-1" style="background:#f9fafb" id="gfx-${esc(e['Employee code'])}">
       <span class="text-xs"><b>${esc(e.Name)}</b> <span style="color:var(--muted)">${esc(e['Employee code'])} · ${esc(e.DEPARTMENT||'—')}</span></span>
       <span style="white-space:nowrap">
         <button class="btn btn-ghost btn-sm" data-act="gfix" data-code="${esc(e['Employee code'])}" data-g="Male" style="border-color:#bfdbfe;color:#1f4b9b"><i class="fa-solid fa-mars"></i> M</button>
@@ -13334,7 +13334,7 @@ $('empFormBtn').addEventListener('click', () => {
   const line = w => `<div style="border-bottom:1.2px solid #475569;height:17px;width:${w || '100%'}"></div>`;
   const F = (en, hi, inner) => `<div style="margin-bottom:6px"><div style="font-size:9px;font-weight:700;color:#111;margin-bottom:2px">${en} <span style="font-weight:400;color:#555">/ ${hi}</span></div>${inner}</div>`;
   const CB = opts => `<div style="display:flex;gap:18px;padding:3px 0">${opts.map(o => `<span style="font-size:11px"><span style="display:inline-block;width:13px;height:13px;border:1.3px solid #111;vertical-align:-2px;margin-right:5px"></span>${o}</span>`).join('')}</div>`;
-  const SEC = (n, en, hi) => `<div style="background:#f0ede6;border-left:4px solid #2a2824;padding:3px 10px;margin:8px 0 5px;font-size:11px;font-weight:700;letter-spacing:.04em">${n}. ${en} <span style="font-weight:400;color:#555">/ ${hi}</span></div>`;
+  const SEC = (n, en, hi) => `<div style="background:#f2f4f7;border-left:4px solid #2a2824;padding:3px 10px;margin:8px 0 5px;font-size:11px;font-weight:700;letter-spacing:.04em">${n}. ${en} <span style="font-weight:400;color:#555">/ ${hi}</span></div>`;
   $('printArea').innerHTML = `<div style="font-family:Arial,sans-serif;max-width:740px;margin:auto;color:#111">
     <table style="width:100%;margin-bottom:4px"><tr>
       <td>
@@ -13397,7 +13397,7 @@ $('empFormBtn').addEventListener('click', () => {
       <td>${F('Nominee Mobile','नामिती मोबाइल', boxes(10))}</td>
     </tr></table>
 
-    <div style="border:1.3px dashed #64748b;padding:6px 12px;margin-top:8px;background:#faf8f4">
+    <div style="border:1.3px dashed #64748b;padding:6px 12px;margin-top:8px;background:#f9fafb">
       <div style="font-size:10px;font-weight:700;letter-spacing:.06em;margin-bottom:5px">FOR OFFICE USE ONLY / केवल कार्यालय उपयोग हेतु</div>
       <table style="width:100%;font-size:9.5px"><tr>
         <td style="width:25%;padding-right:12px">Employee Code${line()}</td>
@@ -13678,7 +13678,7 @@ function renderUnits(){
   const units = (SETTINGS && SETTINGS.units) || [];
   $('unitList').innerHTML = units.length ? units.map((u, i) => {
     const count = EMP.filter(e => String(e['Employee code']).toUpperCase().startsWith(u.code)).length;
-    return `<div class="flex items-center justify-between p-2 rounded-lg text-sm" style="background:#faf8f4">
+    return `<div class="flex items-center justify-between p-2 rounded-lg text-sm" style="background:#f9fafb">
       <span><b>${esc(u.code)}</b> — ${esc(u.name)} <span class="chip chip-gray">${count} employees</span>${u.addr ? `<br><span class="text-[10px]" style="color:var(--muted)"><i class="fa-solid fa-location-dot"></i> ${esc(u.addr)}</span>` : ''}</span>
       <button class="btn btn-danger btn-sm" data-act="unit-del" data-i="${i}"><i class="fa-solid fa-trash"></i></button>
     </div>`;
@@ -13748,7 +13748,7 @@ function renderLines(){
       (String(((PROFILES[e['Employee code']]||{}).section) || '').trim().toUpperCase() === _ln ||
        String(e.LINE || '').trim().toUpperCase() === _ln)).length;
     const over = assigned - Number(l.capacity || 0);
-    return `<div class="flex items-center justify-between p-2 rounded-lg text-sm flex-wrap gap-1" style="background:#faf8f4">
+    return `<div class="flex items-center justify-between p-2 rounded-lg text-sm flex-wrap gap-1" style="background:#f9fafb">
       <span><b>${esc(l.name)}</b> <span class="chip chip-blue">Capacity ${l.capacity}</span> <span class="chip chip-gray">${assigned} assigned</span>
         ${over > 0 ? `<span class="chip chip-bad" title="The kiosk will accept IN punches for only ${l.capacity} people in this section">${over} over — punches will be blocked</span>` : ''}
         ${l.supervisor_code ? `<span class="chip chip-ok"><i class="fa-solid fa-user-tie"></i> ${esc(nameOf(l.supervisor_code))}</span>` : '<span class="chip chip-warn">No supervisor</span>'}</span>
@@ -13793,7 +13793,7 @@ function renderContractors(){
   const cnt = {};
   Object.keys(PROFILES).forEach(c => { const n = String((PROFILES[c]||{}).contractor_name||'').trim().toUpperCase(); if(n) cnt[n] = (cnt[n]||0)+1; });
   host.innerHTML = CONTRACTORS.length ? CONTRACTORS.map(c => `
-    <div class="flex items-center justify-between p-2 rounded-lg text-sm flex-wrap gap-1" style="background:#faf8f4">
+    <div class="flex items-center justify-between p-2 rounded-lg text-sm flex-wrap gap-1" style="background:#f9fafb">
       <span><b>${esc(c.name)}</b>${c.contact_person?` <span class="chip chip-blue" title="Contact person"><i class="fa-solid fa-user"></i> ${esc(c.contact_person)}</span>`:''}${c.firm?` <span class="chip chip-gray">${esc(c.firm)}</span>`:''}${c.phone?` <span class="text-xs" style="color:var(--muted)"><i class="fa-solid fa-phone"></i> ${esc(c.phone)}</span>`:''}
         <span class="chip chip-gray">${cnt[String(c.name).trim().toUpperCase()]||0} employees</span>
         ${c.gstin?`<span class="text-[10px]" style="color:var(--muted)">GST: ${esc(c.gstin)}</span>`:''}</span>
@@ -13839,12 +13839,12 @@ function renderCompMgr(){
   if(!EARN_EDIT) EARN_EDIT = JSON.parse(JSON.stringify(S.earnComps));
   if(!DED_EDIT) DED_EDIT = JSON.parse(JSON.stringify(S.dedComps));
   $('ecList').innerHTML = EARN_EDIT.map((c, i) =>
-    `<div class="flex items-center justify-between p-2 rounded-lg text-sm" style="background:#faf8f4">
+    `<div class="flex items-center justify-between p-2 rounded-lg text-sm" style="background:#f9fafb">
       <span><b>${esc(c.name)}</b> ${c.pf ? '<span class="chip chip-blue">PF wages</span>' : ''}</span>
       <button class="btn btn-danger btn-sm" data-act="ec-del" data-i="${i}"><i class="fa-solid fa-trash"></i></button>
     </div>`).join('') || '<p class="text-xs m-0" style="color:var(--bad)">At least one earning component is required.</p>';
   $('dcList').innerHTML = DED_EDIT.length ? DED_EDIT.map((c, i) =>
-    `<div class="flex items-center justify-between p-2 rounded-lg text-sm" style="background:#faf8f4">
+    `<div class="flex items-center justify-between p-2 rounded-lg text-sm" style="background:#f9fafb">
       <span><b>${esc(c.name)}</b></span>
       <button class="btn btn-danger btn-sm" data-act="dc-del" data-i="${i}"><i class="fa-solid fa-trash"></i></button>
     </div>`).join('') : '<p class="text-xs m-0" style="color:var(--muted)">No custom deductions defined.</p>';
@@ -13971,7 +13971,7 @@ async function addDayOverride(){
 }
 function renderHolidays(){
   $('holList').innerHTML = HOLIDAYS.length ? HOLIDAYS.map(h =>
-    `<div class="flex items-center justify-between p-2 rounded-lg" style="background:#faf8f4">
+    `<div class="flex items-center justify-between p-2 rounded-lg" style="background:#f9fafb">
       <span><b>${fmtDate(h.date)}</b> — ${esc(h.name || '')}</span>
       <button class="btn btn-danger btn-sm" data-act="del-hol" data-id="${h.id}"><i class="fa-solid fa-trash"></i></button>
     </div>`).join('') : '<p class="text-xs" style="color:var(--muted)">No holidays added.</p>';
@@ -15336,7 +15336,7 @@ async function loadDocs(code){
     const { data, error } = await sb.from('hr_documents').select('*').eq('employee_code', code).order('uploaded_at', { ascending:false });
     if(error) throw error;
     $('docList').innerHTML = (data && data.length) ? data.map(d =>
-      `<div class="flex items-center justify-between p-2 rounded-lg" style="background:#faf8f4">
+      `<div class="flex items-center justify-between p-2 rounded-lg" style="background:#f9fafb">
         <span><span class="chip chip-blue">${esc(d.doc_type)}</span> ${esc(d.file_name || '')}</span>
         <span>
           <button class="btn btn-ghost btn-sm" data-act="view-doc" data-path="${esc(d.file_path)}"><i class="fa-solid fa-eye"></i></button>
@@ -15695,7 +15695,7 @@ function renderCart(){
   const host = $('asCart'); if(!host) return;
   if(!ISSUE_CART.length){ host.innerHTML = ''; return; }
   host.innerHTML = `<div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">
-    <div class="text-[11px] font-semibold px-2 py-1" style="background:#faf8f4;color:var(--muted)">ITEMS TO ISSUE (${ISSUE_CART.length})</div>
+    <div class="text-[11px] font-semibold px-2 py-1" style="background:#f9fafb;color:var(--muted)">ITEMS TO ISSUE (${ISSUE_CART.length})</div>
     ${ISSUE_CART.map((c,i) => `<div class="flex items-center justify-between px-2 py-1 text-xs" style="border-top:1px solid var(--line)">
       <span>${esc(c.asset_type)}${c.brand?' · '+esc(c.brand):''}${c.serial_no?' · '+esc(c.serial_no):''} <b>×${c.quantity}</b>${c.accessories?' <span style="color:var(--muted)">('+esc(c.accessories)+')</span>':''}</span>
       <button class="btn btn-ghost btn-sm" onclick="removeCartItem(${i})"><i class="fa-solid fa-xmark" style="color:var(--bad)"></i></button>
@@ -15893,7 +15893,7 @@ $('cmpLoadBtn').addEventListener('click', async () => {
     <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>IP No.</th><th>Name</th><th style="text-align:right">Days</th><th style="text-align:right">ESI Wages</th><th style="text-align:right">EE 0.75%</th><th style="text-align:right">ER 3.25%</th></tr></thead>
     <tbody>${esiBody}</tbody>
     <tfoot><tr class="font-bold"><td colspan="4">TOTAL</td><td class="money" style="text-align:right">${esiEE.toLocaleString('en-IN')}</td><td class="money" style="text-align:right">${esiER.toLocaleString('en-IN')}</td></tr></tfoot></table></div>
-    <div class="mt-3 text-sm p-3 rounded-xl" style="background:#faf8f4"><b>Total ESIC Payable: <span class="money">${fmtINR(esiEE + esiER)}</span></b></div>
+    <div class="mt-3 text-sm p-3 rounded-xl" style="background:#f9fafb"><b>Total ESIC Payable: <span class="money">${fmtINR(esiEE + esiER)}</span></b></div>
   </div>
   <div class="card" id="tdsCard">
     <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
@@ -16349,7 +16349,7 @@ async function openFnF(id){
         (the ceiling changed from ₹15,000 to ₹25,000 on 17 Sep 2026). The matching employer share is added automatically.
       </div>
     </div>
-    <div class="flex items-center justify-between mt-4 p-3 rounded-xl" style="background:#faf8f4;border:1px solid var(--line)">
+    <div class="flex items-center justify-between mt-4 p-3 rounded-xl" style="background:#f9fafb;border:1px solid var(--line)">
       <div><span class="font-semibold">Net Settlement <span class="text-[10px]" style="color:var(--muted)">(per-day = gross/30 = ${fmtINR(perDay)})</span></span>
         <div class="text-[10px] mt-1" style="color:var(--muted)" id="fnfStatBox">—</div></div>
       <span class="money font-bold text-lg" id="fnfNet">₹0</span>
@@ -16491,7 +16491,7 @@ function fnfSheet(){
       ${row('Bonus / Incentive', '', v.bonus)}
       ${row('Gratuity', years >= 5 ? '15/26 × Basic × yrs' : '', v.grat)}
       ${!anyEarn ? '<tr><td style="padding:6px 10px;border:1px solid #cbd5e1;color:#94a3b8" colspan="2">No earnings component</td></tr>' : ''}
-      <tr style="font-weight:700;background:#faf8f4"><td style="padding:6px 10px;border:1px solid #cbd5e1">Gross Earnings (A)</td><td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right">₹ ${grossEarn.toLocaleString('en-IN')}</td></tr>
+      <tr style="font-weight:700;background:#f9fafb"><td style="padding:6px 10px;border:1px solid #cbd5e1">Gross Earnings (A)</td><td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right">₹ ${grossEarn.toLocaleString('en-IN')}</td></tr>
     </tbody></table>
 
     <table class="ann" style="margin-top:10px"><thead><tr><th colspan="2" style="background:#fdeaea">B. RECOVERIES / DEDUCTIONS</th></tr></thead><tbody>
@@ -16503,7 +16503,7 @@ function fnfSheet(){
       ${_st.lwf ? row('Labour Welfare Fund', '', _st.lwf, true) : ''}
       ${row('Provident Fund arrear (employee)', 'not deducted in an earlier period', v.pfArr, true)}
       ${!anyRec ? '<tr><td style="padding:6px 10px;border:1px solid #cbd5e1;color:#94a3b8" colspan="2">No recoveries</td></tr>' : ''}
-      <tr style="font-weight:700;background:#faf8f4"><td style="padding:6px 10px;border:1px solid #cbd5e1">Total Recoveries (B)</td><td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#b91c1c">− ₹ ${totalRec.toLocaleString('en-IN')}</td></tr>
+      <tr style="font-weight:700;background:#f9fafb"><td style="padding:6px 10px;border:1px solid #cbd5e1">Total Recoveries (B)</td><td style="padding:6px 10px;border:1px solid #cbd5e1;text-align:right;color:#b91c1c">− ₹ ${totalRec.toLocaleString('en-IN')}</td></tr>
     </tbody></table>
 
     ${(_st.erTotal) ? `<p style="margin:6px 0 0;font-size:9.5px;color:#475569;line-height:1.45">
@@ -16643,7 +16643,7 @@ async function loadEngagement(){
     if(p.dob && p.dob.slice(5,7) === mm) items.push({ d: p.dob.slice(8,10), txt: `🎂 ${e.Name} — Birthday (${fmtDate(p.dob).slice(0,6)})` });
     if(e.DOJ){ const d = new Date(e.DOJ); if(!isNaN(d) && String(d.getMonth()+1).padStart(2,'0') === mm){ const yrs = new Date().getFullYear() - d.getFullYear(); if(yrs > 0) items.push({ d: String(d.getDate()).padStart(2,'0'), txt: `🏆 ${e.Name} — ${yrs} years completed (Work Anniversary)` }); } }
   });
-  $('dCelebrate').innerHTML = items.length ? items.sort((a,b) => a.d.localeCompare(b.d)).map(i => `<div class="p-2 rounded-lg" style="background:#faf8f4">${esc(i.txt)}</div>`).join('') : '<p style="color:var(--muted)">No staff birthdays or work anniversaries this month.</p>';
+  $('dCelebrate').innerHTML = items.length ? items.sort((a,b) => a.d.localeCompare(b.d)).map(i => `<div class="p-2 rounded-lg" style="background:#f9fafb">${esc(i.txt)}</div>`).join('') : '<p style="color:var(--muted)">No staff birthdays or work anniversaries this month.</p>';
   try{
     const { data } = await sb.from('announcements').select('*').order('created_at', { ascending:false }).limit(5);
     $('annList').innerHTML = (data && data.length) ? data.map(a =>
@@ -16953,7 +16953,7 @@ $('helpBtn').addEventListener('click', () => {
   const key = page ? page.id.replace('page-', '') : 'dashboard';
   $('helpTitle').innerText = 'How ' + (TITLES[key] || 'this page') + ' works';
   $('helpBody').innerHTML = (HELP[key] || ['No tips for this page.']).map((t, i) =>
-    `<div class="flex gap-3 p-2 rounded-lg" style="background:#faf8f4"><span class="chip chip-blue" style="height:fit-content">${i+1}</span><span>${t}</span></div>`).join('');
+    `<div class="flex gap-3 p-2 rounded-lg" style="background:#f9fafb"><span class="chip chip-blue" style="height:fit-content">${i+1}</span><span>${t}</span></div>`).join('');
   $('helpModal').classList.add('show');
 });
 
@@ -16981,7 +16981,7 @@ async function renderSetupChecklist(){
   }
   card.innerHTML = `<h3 class="display font-bold mt-0 mb-3"><i class="fa-solid fa-list-check" style="color:var(--brand)"></i> Getting Started — ${steps.length - pending}/${steps.length} complete</h3>
     <div class="grid lg:grid-cols-2 gap-2">` + steps.map(s =>
-      `<button class="flex items-center gap-2 p-2 rounded-lg text-left" style="background:${s.ok ? '#ecfdf5' : '#faf8f4'};border:1px solid ${s.ok ? '#a7f3d0' : 'var(--line)'};cursor:pointer" data-goto="${s.page}">
+      `<button class="flex items-center gap-2 p-2 rounded-lg text-left" style="background:${s.ok ? '#ecfdf5' : '#f9fafb'};border:1px solid ${s.ok ? '#a7f3d0' : 'var(--line)'};cursor:pointer" data-goto="${s.page}">
         <i class="fa-solid ${s.ok ? 'fa-circle-check' : 'fa-circle'} " style="color:${s.ok ? 'var(--ok)' : '#cbd5e1'}"></i>
         <span class="text-sm ${s.ok ? '' : 'font-semibold'}">${s.label}</span>
         ${s.ok ? '' : '<i class="fa-solid fa-arrow-right ml-auto" style="color:var(--muted)"></i>'}
@@ -17124,7 +17124,7 @@ function tkCardAdm(t){
     + (live ? '<button class="btn btn-danger btn-sm" data-act="tk-reject" data-id="' + t.id + '">Cannot Be Done</button>' : '')
     + (!live ? '<button class="btn btn-ghost btn-sm" data-act="tk-reopen" data-id="' + t.id + '"><i class="fa-solid fa-rotate-left"></i> Reopen</button>' : '')
     + '</div>';
-  return '<div class="p-3 rounded-lg" style="background:#faf8f4;border:1px solid var(--line)">'
+  return '<div class="p-3 rounded-lg" style="background:#f9fafb;border:1px solid var(--line)">'
     + '<div class="flex items-start justify-between gap-2 mb-1">'
     + '<div style="min-width:0">'
     + '<div class="text-[10px]" style="color:var(--muted);letter-spacing:.04em">' + esc(t.ticket_no || '') + ' · ' + esc(tkAgeTxt(t.created_at)) + ' old</div>'
@@ -17197,7 +17197,7 @@ async function loadVoice(){
   if(error) return notify(error.message + ' — have you run the V9 migration SQL?', 'error');
   const nameOf = c => { const e = EMP.find(x => x['Employee code'] === c); return e ? e.Name : c; };
   const stChip = s => ({ OPEN:'chip-warn', IN_REVIEW:'chip-blue', RESOLVED:'chip-ok', APPROVED:'chip-ok', REJECTED:'chip-bad' }[s] || 'chip-gray');
-  const card = f => `<div class="p-3 rounded-lg" style="background:#faf8f4;border:1px solid var(--line)">
+  const card = f => `<div class="p-3 rounded-lg" style="background:#f9fafb;border:1px solid var(--line)">
     <div class="flex items-center justify-between mb-1">
       <b class="text-xs">${esc(nameOf(f.employee_code))} <span style="color:var(--muted)">(${esc(f.employee_code)})</span></b>
       <span class="chip ${stChip(f.status)}" style="font-size:10px">${esc(f.status.replace('_',' '))}${f.type === 'KAIZEN' && f.reward > 0 ? ' • ' + fmtINR(f.reward) : ''}</span>
@@ -18246,7 +18246,7 @@ async function loadApprovals(){
   }
   const nameOf = c => { const e = EMP.find(x => x['Employee code'] === c); return e ? e.Name : c; };
   const item = (title, sub, actA, actR, id) =>
-    `<div class="p-2 rounded-lg flex items-center justify-between" style="background:#faf8f4">
+    `<div class="p-2 rounded-lg flex items-center justify-between" style="background:#f9fafb">
       <div><div class="font-semibold text-xs">${title}</div><div class="text-[10px]" style="color:var(--muted)">${sub}</div></div>
       <div style="white-space:nowrap">
         <button class="btn btn-ghost btn-sm" data-act="${actA}" data-id="${id}"><i class="fa-solid fa-check" style="color:var(--ok)"></i></button>
@@ -18415,7 +18415,7 @@ document.addEventListener('change', e => {
 async function loadRevisions(code){
   const { data } = await sb.from('salary_revisions').select('*').eq('employee_code', code).order('created_at', { ascending:false }).limit(10);
   $('epRevList').innerHTML = (data && data.length) ? data.map(r =>
-    `<div class="p-2 rounded-lg flex justify-between" style="background:#faf8f4">
+    `<div class="p-2 rounded-lg flex justify-between" style="background:#f9fafb">
       <span>${fmtDate(r.effective_date)} — ${esc(r.note || 'Revision')}</span>
       <span class="money">${fmtINR(r.old_gross)} → <b>${fmtINR(r.new_gross)}</b></span></div>`).join('')
     : '<p class="m-0" style="color:var(--muted)">No revisions recorded.</p>';
@@ -19317,11 +19317,11 @@ $('holAddBtn').addEventListener('click', async () => {
 .colf-actions a{ color:var(--brand); cursor:pointer; font-size:11px; }
 .colf-list{ max-height:180px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:4px; }
 .colf-list label{ display:flex; align-items:center; gap:6px; padding:3px 4px; cursor:pointer; border-radius:5px; }
-.colf-list label:hover{ background:#f0ede6; }
+.colf-list label:hover{ background:#f2f4f7; }
 .colf-foot{ display:flex; gap:6px; margin-top:8px; }
 .colf-foot button{ flex:1; padding:6px; border-radius:8px; border:none; cursor:pointer; font-size:12px; }
 .colf-apply{ background:var(--brand); color:#fff; }
-.colf-reset{ background:#f0ede6; color:#334155; }
+.colf-reset{ background:#f2f4f7; color:#334155; }
 </style>
 </body>
 </html>
