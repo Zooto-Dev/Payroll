@@ -97,8 +97,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 .nxdi{display:flex;align-items:center;gap:12px;width:100%;border:none;background:transparent;padding:9px 11px;border-radius:8px;cursor:pointer;text-align:left}
 .nxdi:hover{background:var(--surface-2)}
 .nxdi .di{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:13px;flex-shrink:0;background:var(--accsoft);color:var(--brand)}
-.nxdi .dt{font:600 12.5px/1 Inter;color:var(--ink)}
-.nxdi .ds{font-size:10.5px;color:var(--muted);margin-top:3px}
+.nxdi .dt{display:block;font:600 12.5px/1 Inter;color:var(--ink)}
+.nxdi .ds{display:block;font-size:10.5px;color:var(--muted);margin-top:3px}
 .nav-item.nxdi.active,.nxdi.active{background:var(--accsoft)!important;color:var(--ink)!important}
 .nxdi.active .dt{color:var(--brand)}
 .nxdi.active .ds{color:var(--muted)}
@@ -226,12 +226,13 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 @media(min-width:1100px){ .toolbar.nowrap{flex-wrap:nowrap} .toolbar.nowrap .tb-legend{flex-wrap:nowrap} }
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl th{text-align:left;padding:11px 14px;font-size:12px;color:#514f49;border-bottom:1px solid var(--line);background:#fbfaf6;font-weight:700;white-space:nowrap;position:sticky;top:0;z-index:1}
-.tbl td{padding:11px 14px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.tbl td{padding:11px 14px;border-bottom:1px solid var(--line-soft);vertical-align:middle;font-variant-numeric:tabular-nums}
 .tbl tbody tr:last-child td{border-bottom:none}
 .tbl tbody tr:hover{background:#f4f7fc}
 .tbl th{cursor:pointer;user-select:none}
 .tbl th:hover{color:var(--brand)}
 @media(min-width:961px){.tbl .btn-danger{opacity:.3;transition:opacity .12s}.tbl tr:hover .btn-danger{opacity:1}}
+.card>.flex.items-center.justify-between{flex-wrap:wrap;gap:8px}
 .nx-av{width:30px;height:30px;border-radius:9px;background:var(--brand-soft);color:var(--brand);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0}
 .nx-av.off{background:#eef1ee;color:#8b948e}
 /* Employee CTC list: zyada row ek screen me aa jayein */
@@ -660,8 +661,8 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
         <span class="chip chip-gray" id="empCount">—</span>
         <label class="text-[11px] flex items-center gap-1" style="color:var(--muted);cursor:pointer" title="Include exited/inactive employees"><input type="checkbox" id="empShowExited"> Show exited</label>
         <button id="empFormBtn" class="btn btn-ghost btn-sm" title="Print a blank joining form for the employee to fill"><i class="fa-solid fa-file-lines"></i> Blank Form</button>
-        <button id="empGenderBtn" class="btn btn-ghost btn-sm hidden" style="border-color:#fbcfe8;color:#db2777"><i class="fa-solid fa-venus-mars"></i> Fix Genders (<span id="empGenderCnt">0</span>)</button>
-        <button id="empNoFaceBtn" class="btn btn-ghost btn-sm" style="border-color:#fecaca;color:#dc2626"><i class="fa-solid fa-face-viewfinder"></i> Face Check</button>
+        <button id="empGenderBtn" class="btn btn-ghost btn-sm hidden"><i class="fa-solid fa-venus-mars"></i> Fix Genders (<span id="empGenderCnt">0</span>)</button>
+        <button id="empNoFaceBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-face-viewfinder"></i> Face Check</button>
         <button id="empExportBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-export"></i> Export</button>
         <button id="empImportBtn" class="btn btn-ghost btn-sm"><i class="fa-solid fa-file-import"></i> Import</button>
         <button id="empAddBtn" class="btn btn-primary btn-sm"><i class="fa-solid fa-user-plus"></i> Add Employee</button>
@@ -4445,6 +4446,17 @@ function nxLoadPage(page){
   if(gs) gs.addEventListener('focus', () => { const v = gs.value; gs.value = ''; gs.blur(); openPal(v); });
   const tc = document.getElementById('nxTodayChip');
   if(tc) tc.textContent = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  // Chart.js house style — quiet grid, Inter labels
+  try{
+    if(window.Chart){
+      Chart.defaults.font.family = "'Inter', sans-serif";
+      Chart.defaults.font.size = 11;
+      Chart.defaults.color = '#6e675c';
+      Chart.defaults.borderColor = 'rgba(35,32,25,.07)';
+      Chart.defaults.plugins.legend.labels.boxWidth = 10;
+      Chart.defaults.plugins.legend.labels.boxHeight = 10;
+    }
+  }catch(e){}
 })();
 
 /* ---------------- Table sorting: click any column header ---------------- */
@@ -5181,7 +5193,7 @@ function renderDPunchList(){
     const e = EMP.find(x => x['Employee code'] === r.employee_code);
     return `<div class="flex items-center justify-between p-2 rounded-lg" style="background:#faf8f4">
       <div class="flex items-center gap-2">
-        ${r.in_photo_url ? `<button class="wh-thumb" data-full="${esc(r.in_photo_url)}" style="width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px" title="View photo">📷</button>` : '<div class="w-8 h-8 rounded-full" style="background:var(--line)"></div>'}
+        ${r.in_photo_url ? `<button class="wh-thumb" data-full="${esc(r.in_photo_url)}" style="width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px" title="View photo"><i class="fa-solid fa-camera" style="color:var(--muted)"></i></button>` : '<div class="w-8 h-8 rounded-full" style="background:var(--line)"></div>'}
         <div><div class="font-semibold text-xs">${esc(r.Name)}</div><div class="text-[10px]" style="color:var(--muted)">${esc(r.employee_code)}${e && e.DEPARTMENT ? ' • ' + esc(e.DEPARTMENT) : ''}</div></div>
       </div>
       <div class="text-right text-[11px]">
@@ -8419,7 +8431,7 @@ function whDateBounds(){
 function whThumb(url, label){
   if(!url) return '<span style="color:var(--faint);font-size:11px">\u2014</span>';
   // EGRESS SAVER: image tabhi download hoti hai jab 📷 par click karo (pehle sab auto-load hoti thi = MBs har view par)
-  return `<button class="wh-thumb" data-full="${esc(url)}" title="${label} photo — click to view" style="width:34px;height:34px;border-radius:7px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:15px">📷</button>`;
+  return `<button class="wh-thumb" data-full="${esc(url)}" title="${label} photo — click to view" style="width:34px;height:34px;border-radius:7px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px"><i class="fa-solid fa-camera" style="color:var(--muted)"></i></button>`;
 }
 document.addEventListener('click', ev => {
   const t = ev.target.closest ? ev.target.closest('.wh-thumb') : null;
@@ -11481,7 +11493,7 @@ function openLiveDrill(kind, idx){
   ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:82vh;overflow-y:auto;padding:20px 22px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <h3 class="display font-bold m-0 text-sm">${esc(key)} — Today (${kind})</h3>
-      <button onclick="this.closest('div[style*=fixed]').remove()" style="background:var(--surface-2);border:1px solid var(--line);border-radius:50%;width:30px;height:30px;cursor:pointer">✕</button>
+      <button onclick="this.closest('div[style*=fixed]').remove()" style="background:var(--surface-2);border:1px solid var(--line);border-radius:50%;width:30px;height:30px;cursor:pointer"><i class="fa-solid fa-xmark"></i></button>
     </div>${body || '<p style="color:var(--muted)">No employees in this group.</p>'}</div>`;
   ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
   document.body.appendChild(ov);
@@ -11647,7 +11659,7 @@ async function loadMis(){
     Object.entries(gd).map(([k, v]) => ({ label: k, value: v.late, p: v.present })).filter(r => r.value > 0).sort((a, b) => b.value - a.value),
     r => r.value + ' <span style="color:var(--muted);font-weight:400">(' + (r.p ? Math.round(r.value / r.p * 100) : 0) + '%)</span>',
     () => '#dc2626', 'attlate') || '';
-  if(!Object.values(gd).some(v => v.late)) $('misAttLate').innerHTML = '<p class="m-0 text-xs" style="color:var(--muted)">No late marks this month 🎉</p>';
+  if(!Object.values(gd).some(v => v.late)) $('misAttLate').innerHTML = '<p class="m-0 text-xs" style="color:var(--muted)">No late marks this month.</p>';
   $('misAttLoc').innerHTML = misBar(
     Object.entries(gl).map(([k, v]) => ({ label: k, value: pct(v), head: v.head })).sort((a, b) => b.value - a.value),
     r => r.value + '% <span style="color:var(--muted);font-weight:400">(' + r.head + ')</span>', null, 'attloc');
@@ -13982,7 +13994,7 @@ function showShiftEmps(shiftId){
   ov.innerHTML = `<div style="background:#fff;border-radius:16px;max-width:640px;width:100%;max-height:84vh;overflow-y:auto;padding:20px 22px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <h3 class="display font-bold m-0 text-sm">${esc(sh.name)} ${sh.is_night?'<span class="chip chip-blue">Night</span>':''} — ${list.length} employee${list.length!==1?'s':''} <span style="color:var(--muted);font-weight:400">(${esc(sh.start_time)}–${esc(sh.end_time)})</span></h3>
-      <button onclick="this.closest('div[style*=fixed]').remove()" style="background:var(--surface-2);border:1px solid var(--line);border-radius:50%;width:30px;height:30px;cursor:pointer">✕</button>
+      <button onclick="this.closest('div[style*=fixed]').remove()" style="background:var(--surface-2);border:1px solid var(--line);border-radius:50%;width:30px;height:30px;cursor:pointer"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <table class="reg" style="width:100%;font-size:12.5px"><thead><tr><th>#</th><th style="text-align:left">Name</th><th style="text-align:left">Code</th><th style="text-align:left">Department</th><th style="text-align:left">Designation</th></tr></thead><tbody>${rows}</tbody></table>
   </div>`;
@@ -17083,7 +17095,7 @@ function tkRenderAdm(){
   const done = list.filter(t => PEND.indexOf(t.status) < 0);
   let html = open.length
     ? '<div class="space-y-2">' + open.map(tkCardAdm).join('') + '</div>'
-    : '<p class="m-0 text-xs" style="color:var(--muted)">No pending tickets 🎉</p>';
+    : '<p class="m-0 text-xs" style="color:var(--muted)">No pending tickets.</p>';
   if(done.length){
     html += '<details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);padding:8px 4px;border-top:1px dashed var(--line);list-style:none">'
       + '<i class="fa-solid fa-circle-check" style="color:var(--ok)"></i> Closed (' + done.length + ') <span style="font-weight:400">— click to view</span></summary>'
@@ -17229,7 +17241,7 @@ async function loadVoice(){
     const done = list.filter(isClosed);
     let html = pend.length
       ? `<div class="space-y-2">${pend.map(card).join('')}</div>`
-      : '<p class="m-0 text-xs" style="color:var(--muted)">Nothing pending 🎉</p>';
+      : '<p class="m-0 text-xs" style="color:var(--muted)">Nothing pending.</p>';
     if(done.length){
       html += `<details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--muted);padding:8px 4px;border-top:1px dashed var(--line);list-style:none"><i class="fa-solid fa-circle-check" style="color:var(--ok)"></i> Closed / Done (${done.length}) <span style="font-weight:400">— click to view</span></summary><div class="space-y-2" style="margin-top:8px;opacity:.85">${done.map(card).join('')}</div></details>`;
     }
@@ -17269,7 +17281,7 @@ async function apSupMode(mode){
   try{
     const { data } = await sb.from('sup_att_requests').select('*').eq('status','APPROVED').order('date',{ascending:false}).limit(200);
     host.innerHTML = (data||[]).length ? (data||[]).map(r => `<div class="p-3 border-b flex items-center gap-3" style="border-color:var(--line)">
-      ${r.photo_url ? `<button class="wh-thumb" data-full="${esc(r.photo_url)}" style="width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:18px" title="View photo">📷</button>` : '<span class="text-xs" style="color:var(--faint);width:44px">no photo</span>'}
+      ${r.photo_url ? `<button class="wh-thumb" data-full="${esc(r.photo_url)}" style="width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:18px" title="View photo"><i class="fa-solid fa-camera" style="color:var(--muted)"></i></button>` : '<span class="text-xs" style="color:var(--faint);width:44px">no photo</span>'}
       <div style="flex:1;min-width:0"><div class="font-semibold text-sm">${esc(nameOf(r.emp_code || r.employee_code))} <span class="text-xs" style="color:var(--muted)">(${esc(r.emp_code || r.employee_code)})</span></div>
         <div class="text-xs" style="color:var(--muted)">${fmtDate(r.date)} · IN ${esc(r.in_time||'—')} · by ${esc(r.sup_code||r.sup_name||'—')}</div></div>
       <span class="chip chip-ok" style="font-size:10px">APPROVED</span>
@@ -17335,7 +17347,7 @@ async function loadSupAttApprovals(){
           <b>${esc(r.employee_name||r.employee_code)}</b> <span class="chip chip-warn" style="font-size:10px">${esc(r.employee_code)}</span><br>
           <span class="text-xs" style="color:var(--muted)">Date: ${esc(r.date)} · IN: <b>${esc(r.in_time)}</b> · By: ${esc(r.by_supervisor||'—')}</span>
         </div>
-        ${r.photo_url ? `<button class="wh-thumb" data-full="${esc(r.photo_url)}" style="width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:18px" title="View photo">📷</button>` : '<span class="text-xs" style="color:var(--faint)">no photo</span>'}
+        ${r.photo_url ? `<button class="wh-thumb" data-full="${esc(r.photo_url)}" style="width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:18px" title="View photo"><i class="fa-solid fa-camera" style="color:var(--muted)"></i></button>` : '<span class="text-xs" style="color:var(--faint)">no photo</span>'}
       </div>
       <div class="flex gap-2 mt-3">
         <button class="btn btn-primary btn-sm" data-act="supatt-appr" data-id="${r.id}"><i class="fa-solid fa-check"></i> Approve → Attendance</button>
@@ -17380,7 +17392,7 @@ async function trPastRender(){
         <td class="font-mono text-xs">${esc(String(a.in_time||'').slice(0,8)||'—')}</td>
         <td class="font-mono text-xs">${esc(String(a.out_time||'').slice(0,8)||'—')}</td>
         <td>${a.in_photo_url
-              ? `<a href="${esc(a.in_photo_url)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:11px">📷 Photo</a>`
+              ? `<a href="${esc(a.in_photo_url)}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:11px"><i class="fa-solid fa-camera"></i> Photo</a>`
               : '<span class="text-xs" style="color:var(--muted)">no photo</span>'}</td>
         <td class="text-xs">${code
               ? (inAtt ? '<span style="color:var(--ok)">in attendance</span>'
@@ -17441,7 +17453,7 @@ async function loadTrialPage(){
     }
     list.concat(past).forEach(w => { if(!attMap[w.id]) attMap[w.id] = []; });
     window._wpAttMap = attMap;
-    const attTable = rows => `<table class="reg" style="font-size:11px;min-width:210px"><thead><tr><th>Date</th><th>IN</th><th>OUT</th></tr></thead><tbody>${(rows&&rows.length) ? rows.map(a => `<tr><td>${esc(a.date)}</td><td style="text-align:center">${esc(String(a.in_time||'').slice(0,5)||'—')}${a.in_photo_url?` <a href="${esc(a.in_photo_url)}" target="_blank" title="IN photo">📷</a>`:''}</td><td style="text-align:center">${esc(String(a.out_time||'').slice(0,5)||'—')}</td></tr>`).join('') : '<tr><td colspan="3" style="text-align:center;color:var(--muted)">no punches</td></tr>'}</tbody></table>`;
+    const attTable = rows => `<table class="reg" style="font-size:11px;min-width:210px"><thead><tr><th>Date</th><th>IN</th><th>OUT</th></tr></thead><tbody>${(rows&&rows.length) ? rows.map(a => `<tr><td>${esc(a.date)}</td><td style="text-align:center">${esc(String(a.in_time||'').slice(0,5)||'—')}${a.in_photo_url?` <a href="${esc(a.in_photo_url)}" target="_blank" title="IN photo"><i class="fa-solid fa-camera" style="font-size:10px"></i></a>`:''}</td><td style="text-align:center">${esc(String(a.out_time||'').slice(0,5)||'—')}</td></tr>`).join('') : '<tr><td colspan="3" style="text-align:center;color:var(--muted)">no punches</td></tr>'}</tbody></table>`;
     const card = (w, isConv) => `<div class="p-4 border-b" style="border-color:var(--line)">
       <div class="flex justify-between items-start flex-wrap gap-2">
         <div>
@@ -17475,7 +17487,7 @@ async function loadTrialPage(){
         <td class="font-semibold">${esc(w.name)} <span class="chip ${String(w.status)==='CONVERT_REQUESTED'?'chip-blue':'chip-warn'}" style="font-size:9px">${String(w.status)==='CONVERT_REQUESTED'?'Convert':'Trial'}</span></td>
         <td class="text-xs">${esc(w.pass_no||'—')}</td>
         <td class="text-xs">${esc(w.supervisor||'—')}</td>
-        <td>${esc(String(a.in_time||'').slice(0,5)||'—')}${a.in_photo_url?` <a href="${esc(a.in_photo_url)}" target="_blank" title="IN photo">📷</a>`:''}</td>
+        <td>${esc(String(a.in_time||'').slice(0,5)||'—')}${a.in_photo_url?` <a href="${esc(a.in_photo_url)}" target="_blank" title="IN photo"><i class="fa-solid fa-camera" style="font-size:10px"></i></a>`:''}</td>
         <td>${esc(String(a.out_time||'').slice(0,5)||'—')}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="p-4 m-0 text-xs" style="color:var(--muted)">No trial attendance yet.</p>';
 
