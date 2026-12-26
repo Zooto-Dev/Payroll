@@ -47,10 +47,10 @@
 @keyframes nxSlide{0%{margin-left:-40%}100%{margin-left:100%}}
 
 :root{
-  /* Nexus — warm off-white + logo-blue accent */
+  /* Nexus — warm ledger canvas + logo-blue accent */
   --brand:#1f4b9b; --brand-hover:#183c7d; --brand-soft:#eaf0fa;
-  --ink:#2a2824; --muted:#7c766c; --line:#e7e3da; --line-soft:#f0ede6;
-  --bg:#f5f3ee; --surface:#ffffff; --surface-2:#faf8f4;
+  --ink:#232019; --muted:#6e675c; --line:#ddd6c6; --line-soft:#eae5d8;
+  --bg:#eeeae0; --surface:#ffffff; --surface-2:#faf8f3;
   --ok:#3a7d54; --warn:#a9701e; --bad:#b3443c;
   --acc:#1f4b9b; --accsoft:#eaf0fa;
 }
@@ -138,7 +138,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 /* table & card polish */
 .tbl td{transition:background .1s}
 .tbl tbody tr:hover td{background:#f4f7fc}
-.card{box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.card{box-shadow:none}
 .inp:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--accsoft);outline:none}
 .ac-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:12px;font-weight:500;color:#475569;cursor:pointer;user-select:none;transition:all .12s}
 .ac-chip:hover{border-color:#94a3b8}
@@ -172,14 +172,17 @@ body.not-super .super-only{display:none !important;}
 .nav-group{overflow:hidden;max-height:400px;transition:max-height .25s ease}
 .nav-group.collapsed{max-height:0}
 .nav-sec.collapsed i{transform:rotate(-90deg)}
-.topbar{background:transparent;border-bottom:none;padding:20px 28px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#pageSub{font-size:12px;color:var(--muted);margin:3px 0 0}
-.page{display:none;padding:16px 28px 28px;flex:1;animation:pfade .18s ease}
+.topbar{background:transparent;border-bottom:none;padding:24px 28px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%;max-width:1320px;margin:0 auto}
+.topbar>div:first-child{border-left:3px solid #f0b429;padding-left:14px}
+#pageTitle{font-size:24px;font-weight:700;letter-spacing:-.01em}
+#pageSub{font-size:12.5px;color:var(--muted);margin:3px 0 0}
+.page{display:none;padding:18px 28px 32px;flex:1;animation:pfade .18s ease;width:100%;max-width:1320px;margin:0 auto}
 @keyframes pfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .page.show{display:block}
 
 /* ---------- Components ---------- */
-.card{background:var(--surface);border:1px solid #e9e5da;border-radius:16px;padding:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card>h3.display{font-size:13.5px;padding-bottom:10px;border-bottom:1px solid var(--line-soft);margin-bottom:14px}
 .stat-num{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700;line-height:1.1}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 2px rgba(15,23,42,.04);transition:box-shadow .15s,transform .15s}
 .kpi:hover{box-shadow:0 6px 18px rgba(15,23,42,.08);transform:translateY(-1px)}
@@ -187,6 +190,16 @@ body.not-super .super-only{display:none !important;}
 .kpi-lbl{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .kpi-num{font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;line-height:1.15;letter-spacing:-.02em;color:var(--ink)}
 .kpi-sub{font-size:10px;color:var(--muted);margin-top:1px}
+/* Today scoreboard — one segmented strip */
+.scorebar{display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sc{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 18px 14px;background:transparent;border:none;border-right:1px solid var(--line-soft);text-align:left;cursor:pointer;transition:background .12s;min-width:0}
+.sc:last-child{border-right:none}
+.sc:hover{background:var(--brand-soft)}
+.sc-l{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.sc-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.sc-n{font-family:'Space Grotesk',sans-serif;font-size:32px;font-weight:700;line-height:1.05;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
+.sc-s{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media(max-width:920px){.scorebar{grid-template-columns:1fr 1fr}.sc{border-bottom:1px solid var(--line-soft)}}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer;border:1px solid transparent;transition:all .15s}
 .btn-primary{background:var(--brand);color:#fff}
 .btn-primary:hover{background:var(--brand-hover)}
@@ -218,6 +231,7 @@ select.inp[multiple]{background-image:none;padding-right:12px}
 .tbl tbody tr:hover{background:#f4f7fc}
 .tbl th{cursor:pointer;user-select:none}
 .tbl th:hover{color:var(--brand)}
+@media(min-width:961px){.tbl .btn-danger{opacity:.3;transition:opacity .12s}.tbl tr:hover .btn-danger{opacity:1}}
 .nx-av{width:30px;height:30px;border-radius:9px;background:var(--brand-soft);color:var(--brand);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;flex-shrink:0}
 .nx-av.off{background:#eef1ee;color:#8b948e}
 /* Employee CTC list: zyada row ek screen me aa jayein */
@@ -530,7 +544,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
 <div class="main">
   <div class="topbar">
     <div>
-      <h2 id="pageTitle" class="display m-0" style="font-size:22px;font-weight:700;letter-spacing:-.01em">Dashboard</h2>
+      <h2 id="pageTitle" class="display m-0">Dashboard</h2>
       <p id="pageSub" class="m-0">Live attendance & KPIs</p>
     </div>
     <div class="flex items-center gap-2">
@@ -542,31 +556,31 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
 <!-- ================= DASHBOARD ================= -->
 <div class="page show" id="page-dashboard">
 
-  <!-- KPI ROW -->
-  <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
-    <div class="kpi" style="cursor:pointer" onclick="showAttList('present')">
-      <div class="kpi-ic" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-user-check"></i></div>
-      <div><div class="kpi-lbl">Present Today</div><div class="kpi-num" id="dPresent">—</div><div class="kpi-sub" id="dPresentPct">—</div></div>
-    </div>
-    <div class="kpi" style="cursor:pointer" onclick="showAttList('late')">
-      <div class="kpi-ic" style="background:#fef3c7;color:#d97706"><i class="fa-solid fa-clock"></i></div>
-      <div><div class="kpi-lbl">Late Today</div><div class="kpi-num" id="dLate">—</div><div class="kpi-sub">after 10:00 AM</div></div>
-    </div>
-    <div class="kpi" style="cursor:pointer" onclick="showAttList('absent')">
-      <div class="kpi-ic" style="background:#fee2e2;color:#dc2626"><i class="fa-solid fa-user-xmark"></i></div>
-      <div><div class="kpi-lbl">Absent Today</div><div class="kpi-num" id="dAbsent">—</div><div class="kpi-sub" id="dAbsentPct">—</div></div>
-    </div>
-    <div class="kpi" style="cursor:pointer" onclick="showAttList('night')">
-      <div class="kpi-ic" style="background:#e0e7ff;color:#4338ca"><i class="fa-solid fa-moon"></i></div>
-      <div><div class="kpi-lbl">Night Shift</div><div class="kpi-num" id="dNight">—</div><div class="kpi-sub">night staff — not counted absent by day</div></div>
-    </div>
-    <div class="kpi" style="cursor:pointer" onclick="showTrialList()">
-      <div class="kpi-ic" style="background:#fef9c3;color:#a16207"><i class="fa-solid fa-id-card-clip"></i></div>
-      <div><div class="kpi-lbl">Trial Workers</div><div class="kpi-num" id="dTrial">—</div><div class="kpi-sub" id="dTrialSub">work-pass par</div></div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-ic" style="background:#dbeafe;color:#1f4b9b"><i class="fa-solid fa-users"></i></div>
-      <div><div class="kpi-lbl">Total Active</div><div class="kpi-num" id="dTotal">—</div><div class="kpi-sub" id="dDeptCount">—</div></div>
+  <!-- TODAY SCOREBOARD -->
+  <div class="scorebar">
+    <button class="sc" onclick="showAttList('present')">
+      <span class="sc-l"><i class="sc-dot" style="background:#16a34a"></i>Present today</span>
+      <span class="sc-n" id="dPresent">—</span><span class="sc-s" id="dPresentPct">—</span>
+    </button>
+    <button class="sc" onclick="showAttList('late')">
+      <span class="sc-l"><i class="sc-dot" style="background:#d97706"></i>Late today</span>
+      <span class="sc-n" id="dLate">—</span><span class="sc-s">after 10:00 AM</span>
+    </button>
+    <button class="sc" onclick="showAttList('absent')">
+      <span class="sc-l"><i class="sc-dot" style="background:#dc2626"></i>Absent today</span>
+      <span class="sc-n" id="dAbsent">—</span><span class="sc-s" id="dAbsentPct">—</span>
+    </button>
+    <button class="sc" onclick="showAttList('night')">
+      <span class="sc-l"><i class="sc-dot" style="background:#4338ca"></i>Night shift</span>
+      <span class="sc-n" id="dNight">—</span><span class="sc-s">on their own clock</span>
+    </button>
+    <button class="sc" onclick="showTrialList()">
+      <span class="sc-l"><i class="sc-dot" style="background:#a16207"></i>Trial workers</span>
+      <span class="sc-n" id="dTrial">—</span><span class="sc-s" id="dTrialSub">on work pass</span>
+    </button>
+    <div class="sc">
+      <span class="sc-l"><i class="sc-dot" style="background:#1f4b9b"></i>Total active</span>
+      <span class="sc-n" id="dTotal">—</span><span class="sc-s" id="dDeptCount">—</span>
     </div>
   </div>
 
@@ -895,7 +909,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
 
 <!-- ================= LEAVES ================= -->
 <div class="page" id="page-leaves">
-  <div class="card mb-4" id="lxCard" style="border:1.5px solid #c7d2fe;background:linear-gradient(135deg,#eef2ff,#ffffff)">
+  <div class="card mb-4" id="lxCard" style="border-left:3px solid #4338ca">
     <h3 class="display font-bold mt-0 mb-1" style="font-size:15px"><i class="fa-solid fa-comments-question" style="color:#4338ca"></i> Leave Explainer <span class="text-[10px] font-normal" style="color:var(--muted)">pick the question, the employee and the month — the answer comes from attendance, requests, approvals and payroll</span></h3>
     <div class="flex gap-2 flex-wrap items-end mt-2">
       <div style="min-width:320px"><label class="lbl">Question</label>
@@ -913,7 +927,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
     </div>
     <div id="lxOut" class="mt-3"></div>
   </div>
-  <div class="card mb-4" id="maCard" style="border:1.5px solid #fecaca;background:linear-gradient(135deg,#fff1f2,#ffffff)">
+  <div class="card mb-4" id="maCard" style="border-left:3px solid #b91c1c">
     <h3 class="display font-bold mt-0 mb-1" style="font-size:15px"><i class="fa-solid fa-calendar-check" style="color:#b91c1c"></i> Mark whole-month attendance <span class="chip" style="background:#fee2e2;color:#991b1b">CEO approval required</span></h3>
     <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">For employees whose profile has the <b>Full-month attendance marking</b> facility (itself approved by the CEO). Every working day of the month that has no punch, no approved leave and no approved WFH / field duty is marked present with the IN / OUT time below once the CEO approves. Weekly offs, holidays and future dates are skipped. The month's payroll must be unlocked.</p>
     <div id="maHint" class="text-xs mb-2" style="color:var(--muted)"></div>
@@ -956,7 +970,7 @@ button:focus-visible{outline:2px solid #f0b429;outline-offset:2px}
       <button id="lvSaveBtn" class="btn btn-primary w-full justify-center"><i class="fa-solid fa-check"></i> Approve & Save</button>
       <div id="lvBalance" class="mt-4 text-xs p-3 rounded-xl hidden" style="background:var(--brand-soft)"></div>
     </div>
-    <div class="card hidden" id="ulCard" style="background:linear-gradient(135deg,#fef2f2,#ffffff);border:1.5px solid #fecaca">
+    <div class="card hidden" id="ulCard" style="border-left:3px solid #dc2626">
       <h3 class="display font-bold mt-0 mb-1" style="font-size:14px"><i class="fa-solid fa-bolt" style="color:#dc2626"></i> Urgent Leave <span class="text-[10px] font-normal" style="color:var(--muted)">HR only — leave for today or a past day</span></h3>
       <p class="text-[11px] mt-0 mb-3" style="color:var(--muted)">Record leave for today or any past day here — it is saved as APPROVED directly, with no approval step. Future dates are not allowed (the employee should apply from the Portal for those).</p>
       <label class="lbl">Employee</label><select id="ulEmp" class="inp mb-3"></select>
@@ -5280,7 +5294,7 @@ function renderEmployees(filter){
       <td>${esc(e.DEPARTMENT || '—')}</td>
       <td>${esc(e.DESIGNATION || '—')}</td>
       <td>${esc(e.DOJ || '—')}</td>
-      <td class="money font-semibold confidential-col">${gross ? fmtINR(gross) : '<span class="chip chip-bad">Not set</span>'}</td>
+      <td class="money font-semibold confidential-col">${gross ? fmtINR(gross) : '<span style="color:var(--warn);font-weight:600;font-size:12px">Not set</span>'}</td>
       <td class="money confidential-col">${gross ? fmtINR(ct.ctc) : '—'}</td>
       <td class="money confidential-col">${gross ? fmtINR(ct.net) + `<div class="text-[10px]" style="color:var(--muted)">${ct.pf ? 'PF' : 'no PF'} · ${ct.esi ? 'ESI' : 'no ESI'}</div>` : '—'}</td>
       <td><span class="chip ${active ? 'chip-ok' : 'chip-gray'}">${esc(e.Status || '—')}</span></td>
