@@ -1728,7 +1728,17 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
       <div id="offBreak" class="text-[11px] p-2 rounded" style="flex-basis:100%;background:var(--brand-soft)">Enter the gross to see the CTC calculation here.</div>
     </div>
     <div id="relieveFieldsWrap" class="hidden"><label class="lbl">Last Working Day</label><input id="relLWD" type="date" class="inp"></div>
-    <div id="warnFieldsWrap" class="hidden"><label class="lbl">Warning Reason</label><input id="warnReason" class="inp" style="min-width:260px" placeholder="Repeated late coming / misconduct…"></div>
+    <div id="warnFieldsWrap" class="hidden items-end gap-3 flex-wrap">
+      <div><label class="lbl">Warning Category</label><select id="warnType" class="inp" onchange="warnTypeChanged()">
+        <option value="conduct">Misconduct / Indiscipline</option>
+        <option value="performance">Poor Performance / Work Quality</option>
+        <option value="attendance">Attendance / Late Coming</option>
+        <option value="negligence">Negligence of Duty</option>
+        <option value="insubordination">Not Following Instructions</option>
+        <option value="safety">Safety Rule Violation</option>
+      </select></div>
+      <div style="flex:1 1 320px"><label class="lbl">Warning Reason — what exactly happened</label><input id="warnReason" class="inp" style="width:100%" placeholder="Misbehaviour with a co-worker on the shop floor"></div>
+    </div>
     <div id="scFieldsWrap" class="hidden items-end gap-3 flex-wrap">
       <div><label class="lbl">Incident Date</label><input id="scDate" type="date" class="inp"></div>
       <div style="flex:1 1 320px"><label class="lbl">Allegation — what exactly happened</label><input id="scAllegation" class="inp" style="width:100%" placeholder="Absent from duty without approval from 12 to 18 November 2026"></div>
@@ -12245,6 +12255,8 @@ $('letterType').addEventListener('change', () => {
   $('letterEmpWrap').classList.toggle('hidden', t === 'offer' || t === 'internoffer');
   $('relieveFieldsWrap').classList.toggle('hidden', t !== 'relieving' && t !== 'experience');
   $('warnFieldsWrap').classList.toggle('hidden', t !== 'warning');
+  $('warnFieldsWrap').classList.toggle('flex', t === 'warning');
+  if(t === 'warning') warnTypeChanged();
   $('scFieldsWrap').classList.toggle('hidden', t !== 'showcause');
   $('scFieldsWrap').classList.toggle('flex', t === 'showcause');
   $('termFieldsWrap').classList.toggle('hidden', t !== 'termination');
@@ -12259,6 +12271,21 @@ $('letterType').addEventListener('change', () => {
   $('pfcFieldsWrap').classList.toggle('hidden', t !== 'pfceiling');
   $('pfcFieldsWrap').classList.toggle('flex', t === 'pfceiling');
 });
+
+// Warning category → example placeholder for the reason box
+function warnTypeChanged(){
+  const ph = {
+    conduct: 'Misbehaviour with a co-worker on the shop floor on 24 Dec 2026',
+    performance: 'Repeated QC failures in the lines handled by you during December 2026',
+    attendance: 'Late arrival on 9 occasions during December 2026 without prior approval',
+    negligence: 'Dispatch sent without final checking, resulting in a customer complaint',
+    insubordination: 'Refused to take up the line allocation given by the Production Manager on 20 Dec 2026',
+    safety: 'Operated the cutting machine with the safety guard removed on 22 Dec 2026'
+  };
+  const sel = document.getElementById('warnType');
+  const inp = document.getElementById('warnReason');
+  if(sel && inp) inp.placeholder = ph[sel.value] || ph.conduct;
+}
 
 /* ===================== PF CEILING — REVISED STRUCTURE =====================
    PF ki wage ceiling 15,000 se 25,000 hui (17 Sep 2026). Company ne CTC
@@ -12490,7 +12517,11 @@ function annexureHTML(gross, code){
 function nxLetterMetaOf(kind){
   const g = id => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
   const m = {};
-  if(kind === 'warning'){ m.reason = g('warnReason'); }
+  if(kind === 'warning'){
+    m.reason = g('warnReason');
+    const wt = document.getElementById('warnType');
+    m.category = wt && wt.selectedOptions[0] ? wt.selectedOptions[0].textContent : '';
+  }
   if(kind === 'showcause'){ m.allegation = g('scAllegation'); m.incident_date = g('scDate'); m.reply_days = g('scDays'); }
   if(kind === 'termination'){ m.ground = g('termGround'); m.last_working_day = g('termDate'); m.show_cause_dated = g('termScnDate'); m.notice = g('termNotice'); }
   if(kind === 'promotion'){ m.new_designation = g('promoDesig'); m.new_gross = g('promoGross'); m.effective_from = g('promoDate'); }
@@ -12529,6 +12560,7 @@ async function nxLetterRegLoad(){
   if(!data || !data.length){ host.innerHTML = '<p class="text-sm" style="color:var(--muted)">No letters have been issued yet.</p>'; return; }
   const dtl = r => {
     const m = r.meta || {}; const bits = [];
+    if(m.category) bits.push('Category: ' + m.category);
     if(m.reason) bits.push('Reason: ' + m.reason);
     if(m.ground) bits.push('Ground: ' + m.ground);
     if(m.allegation) bits.push('Allegation: ' + m.allegation);
@@ -12786,11 +12818,46 @@ $('letterGenBtn').addEventListener('click', async () => {
     if(t === 'warning'){
       const reason = $('warnReason').value.trim();
       if(!reason) return notify('Please enter the warning reason', 'error');
+      const wkind = $('warnType') ? $('warnType').value : 'conduct';
+      const W = {
+        conduct: {
+          intro: 'It has been brought to the notice of the management that:',
+          body: `Such conduct is against the discipline and policies of <b>${esc(S.name)}</b> and cannot be accepted. You are hereby warned to immediately correct this behaviour.`,
+          repeat: 'repetition of such conduct'
+        },
+        performance: {
+          intro: 'On a review of your recent work, the management has noted the following shortfall in your performance:',
+          body: `The standard of work expected from your role has been communicated to you, yet your output continues to fall short of it. You are hereby warned and advised to bring your performance up to the expected standard immediately. Your work will remain under close review, and you are encouraged to seek guidance from your reporting manager wherever required.`,
+          repeat: 'failure to show visible and sustained improvement'
+        },
+        attendance: {
+          intro: 'It has been observed from the attendance records that:',
+          body: `Regular and punctual attendance is a basic condition of your employment. Irregular attendance disrupts planned work and places an unfair burden on your team, and cannot be accepted. You are hereby warned to be regular and punctual in attendance with immediate effect, and to obtain prior approval for any leave.`,
+          repeat: 'repetition of such irregularity'
+        },
+        negligence: {
+          intro: 'It has been brought to the notice of the management that you have been negligent in the discharge of your duties:',
+          body: `Carelessness in carrying out assigned duties can cause serious loss to the Company and to its customers, and cannot be accepted. You are hereby warned to perform your duties with full care and attention.`,
+          repeat: 'repetition of such negligence'
+        },
+        insubordination: {
+          intro: 'It has been reported to the management that:',
+          body: `Failure or refusal to carry out the reasonable instructions of your superiors amounts to insubordination, which is a serious breach of discipline and cannot be accepted. You are hereby warned to follow the instructions of your reporting manager, and to raise any disagreement through the proper channel instead of disregarding instructions.`,
+          repeat: 'repetition of such conduct'
+        },
+        safety: {
+          intro: 'It has been reported to the management that you violated the safety rules of the Company:',
+          body: `Safety rules exist to protect you, your co-workers and Company property; any violation puts lives at risk and cannot be accepted. You are hereby warned to strictly follow all safety rules and instructions at all times.`,
+          repeat: 'any further violation of the safety rules'
+        }
+      };
+      const w = W[wkind] || W.conduct;
       html = letterShell('WARNING LETTER', `${(S.name||'CO').split(' ')[0].toUpperCase()}/HR/WRN/${yr}/${esc(code)}`,
         `<p>Dear <b>${esc(e.Name)}</b> (${esc(code)}, ${esc(e.DESIGNATION || '—')}),</p>
-        <p>It has been brought to the notice of the management that: <b>${esc(reason)}</b>.</p>
-        <p>Such conduct is against the discipline and policies of <b>${esc(S.name)}</b> and cannot be accepted. You are hereby warned to immediately correct this behaviour.</p>
-        <p>Please note that repetition of such conduct will invite strict disciplinary action, which may include suspension or termination of your services without further notice.</p>
+        <p>${w.intro}</p>
+        <p style="margin:12px 0;padding:8px 14px;border-left:3px solid #94a3b8;background:#f8fafc"><b>${esc(reason)}</b></p>
+        <p>${w.body}</p>
+        <p>Please note that ${w.repeat} will invite strict disciplinary action, which may include suspension or termination of your services without further notice.</p>
         <p>You may submit a written explanation to the HR department within 48 hours of receipt of this letter. This warning will be placed in your personal file.</p>`);
     }
     if(t === 'showcause'){
