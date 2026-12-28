@@ -1292,6 +1292,10 @@ function nxConfirm(msg, title){
                                            ambiguous ? 'rejected_ambiguous' : 'rejected');
                             }
                         }catch(e){}
+                        // RESCUE MODE: naya engine bilkul saaf pehchan le to punch bacha lo
+                        let _rescued = false;
+                        try{ _rescued = await nxRescue(detection, match); }catch(e){}
+                        if (_rescued) return;
                         resetScanState();
                     }
                 } else {
@@ -1383,13 +1387,15 @@ function nxConfirm(msg, title){
                 }
             }catch(e){}
         }
-        /* ============ SHADOW FACE ENGINE v2 (observe-only) ============
+        /* ============ SHADOW FACE ENGINE v2 ============
            Naya face-recognition engine (insightface w600k, 512-d) jo purane ke
-           SAATH chupchap chalta hai. Ye KABHI punch ka faisla nahi karta —
-           har confirmed/rejected match par sirf apna opinion face_shadow_log
-           mein likhta hai, taaki switch se pehle live data par dono engines
-           ka muqabla dekha ja sake. Fail ho to kiosk par zero asar (sab try/catch).
-           Per-device off: ?shadow=off  |  wapas on: ?shadow=on                 */
+           SAATH chalta hai. Do kaam: (1) har confirmed/rejected match par apna
+           opinion face_shadow_log mein likhta hai, (2) RESCUE MODE — purana
+           engine reject kare aur naya bilkul saaf pehchan le to punch bacha
+           leta hai (niche nxRescue dekho). Jahan purana engine accept karta
+           hai wahan ye kabhi dakhal nahi deta.
+           Fail ho to kiosk par zero asar (sab try/catch).
+           Per-device off: ?shadow=off (rescue bhi band)  |  wapas on: ?shadow=on */
         (function(){ try{ const q = new URLSearchParams(location.search).get('shadow'); if(q==='off') localStorage.setItem('nx_shadow','off'); if(q==='on') localStorage.removeItem('nx_shadow'); }catch(e){} })();
         let nxsSession = null, nxsGallery = [], nxsReady = false, nxsTried = false, nxsLastRejectAt = 0;
         const NXS_TEMPLATE = [[38.2946,51.6963],[73.5318,51.5014],[56.0252,71.7366],[41.5493,92.3655],[70.7299,92.2041]];
@@ -1506,8 +1512,133 @@ function nxConfirm(msg, title){
                         agree: !!(oldLabel && bestCode === oldLabel),
                         note: note || null
                     });
+                    // AUTO-ENROL: naye bande ka Descriptor2 kiosk khud bana leta hai.
+                    // Sirf tab jab purana engine BAHUT confident ho (<=0.36 par punch
+                    // confirm) AUR ye chehra kisi DUSRE ke naye-engine enrolment se
+                    // match na kare (0.40 se niche) — taki galat/jhagda wala vector
+                    // kabhi save na ho. Har bande ke zyada se zyada 5 samples.
+                    try{ nxsAutoEnrol(oldLabel, oldDist, note, v, best, bestCode); }catch(e){}
                 }catch(e){}
             }, 250);
+        }
+        let _nxsEnrolBusy = false;
+        async function nxsAutoEnrol(code, oldDist, note, v, best, bestCode){
+            if (_nxsEnrolBusy || note !== 'confirmed' || !code) return;
+            if (!(oldDist != null && isFinite(oldDist) && oldDist <= 0.36)) return;
+            const mine = nxsGallery.find(g => g.code === code);
+            if (mine && mine.v.length >= 5) return;                       // already enrolled enough
+            const bestOther = (bestCode && bestCode !== code) ? best : -2; // closest OTHER person
+            if (mine && bestCode === code){ /* own match fine */ }
+            else if (bestOther >= 0.40) return;                            // looks like someone else -> never save
+            if (mine){
+                // apne hi existing samples se milna chahiye, warna skip (contamination guard)
+                let own=-2; for (let k=0;k<mine.v.length;k++){ let d=0; const gv=mine.v[k]; for(let i=0;i<gv.length;i++) d+=gv[i]*v[i]; if(d>own) own=d; }
+                if (own < 0.45) return;
+            }
+            _nxsEnrolBusy = true;
+            try{
+                const { data, error } = await supabaseClient.from('employees')
+                    .select('Descriptor2').eq('Employee code', code).single();
+                if (error) return;
+                let arr = [];
+                try{ const p = JSON.parse(data.Descriptor2 || '[]'); if (Array.isArray(p)) arr = p.filter(x => typeof x === 'string'); }catch(e){}
+                if (arr.length >= 5) return;
+                const a = new Int8Array(v.length);
+                for (let i=0;i<v.length;i++){ let x = Math.round(v[i]*127); if(x>127)x=127; if(x<-127)x=-127; a[i]=x; }
+                let bin=''; const u = new Uint8Array(a.buffer);
+                for (let i=0;i<u.length;i++) bin += String.fromCharCode(u[i]);
+                arr.push(btoa(bin));
+                const up = await supabaseClient.from('employees')
+                    .update({ Descriptor2: JSON.stringify(arr) }).eq('Employee code', code);
+                if (!up.error){
+                    if (mine) mine.v.push(nxsDecode(arr[arr.length-1]));
+                    else nxsGallery.push({ code, v: [nxsDecode(arr[arr.length-1])] });
+                    console.log('[Nexus] Descriptor2 auto-enrolled:', code, '->', arr.length, 'samples');
+                }
+            }catch(e){}
+            finally{ _nxsEnrolBusy = false; }
+        }
+        /* ---- RESCUE MODE ----
+           Purana engine jab kisi ko REJECT kare, to naya engine (w600k) check
+           karta hai. Sirf BILKUL saaf match par punch hota hai: score >= 0.52,
+           dusra sabse milta-julta banda 0.455 ke niche AUR kam se kam 0.10 door,
+           2 alag frames mein wahi banda, aur wahi liveness gate (anti-spoof
+           model ya blink) jo normal punch par lagta hai.
+           Per-device off: ?rescue=off  |  wapas on: ?rescue=on                */
+        (function(){ try{ const q = new URLSearchParams(location.search).get('rescue'); if(q==='off') localStorage.setItem('nx_rescue','off'); if(q==='on') localStorage.removeItem('nx_rescue'); }catch(e){} })();
+        const NXR_THR = 0.52, NXR_SECOND_MAX = 0.455, NXR_GAP = 0.10, NXR_NEED_HITS = 2;
+        let nxrCode = null, nxrHits = 0, nxrSeenAt = 0, nxrBusy = false, nxrEmbedAt = 0;
+        async function nxRescue(detection, match){
+            if (!nxsReady || nxrBusy || localStorage.getItem('nx_rescue') === 'off') return false;
+            if (!detection || !detection.landmarks) return false;
+            const nowT = Date.now();
+            if (nowT - nxrEmbedAt < 450) return false;                    // embed mehnga hai — har frame par nahi
+            if (nowT - nxrSeenAt > 6000){ nxrCode = null; nxrHits = 0; }  // purani adhuri candidacy bhool jao
+            nxrBusy = true;
+            try{
+                nxrEmbedAt = nowT;
+                const v = await nxsEmbed(nxsAlign(video, detection.landmarks));
+                let best=-2, second=-2, bestCode=null, secondCode=null;
+                for (let gi=0; gi<nxsGallery.length; gi++){
+                    const g = nxsGallery[gi]; let m=-2;
+                    for (let k=0; k<g.v.length; k++){
+                        const gv = g.v[k]; let d=0;
+                        for (let i=0;i<gv.length;i++) d += gv[i]*v[i];
+                        if (d>m) m=d;
+                    }
+                    if (m>best){ second=best; secondCode=bestCode; best=m; bestCode=g.code; }
+                    else if (m>second){ second=m; secondCode=g.code; }
+                }
+                // sirf bilkul saaf match — thoda bhi doubt ho to rescue NAHI (reject hi rahega)
+                const clear = bestCode && best >= NXR_THR && second < NXR_SECOND_MAX && (best - second) >= NXR_GAP;
+                if (!clear){
+                    if (bestCode !== nxrCode){ nxrCode = null; nxrHits = 0; }
+                    return false;
+                }
+                if (bestCode === nxrCode) nxrHits++; else { nxrCode = bestCode; nxrHits = 1; }
+                nxrSeenAt = nowT;
+                trackBlink(nxrCode, detection.landmarks);
+                if (nxrHits < NXR_NEED_HITS) return false;
+                // normal punch wale hi liveness gate — photo/screen se rescue bhi nahi hota
+                const faceRatio = detection.detection.box.width / video.videoWidth;
+                if (faceRatio < LIVE_MIN_FACE_RATIO) return false;
+                let gateMode = 'blink', liveProb = null;
+                if (antiSpoofSession){
+                    try{ liveProb = await antiSpoofVerdict(detection.detection.box); gateMode = 'model'; }
+                    catch(e){ gateMode = 'blink'; }
+                }
+                const real = (gateMode === 'model' && liveProb >= AS_THRESHOLD)
+                          || (gateMode === 'blink' && blinkedRecently(nxrCode));
+                if (!real){
+                    if (gateMode === 'blink') blinkHint();
+                    else spoofStrike(nxrCode);
+                    return false;
+                }
+                const code = nxrCode; nxrCode = null; nxrHits = 0;
+                isDetecting = false;
+                verifyUI.classList.add('opacity-0');
+                try{ const _e = employeeDataMap.get(code) || {}; nxSpeak(speakName(_e.Name || code)); }catch(e){}
+                reticle.classList.remove('detecting');
+                reticle.classList.add('ok'); setTimeout(() => reticle.classList.remove('ok'), 1500);
+                try{ canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height); }catch(e){}
+                scannerWrapper.classList.remove('active-scan');
+                _lastPunchActivity = Date.now();
+                window.lastFaceBox = detection.detection.box;
+                window._lastMatchConf = Math.round(best * 100);
+                try{ supabaseClient.from('face_shadow_log').insert({
+                    employee_code: code,
+                    old_distance: (match && isFinite(match.distance)) ? Number(match.distance.toFixed(3)) : null,
+                    new_best_code: bestCode,
+                    new_best_sim: Number(best.toFixed(3)),
+                    new_second_code: secondCode,
+                    new_second_sim: second > -2 ? Number(second.toFixed(3)) : null,
+                    agree: !!(match && match.label === code),
+                    note: 'rescued'
+                }).then(()=>{}); }catch(e){}
+                await recordAttendance(code);
+                return true;
+            }catch(e){ return false; }
+            finally{ nxrBusy = false; }
         }
         // unknown-face tracker: a real face is visible but it matches nobody
         let _unkSince = 0, _unkSpokeAt = 0;
