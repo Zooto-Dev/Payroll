@@ -1254,6 +1254,42 @@ function nxConfirm(msg, title){
                             const modelSaysReal = (gateMode === 'model' && liveProb >= AS_THRESHOLD);
                             const blinkSaysReal = (gateMode === 'blink' && blinkedRecently(match.label));
                             if (modelSaysReal || blinkSaysReal) {
+                                // WRONG-NAME GUARD (veto): punch se theek pehle naya engine check
+                                // karta hai — agar chehra saaf-saaf kisi AUR ka hai (Tippu/Hadmat
+                                // jaisa case) to is naam par punch nahi hota. Sahi banda saaf
+                                // pehchana gaya ho to punch USI ke naam par lagta hai.
+                                let _vv = null;
+                                try{ _vv = await nxVetoCheck(match.label, detection); }catch(e){}
+                                if (_vv && _vv.block){
+                                    try{ supabaseClient.from('face_shadow_log').insert({
+                                        employee_code: _vv.rescueCode || match.label,
+                                        old_distance: isFinite(match.distance) ? Number(match.distance.toFixed(3)) : null,
+                                        new_best_code: _vv.bestCode, new_best_sim: Number(_vv.best.toFixed(3)),
+                                        new_second_code: _vv.secondCode, new_second_sim: _vv.second > -2 ? Number(_vv.second.toFixed(3)) : null,
+                                        agree: false,
+                                        note: _vv.rescueCode ? ('rescued_veto:' + match.label) : ('veto_blocked:' + match.label)
+                                    }).then(()=>{}); }catch(e){}
+                                    if (_vv.rescueCode){
+                                        isDetecting = false;
+                                        verifyUI.classList.add('opacity-0');
+                                        try{ const _e2 = employeeDataMap.get(_vv.rescueCode) || {}; nxSpeak(speakName(_e2.Name || _vv.rescueCode)); }catch(e){}
+                                        reticle.classList.remove('detecting');
+                                        reticle.classList.add('ok'); setTimeout(() => reticle.classList.remove('ok'), 1500);
+                                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                                        scannerWrapper.classList.remove('active-scan');
+                                        _lastPunchActivity = Date.now();
+                                        window.lastFaceBox = detection.detection.box;
+                                        window._lastMatchConf = Math.round(_vv.best * 100);
+                                        await recordAttendance(_vv.rescueCode);
+                                        return;
+                                    }
+                                    // naam galat lag raha hai, par naya engine bhi 100% sure nahi —
+                                    // koi punch nahi; scanning chalti rahegi
+                                    resetScanState();
+                                    isDetecting = true;
+                                    if(isDetecting) setTimeout(() => requestAnimationFrame(scanFrame), 40);
+                                    return;
+                                }
                                 isDetecting = false;
                                 verifyUI.classList.add('opacity-0');
                                 try{ const _e = employeeDataMap.get(match.label) || {}; nxSpeak(speakName(_e.Name || match.label)); }catch(e){}   // announce the name out loud, instantly
@@ -1567,6 +1603,33 @@ function nxConfirm(msg, title){
            Per-device off: ?rescue=off  |  wapas on: ?rescue=on                */
         (function(){ try{ const q = new URLSearchParams(location.search).get('rescue'); if(q==='off') localStorage.setItem('nx_rescue','off'); if(q==='on') localStorage.removeItem('nx_rescue'); }catch(e){} })();
         const NXR_THR = 0.52, NXR_SECOND_MAX = 0.455, NXR_GAP = 0.10, NXR_NEED_HITS = 2;
+        /* WRONG-NAME GUARD: purana engine jis naam par punch karne wala hai,
+           naya engine usi frame par check karta hai. Veto sirf tab jab chehra
+           us bande se SAAF alag ho (own < 0.50) aur kisi aur se SAAF mile
+           (>= 0.52, gap >= 0.15). Jis bande ka Descriptor2 hi nahi, us par
+           veto kabhi nahi lagta. */
+        async function nxVetoCheck(code, detection){
+            if (!nxsReady || localStorage.getItem('nx_rescue') === 'off') return null;
+            if (!detection || !detection.landmarks) return null;
+            const mine = nxsGallery.find(g => g.code === code);
+            if (!mine) return null;                       // iska naya enrolment hi nahi — kuch nahi keh sakte
+            const v = await nxsEmbed(nxsAlign(video, detection.landmarks));
+            let own = -2;
+            for (let k=0; k<mine.v.length; k++){ const gv = mine.v[k]; let d=0; for(let i=0;i<gv.length;i++) d += gv[i]*v[i]; if (d>own) own = d; }
+            let best=-2, second=-2, bestCode=null, secondCode=null;   // sirf DUSRE logo mein best
+            for (let gi=0; gi<nxsGallery.length; gi++){
+                const g = nxsGallery[gi]; if (g.code === code) continue;
+                let m=-2;
+                for (let k=0; k<g.v.length; k++){ const gv = g.v[k]; let d=0; for(let i=0;i<gv.length;i++) d += gv[i]*v[i]; if (d>m) m = d; }
+                if (m>best){ second=best; secondCode=bestCode; best=m; bestCode=g.code; }
+                else if (m>second){ second=m; secondCode=g.code; }
+            }
+            const block = own < 0.50 && best >= 0.52 && (best - own) >= 0.15;
+            if (!block) return { block: false };
+            // dusra banda itna saaf pehchana gaya ho ki punch USI par lag sake?
+            const rescueCode = (second < NXR_SECOND_MAX && (best - second) >= NXR_GAP) ? bestCode : null;
+            return { block: true, rescueCode, best, second, bestCode, secondCode, own };
+        }
         let nxrCode = null, nxrHits = 0, nxrSeenAt = 0, nxrBusy = false, nxrEmbedAt = 0;
         async function nxRescue(detection, match){
             if (!nxsReady || nxrBusy || localStorage.getItem('nx_rescue') === 'off') return false;
