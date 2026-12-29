@@ -402,6 +402,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
         <button class="req-tile" data-rs="payslip"><span class="rt-ic" style="background:#d1fae5;color:#059669"><i class="fa-solid fa-indian-rupee-sign"></i></span><span>Payslips</span></button>
         <button class="req-tile" data-rs="assets"><span class="rt-ic" style="background:#ede9fe;color:#7c3aed"><i class="fa-solid fa-boxes-stacked"></i></span><span>My Assets</span></button>
         <button class="req-tile hidden" id="tilKra" data-rs="kra"><span class="rt-ic" style="background:#fce7f3;color:#be185d"><i class="fa-solid fa-bullseye"></i></span><span>My KRA</span></button>
+        <button class="req-tile hidden" id="tilStaffAbs" data-rs="staffabs"><span class="rt-ic" style="background:#fee2e2;color:#b91c1c"><i class="fa-solid fa-user-xmark"></i></span><span>Staff Absent Today</span></button>
         <button class="req-tile hidden" id="tilWpass" data-rs="wpass"><span class="rt-ic" style="background:#d1fae5;color:#059669"><i class="fa-solid fa-id-card-clip"></i></span><span>Work Pass</span></button>
         <button class="req-tile hidden" id="tilAmgr" data-rs="amgr"><span class="rt-ic" style="background:#ccfbf1;color:#0f766e"><i class="fa-solid fa-warehouse"></i></span><span data-en="Asset Mgmt" data-hi="सामान / असेट">Asset Mgmt</span></button>
         <button class="req-tile hidden" id="tilStr" data-rs="strength"><span class="rt-ic" style="background:#ffedd5;color:#c2410c"><i class="fa-solid fa-users-line"></i></span><span data-en="Strength" data-hi="\u0939\u093e\u091c\u093f\u0930\u0940 \u0938\u0902\u0916\u094d\u092f\u093e">Strength</span></button>
@@ -494,6 +495,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
           </button>
           <div id="wpePast" class="hidden mt-2"></div>
         </div>
+      </div>
+      </div>
+      <div class="req-sec hidden" id="rs-staffabs">
+      <div class="card">
+        <h3 class="display font-bold mt-0 mb-1 text-sm"><i class="fa-solid fa-user-xmark" style="color:#b91c1c"></i> Staff Absent Today</h3>
+        <p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">Staff members with no punch-in so far today. Visible to staff only.</p>
+        <div id="staffAbsList"><p class="tm-empty">Loading…</p></div>
       </div>
       </div>
       <div class="req-sec hidden" id="rs-kra">
@@ -1607,9 +1615,40 @@ document.querySelectorAll('.req-tile').forEach(t => t.addEventListener('click', 
   const opening = sec.classList.contains('hidden');
   document.querySelectorAll('.req-sec').forEach(s => s.classList.add('hidden'));
   document.querySelectorAll('.req-tile').forEach(x => x.classList.remove('active'));
-  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'policy') loadPolicies(); if(t.dataset.rs === 'kra') loadKra(); if(t.dataset.rs === 'wpass') wpEssLoad(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
+  if(opening){ sec.classList.remove('hidden'); t.classList.add('active'); if(t.dataset.rs === 'faq') essRenderFaq(); if(t.dataset.rs === 'policy') loadPolicies(); if(t.dataset.rs === 'kra') loadKra(); if(t.dataset.rs === 'staffabs') loadStaffAbs(); if(t.dataset.rs === 'wpass') wpEssLoad(); if(t.dataset.rs === 'visitor') loadVisitorReq(); if(t.dataset.rs === 'ticket') loadTickets(); if(t.dataset.rs === 'tkadm') loadTkAdm(); if(t.dataset.rs === 'amgr') loadAmgr(); if(t.dataset.rs === 'strength') loadStrength(); if(t.dataset.rs === 'roster') loadRoster(); }
 }));
 /* ===== My KRA (staff only; rows synced from Nexus 2.0 into kra_records) ===== */
+async function loadStaffAbs(){
+  const box = $('staffAbsList'); if(!box) return;
+  box.innerHTML = '<p class="tm-empty">Loading…</p>';
+  try{
+    const { data, error } = await sb.rpc('ess_staff_absent_today', { p_code: String(CODE||'').trim().toUpperCase(), p_phone: PHONE });
+    if(error) throw error;
+    if(!data || data.error) throw new Error((data && data.error) || 'Could not load');
+    if(!data.staff){ box.innerHTML = '<p class="tm-empty">This section is for staff only.</p>'; return; }
+    const items = data.items || [];
+    const head = `<p class="text-[11px] mt-0 mb-2" style="color:var(--muted)">Date: <b>${esc(data.date||'')}</b>${data.offday ? ' · <b style="color:#b45309">Holiday / weekly off</b>' : ''} · Not punched in: <b>${items.length}</b></p>`;
+    if(!items.length){ box.innerHTML = head + '<p class="tm-empty"><i class="fa-solid fa-circle-check" style="color:#16a34a"></i> All staff have punched in today.</p>'; return; }
+    const TAG = {
+      ABSENT: ['#fee2e2', '#b91c1c', 'Absent'],
+      LEAVE:  ['#fef3c7', '#b45309', 'On Leave'],
+      WFH:    ['#dbeafe', '#1d4ed8', 'WFH'],
+      FIELD:  ['#dcfce7', '#15803d', 'Field Duty']
+    };
+    box.innerHTML = head + items.map(x => {
+      const t = TAG[x.tag] || TAG.ABSENT;
+      return `<div style="display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:7px;background:#fff">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:13px">${esc(x.name||'')}</div>
+          <div style="font-size:11px;color:var(--muted)">${esc(x.code||'')}${x.designation ? ' · ' + esc(x.designation) : ''}</div>
+        </div>
+        <span style="font-size:11px;font-weight:700;background:${t[0]};color:${t[1]};border-radius:999px;padding:3px 10px;white-space:nowrap">${t[2]}</span>
+      </div>`;
+    }).join('');
+  }catch(e){
+    box.innerHTML = '<p class="tm-empty">Could not load: ' + esc(e.message || e) + '</p>';
+  }
+}
 async function loadKra(){
   loadNexusWork();
   const box = $('kraList'); if(!box) return;
@@ -4719,6 +4758,7 @@ function render(){
   try{ if($('tilWfh')) $('tilWfh').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // KRA bhi sirf STAFF ko dikhta hai — data Nexus 2.0 se kra_records me aata hai.
   try{ if($('tilKra')) $('tilKra').classList.toggle('hidden', !essIsStaff()); }catch(e){}
+  try{ if($('tilStaffAbs')) $('tilStaffAbs').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // Field Duty (OD) bhi sirf STAFF ke liye — worker ka bahar ka din leave hai, OD nahi. Asli rok DB trigger me hai.
   try{ if($('tilField')) $('tilField').classList.toggle('hidden', !essIsStaff()); }catch(e){}
   // Gate pass bhi sirf STAFF ko (rule 5 Dec 2026). Asli rok DB trigger me hai.
