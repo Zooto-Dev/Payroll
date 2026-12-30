@@ -2098,6 +2098,7 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
         <div><label class="lbl">Lates = Half Day LOP</label><input id="setLates" type="number" class="inp" value="3" title="Half-day LOP after this many lates"></div>
         <div class="lg:col-span-2"><label class="lbl">No-Flexible Departments <span class="text-[10px]" style="color:var(--muted)">(STAFF = late after 10:00; these depts &amp; all workers = late after 09:10)</span></label><input id="setEarlyDepts" class="inp" value="PRODUCTION,STORE" title="Comma separated. STAFF-category employees get flexible 10:00 cutoff, EXCEPT these departments (and all WORKER-category staff) who are late after 09:10."></div>
         <div><label class="lbl">Min days/week to earn Weekly Off</label><input id="setMinWO" type="number" class="inp" value="4" min="1" max="6" title="Weekly off is paid only if this many days were attended in the week before it"></div>
+        <div><label class="lbl">CEO WhatsApp Number</label><input id="setCEOWhats" class="inp" placeholder="10-digit mobile" title="When payroll is locked and sent for approval, a WhatsApp message to this number opens ready to send"></div>
         <div><label class="lbl">PF % (of Basic)</label><input id="setPF" type="number" step="0.01" class="inp" value="12"></div>
         <div><label class="lbl">PF Basic Cap (₹, 0 = no cap)</label><input id="setPFCap" type="number" class="inp" value="15000"></div>
         <div><label class="lbl">ESI % (of Gross)</label><input id="setESI" type="number" step="0.01" class="inp" value="0.75"></div>
@@ -9272,7 +9273,10 @@ $('payMonth').addEventListener('change', async () => {
   try{ loadMissingOut(); }catch(e){}
   try{
     const { data } = await sb.from('payroll_locks').select('status').eq('month', ym).limit(1);
-    if(data && data[0] && String(data[0].status).toUpperCase() === 'FINALIZED') runPayroll();
+    const _st = data && data[0] ? String(data[0].status).toUpperCase() : '';
+    // FINALIZED -> frozen payslips dikhte hain. LOCKED -> CEO ke liye seedha load:
+    // dobara Calculate/Lock nahi karna, Finalize ka button turant milta hai.
+    if(_st === 'FINALIZED' || _st === 'LOCKED') runPayroll();
   }catch(e){}
 });
 /* ===== Missing OUT punch — HR bhare, CEO approve kare =====
@@ -10161,7 +10165,42 @@ function renderPayLockUI(){
     pill.textContent = st === 'FINALIZED' ? 'FINALIZED' : ('LOCKED' + (PAY_LOCK.locked_by ? ' · ' + PAY_LOCK.locked_by.split('@')[0] : ''));
     pill.classList.remove('hidden');
   } else { pill.classList.add('hidden'); }
+  // LOCKED month = approval pending: a clear banner so the CEO goes straight to Finalize
+  try{
+    const st2 = locked ? String(PAY_LOCK.status).toUpperCase() : '';
+    let bar = document.getElementById('payApprovalBar');
+    if(st2 === 'LOCKED'){
+      if(!bar){
+        bar = document.createElement('div'); bar.id = 'payApprovalBar';
+        const anchor = document.getElementById('lateApprovalPanel');
+        if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor);
+      }
+      const pendN = lateEligibleRows().filter(r => (r.lateDecision || 'PENDING') === 'PENDING').length;
+      bar.style.cssText = 'margin:8px 0;padding:10px 14px;border:1.5px solid #bfdbfe;background:#eff6ff;border-radius:12px;font-size:12px;line-height:1.6';
+      bar.innerHTML = `<i class="fa-solid fa-hourglass-half" style="color:#1d4ed8"></i> <b>Pending approval</b> — this month was locked${PAY_LOCK.locked_by ? ' by <b>' + esc(PAY_LOCK.locked_by) + '</b>' : ''} and sent for approval. `
+        + (pendN ? `Decide the <b>${pendN}</b> late-LOP case${pendN > 1 ? 's' : ''} below, then press ` : 'Review the figures, then press ')
+        + `<b>Finalize &amp; Save All</b>. Nothing needs to be calculated or locked again.`;
+      finB.classList.add('btn-primary'); finB.classList.remove('btn-ghost');
+    } else {
+      if(bar) bar.remove();
+      finB.classList.remove('btn-primary'); finB.classList.add('btn-ghost');
+    }
+  }catch(e){}
   renderLateApprovalPanel();
+}
+// Lock & Send hote hi CEO ko WhatsApp — wa.me link khulta hai, message bana-banaya,
+// bas Send dabana hai. Number Settings > CEO WhatsApp Number se aata hai.
+function nxWaApproval(){
+  const S = getSettings();
+  let num = String(S.ceoWhats || '').replace(/\D/g, '');
+  if(!num){ notify('CEO WhatsApp number is not set — add it in Settings to send the approval message.', 'info'); return; }
+  if(num.length === 10) num = '91' + num;
+  const pend = lateEligibleRows().filter(r => (r.lateDecision || 'PENDING') === 'PENDING').length;
+  const msg = 'Nexus Payroll: payroll for ' + monthLabel(PAY_MONTH) + ' has been locked by ' + (ME_EMAIL || 'the payroll team')
+    + ' and is pending your approval.'
+    + (pend ? (' ' + pend + ' staff late-LOP case' + (pend > 1 ? 's' : '') + ' need your decision.') : '')
+    + ' Open Admin Panel > Payroll, select ' + monthLabel(PAY_MONTH) + ' and press Finalize & Save All.';
+  window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank');
 }
 function renderLateApprovalPanel(){
   const panel = $('lateApprovalPanel');
@@ -10262,6 +10301,7 @@ $('payLockBtn').addEventListener('click', async () => {
     PAY_LOCK = { month: PAY_MONTH, status: 'LOCKED', locked_by: ME_EMAIL || '' };
     renderPayLockUI();
     notify(`Payroll locked — ${lateEligibleRows().length} staff late-LOP sent for CEO approval`, 'success');
+    try{ nxWaApproval(); }catch(e){}
   }catch(err){ notify(err.message, 'error'); }
   finally{ btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-lock"></i> Lock & Send for Approval'; }
 });
@@ -13135,6 +13175,7 @@ function fillSettingsForm(){
   const S = getSettings();
   $('setName').value = S.name; $('setAddr').value = S.addr; $('setPhone').value = S.phone;
   $('setEmail').value = S.email; $('setCIN').value = S.cin; $('setHR').value = S.hr; $('setHRDesig').value = S.hrDesig; if($('setCEOEmail')) $('setCEOEmail').value = S.ceoEmail || '';
+  if($('setCEOWhats')) $('setCEOWhats').value = S.ceoWhats || '';
   $('setProbation').value = S.probation; $('setNotice').value = S.notice;
   $('setWeekOff').value = S.weekOff; $('setLates').value = S.latesHalf; $('setMinWO').value = S.minWO || 4;
   $('setEarlyDepts').value = S.earlyDepts || 'PRODUCTION,STORE';
@@ -13163,6 +13204,7 @@ $('setSaveBtn').addEventListener('click', async () => {
     SETTINGS = {
       name: $('setName').value, addr: $('setAddr').value, phone: $('setPhone').value,
       email: $('setEmail').value, cin: $('setCIN').value, hr: $('setHR').value, hrDesig: $('setHRDesig').value, ceoEmail: $('setCEOEmail').value,
+      ceoWhats: ($('setCEOWhats') ? String($('setCEOWhats').value).replace(/\D/g, '') : (SETTINGS.ceoWhats || '')),
       probation: Number($('setProbation').value)||6, notice: Number($('setNotice').value)||30,
       weekOff: Number($('setWeekOff').value), latesHalf: Number($('setLates').value)||3, minWO: Number($('setMinWO').value)||4,
       earlyDepts: $('setEarlyDepts').value || 'PRODUCTION,STORE',
