@@ -10192,8 +10192,9 @@ function renderPayLockUI(){
 // bas Send dabana hai. Number Settings > CEO WhatsApp Number se aata hai.
 function nxWaApproval(){
   const S = getSettings();
-  let num = String(S.ceoWhats || '').replace(/\D/g, '');
-  if(!num){ notify('CEO WhatsApp number is not set — add it in Settings to send the approval message.', 'info'); return; }
+  // CEO WhatsApp Number; blank ho to Company Details ka Phone use hota hai
+  let num = String(S.ceoWhats || S.phone || '').replace(/\D/g, '');
+  if(!num){ notify('No WhatsApp number found — set the CEO WhatsApp Number (or company Phone) in Settings.', 'info'); return; }
   if(num.length === 10) num = '91' + num;
   const pend = lateEligibleRows().filter(r => (r.lateDecision || 'PENDING') === 'PENDING').length;
   const msg = 'Nexus Payroll: payroll for ' + monthLabel(PAY_MONTH) + ' has been locked by ' + (ME_EMAIL || 'the payroll team')
