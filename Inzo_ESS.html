@@ -4618,13 +4618,17 @@ function supRosPickAll(line){
   renderSupRoster();
 }
 
+let _rosBusy = false;
 async function supRosApply(clear){
+  if(_rosBusy) return;                       // phone par double-tap se dobara na chale
   const codes = Object.keys(SUP_ROS_SEL);
   if(!codes.length) return notify('Select an employee first');
   const from = $('supRosFrom').value, to = $('supRosTo').value;
   if(!from || !to || to < from) return notify('Check the dates');
   const sid = clear ? null : Number($('supRosShift').value);
   if(!clear && !sid) return notify('Select a shift');
+  _rosBusy = true;
+  notify(L('Saving roster…', 'रोस्टर सेव हो रहा है…'));
   const entries = [];
   for(let iso = from, g = 0; iso <= to && g < 70; iso = _rosAdd(iso, 1), g++){
     codes.forEach(c => entries.push({ code: c, date: iso, shift_id: sid }));
@@ -4642,6 +4646,7 @@ async function supRosApply(clear){
     SUP_ROS_SEL = {};
     await loadSupRoster();
   }catch(e){ notify('Could not save: ' + (e.message || e)); }
+  finally{ _rosBusy = false; }
 }
 
 function supRosDaysChanged(){
