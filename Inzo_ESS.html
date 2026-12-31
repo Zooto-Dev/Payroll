@@ -3388,6 +3388,14 @@ document.addEventListener('click', async e => {
     if(error) throw error;
     if(data && data.error) return notify(data.error);
     notify('Gate pass request bheji ✓ — manager approve karega');
+    // Manager ko approval email (Approve/Reject buttons ke saath) — baki requests jaisa hi
+    essSendApprovalEmail('gate', (data && data.id) || '', 'Gate Pass — ' + ((D.employee && D.employee.Name) || codeU), [
+      ['Employee', (D.employee && D.employee.Name) || codeU],
+      ['Type', kind === 'HD' ? 'Half Day' : 'Short Leave'],
+      ['Purpose', purpose === 'OFFICIAL' ? 'Official (outside quota)' : 'Personal (from quota)'],
+      ['Date', d],
+      ['Reason', $('gpReason').value.trim() || '—']
+    ]);
     $('gpReason').value = '';
     loadGatePass();
   }catch(err){ notify(err.message || 'Request failed'); }
