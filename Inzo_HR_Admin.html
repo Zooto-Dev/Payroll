@@ -66,7 +66,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 /* ---------- Shell ---------- */
-.main{min-height:100vh;display:flex;flex-direction:column}
+.main{min-height:100vh;display:flex;flex-direction:column;margin-left:246px}
+@media(max-width:960px){.main{margin-left:0}}
 /* ============ NEXUS TOPBAR + DROPDOWN NAV ============ */
 .nxbar{height:56px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 20px;position:sticky;top:0;z-index:45}
 .nxbrand{display:flex;align-items:center;gap:10px;flex-shrink:0;text-decoration:none}
@@ -87,27 +88,26 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
 .nxuser:hover{background:var(--surface-2);border-color:#cfccc2}
 .nxuser .a{width:27px;height:27px;border-radius:5px;background:var(--brand);display:grid;place-items:center;color:#fff;font:600 11.5px Inter}
 .nxuser .nm{font:600 12px/1 Inter;color:var(--ink)}.nxuser .rl{font-size:9px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.06em}
-.nxnav{display:flex;align-items:stretch;gap:1px;height:56px}
-.nxg{position:relative;display:flex;align-items:stretch}
-.nxg>button{display:inline-flex;align-items:center;gap:7px;padding:0 12px;border:none;background:transparent;color:var(--ink);font:600 12px/1 Inter;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:.12s;height:56px;letter-spacing:.01em}
-.nxg>button>i.li{font-size:12.5px;color:var(--faint)}
-.nxg>button>i.ca{font-size:8.5px;color:var(--faint);transition:transform .16s}
-.nxg>button:hover{color:var(--brand)}
-.nxg.open>button,.nxg>button.on{color:var(--brand);border-bottom-color:var(--brand)}
-.nxg.open>button>i.li,.nxg>button.on>i.li{color:var(--brand)}
-.nxg.open>button>i.ca{transform:rotate(180deg)}
-.nxg .bdg{font:700 10px/1 Inter;background:var(--bad);color:#fff;padding:3px 6px;border-radius:4px;min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
-.nxdd{position:absolute;top:calc(100% + 1px);left:6px;min-width:242px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 14px 38px -10px rgba(22,24,26,.22);padding:6px;opacity:0;visibility:hidden;transform:translateY(-4px);transition:.14s;z-index:60}
-.nxg.open .nxdd{opacity:1;visibility:visible;transform:translateY(0)}
-.nxdi{display:flex;align-items:center;gap:11px;width:100%;border:none;background:transparent;padding:8px 10px;border-radius:var(--r-s);cursor:pointer;text-align:left;transition:background .1s}
+/* ===== COMMAND RAIL: nav is a permanent left sidebar on desktop ===== */
+.nxnav{position:fixed;top:56px;left:0;bottom:0;width:246px;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:stretch;gap:0;padding:10px 10px 24px;overflow-y:auto;z-index:40}
+.nxg{position:relative;display:flex;flex-direction:column;align-items:stretch}
+.nxg>button{display:flex;align-items:center;gap:8px;padding:16px 10px 7px;border:none;background:transparent;color:var(--faint);font:700 9.5px/1 Inter;letter-spacing:.16em;text-transform:uppercase;cursor:default;white-space:nowrap;text-align:left;border-bottom:none;transition:.12s}
+.nxg>button>i.li{display:none}
+.nxg>button>i.ca{display:none}
+.nxg>button:hover{color:var(--muted)}
+.nxg.open>button,.nxg>button.on{color:var(--brand)}
+.nxg .bdg{margin-left:auto;font:700 9.5px/1 Inter;background:var(--bad);color:#fff;padding:3px 6px;border-radius:4px;min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.nxdd{position:static;min-width:0;background:transparent;border:none;border-radius:0;box-shadow:none;padding:0;opacity:1;visibility:visible;transform:none;transition:none;z-index:auto}
+.nxg.open .nxdd{opacity:1;visibility:visible;transform:none}
+.nxdi{display:flex;align-items:center;gap:10px;width:100%;border:none;background:transparent;padding:7px 10px;border-radius:var(--r-s);cursor:pointer;text-align:left;transition:background .1s,color .1s}
 .nxdi:hover{background:var(--surface-2)}
-.nxdi .di{width:30px;height:30px;border-radius:var(--r-s);display:grid;place-items:center;font-size:12px;flex-shrink:0;background:var(--surface-2);color:var(--brand);border:1px solid var(--line-soft)}
-.nxdi .dt{font:600 12.5px/1 Inter;color:var(--ink)}
-.nxdi .ds{font-size:10.5px;color:var(--muted);margin-top:3px}
-.nav-item.nxdi.active,.nxdi.active{background:var(--accsoft)!important;color:var(--ink)!important}
-.nxdi.active .dt{color:var(--brand)}
+.nxdi .di{width:18px;height:18px;border-radius:0;display:grid;place-items:center;font-size:12px;flex-shrink:0;background:transparent;color:var(--faint);border:none}
+.nxdi .dt{font:600 12.5px/1.2 Inter;color:var(--ink)}
+.nxdi .ds{display:none}
+.nav-item.nxdi.active,.nxdi.active{background:var(--accsoft)!important;color:var(--ink)!important;box-shadow:inset 3px 0 0 var(--brand)}
+.nxdi.active .dt{color:var(--brand);font-weight:700}
 .nxdi.active .ds{color:var(--muted)}
-.nxdi.active .di{background:var(--brand);color:#fff;border-color:var(--brand)}
+.nxdi.active .di{background:transparent;color:var(--brand);border:none}
 .nxdi .dbg{margin-left:auto;font:700 9.5px Inter;background:var(--warn);color:#fff;padding:2px 6px;border-radius:4px;font-variant-numeric:tabular-nums}
 .nxham{display:none;width:40px;height:40px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:16px;cursor:pointer}
 @media(max-width:1150px){.nxsearch{display:none}}
@@ -175,7 +175,9 @@ body.not-super .super-only{display:none !important;}
 .nav-group{overflow:hidden;max-height:400px;transition:max-height .25s ease}
 .nav-group.collapsed{max-height:0}
 .nav-sec.collapsed i{transform:rotate(-90deg)}
-.topbar{background:var(--surface);border-bottom:1px solid var(--line);padding:13px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30}
+/* Editorial page header: big display title over a structural rule */
+.topbar{background:transparent;border-bottom:1px solid var(--line);padding:26px 28px 14px!important;display:flex;align-items:center;justify-content:space-between;position:static;z-index:1}
+#pageTitle{font-size:26px!important;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .page{display:none;padding:24px 28px;flex:1;animation:pfade .16s ease}
 @keyframes pfade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 .page.show{display:block}
@@ -403,6 +405,56 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 .rg-base{ color:#c9c6bc; font-weight:400 }
 .rg-chg{ box-shadow:inset 0 0 0 2px var(--ok) }
 .rg-tbl tbody tr:hover .rg-nm{ background:var(--surface-2) }
+
+/* ================= INDUSTRIAL DESIGN LAYER v2 =================
+   Structural restyle: status = dot + text (no pill), editorial
+   tables, stat band, flat fields. Selectors only — no JS touched. */
+
+/* Status: pill chips become typographic status with a colour dot */
+.chip-ok,.chip-warn,.chip-bad,.chip-gray,.chip-blue{background:transparent;padding:2px 2px;border-radius:0;font-weight:700;letter-spacing:.02em}
+.chip-ok::before,.chip-warn::before,.chip-bad::before,.chip-gray::before,.chip-blue::before{content:'';width:7px;height:7px;border-radius:2px;flex-shrink:0;display:inline-block}
+.chip-ok::before{background:var(--ok)}
+.chip-warn::before{background:var(--warn)}
+.chip-bad::before{background:var(--bad)}
+.chip-gray::before{background:var(--faint)}
+.chip-blue::before{background:var(--brand)}
+
+/* Tables: editorial header rule, hover rail, emphasised lead column
+   (header stays solid — it is position:sticky, rows scroll beneath it) */
+.tbl th{background:var(--surface);border-bottom:2px solid var(--ink)}
+.tbl td:first-child{font-weight:600}
+.tbl tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.tbl td.money,.tbl th.money{text-align:right}
+
+/* Dashboard stat band: one ruled strip, six editorial figures */
+.statband{display:grid;grid-template-columns:repeat(6,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden}
+.statband .kpi{border:none;border-left:1px solid var(--line-soft);border-radius:0;box-shadow:none;padding:16px 18px 14px;display:flex;gap:10px;align-items:flex-start;overflow:visible}
+.statband .kpi::before{display:none}
+.statband .kpi:first-child{border-left:none}
+.statband .kpi:hover{background:var(--surface-2);border-color:var(--line-soft)}
+.statband .kpi-ic{width:9px;height:9px;min-width:9px;border-radius:2px;margin-top:4px;font-size:0;padding:0;display:block}
+.statband .kpi-ic i{display:none}
+.statband .kpi-num{font-size:33px;letter-spacing:-.03em;margin-top:2px}
+.statband .kpi-sub{font-size:10px;max-width:150px}
+@media(max-width:1280px){.statband{grid-template-columns:repeat(3,1fr)}.statband .kpi{border-top:1px solid var(--line-soft)}.statband .kpi:nth-child(-n+3){border-top:none}.statband .kpi:nth-child(3n+1){border-left:none}}
+@media(max-width:680px){.statband{grid-template-columns:repeat(2,1fr)}.statband .kpi{border-top:1px solid var(--line-soft)}.statband .kpi:nth-child(-n+2){border-top:none}.statband .kpi:nth-child(n){border-left:1px solid var(--line-soft)}.statband .kpi:nth-child(2n+1){border-left:none}}
+
+/* Panels: card headings as section captions */
+.card>h3.display,.card>h3:first-child{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-family:'Inter',sans-serif;font-weight:700}
+
+/* Forms: fields sit on the canvas tone, lift to white on focus */
+.inp{background:var(--surface-2)}
+.inp:focus{background:#fff}
+textarea.inp{min-height:68px}
+
+/* Modals carry the accent as a top structural rule */
+.modal-box{border-top:3px solid var(--brand)}
+
+/* Login: console composition */
+#loginScreen .card{border-top:4px solid var(--brand);padding:36px 32px!important;box-shadow:0 30px 70px -30px rgba(22,24,26,.25)}
+
+/* Keep print clean with the new shell */
+@media print{ .nxbar,.nxnav{display:none!important} }
 </style>
 </head>
 <body><div id="nxSplash"><div class="nx-glow"></div><img src="nexus-logo.png" alt="Nexus" class="nx-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="nx-word" style="display:none"><span class="nx-l">N</span><span class="nx-l nx-c">E</span><span class="nx-l">X</span><span class="nx-l nx-c">U</span><span class="nx-l">S</span></div><div class="nx-sub">HR &nbsp;SUITE</div><div class="nx-bar"><i></i></div></div>
@@ -504,8 +556,8 @@ body.no-confidential .conf-only{display:none!important}   /* bank files: any adm
 <!-- ================= DASHBOARD ================= -->
 <div class="page show" id="page-dashboard">
 
-  <!-- KPI ROW -->
-  <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
+  <!-- KPI ROW — editorial stat band -->
+  <div class="statband">
     <div class="kpi" style="cursor:pointer" onclick="showAttList('present')">
       <div class="kpi-ic" style="background:#dcfce7;color:#16a34a"><i class="fa-solid fa-user-check"></i></div>
       <div><div class="kpi-lbl">Present Today</div><div class="kpi-num" id="dPresent">—</div><div class="kpi-sub" id="dPresentPct">—</div></div>
