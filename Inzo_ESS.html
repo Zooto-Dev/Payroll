@@ -781,11 +781,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
       </div>
       <div class="req-sec hidden" id="rs-voice">
       <div class="card">
-        <h3 class="display font-bold mt-0 mb-3 text-sm"><i class="fa-solid fa-comments" style="color:var(--brand)"></i> Grievance / Suggestion / Kaizen</h3>
+        <h3 class="display font-bold mt-0 mb-3 text-sm"><i class="fa-solid fa-comments" style="color:var(--brand)"></i> Suggestion / Kaizen</h3>
         <label class="lbl">Type</label>
         <select id="fbType" class="inp mb-3">
-          <option value="SALARY">Salary Grievance — paise/attendance galat</option>
-          <option value="GRIEVANCE">Grievance — koi aur issue</option>
           <option value="SUGGESTION">Suggestion — a problem you see + your solutions</option>
           <option value="KAIZEN">Kaizen — improvement idea (reward if approved)</option>
         </select>
@@ -813,22 +811,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-ser
           <textarea id="kzRemarks" class="inp mb-3" rows="2" placeholder="Aur kuch kehna ho…"></textarea>
         </div>
 
-        <!-- Salary Grievance structured fields -->
-        <div id="fbSalaryWrap" class="hidden">
-          <div class="text-[11px] mb-2 p-2 rounded" style="background:#fef2f2;color:#991b1b;line-height:1.5">Apni salary/attendance ki dikkat yahan bharein — HR check karega.</div>
-          <label class="lbl">Kis month ki salary?</label>
-          <input id="sgMonth" type="month" class="inp mb-3">
-          <label class="lbl">Kitne paise kam aaye? (₹)</label>
-          <input id="sgAmount" type="number" class="inp mb-3" placeholder="e.g. 1500">
-          <label class="lbl">Kitne absent galat lage hain? (din)</label>
-          <input id="sgAbsentCount" type="number" class="inp mb-3" placeholder="e.g. 2">
-          <label class="lbl">Kaun se din ke absent galat hain?</label>
-          <input id="sgAbsentDays" class="inp mb-3" placeholder="e.g. 5, 12, 19 August">
-          <label class="lbl">Aur kuch batana ho</label>
-          <textarea id="sgNote" class="inp mb-3" rows="2" placeholder="Extra detail…"></textarea>
-        </div>
-
-        <!-- Grievance/Suggestion details -->
+        <!-- Suggestion details -->
         <div id="fbDetailsWrap">
           <label class="lbl">Details</label>
           <textarea id="fbDetails" class="inp mb-3" rows="3" placeholder="Describe the issue / idea…"></textarea>
@@ -1748,7 +1731,7 @@ var ESS_FAQ = [
   { t:'Visitor Request (guest ko bulana)', b:'Aapse milne koi bahar se aa raha hai to pehle se entry kar do. Visitor tile → visitor ka naam, mobile, company, visit date/time aur purpose bharo. Ek request = ek visitor. Koi approval nahi lagti — entry daalte hi gate par live ho jaati hai aur security aapke guest ko uske mobile number se pehchan kar andar bhej deti hai (isliye visitor ka 10 digit mobile zaroori hai). Guest kab andar aaya aur kab bahar gaya, wo bhi isi tile me dikhta rehta hai. Guest aane se pehle entry daal dena; plan badal jaye to usi tile se cancel kar do. Jo visitor pehle aa chuka hai use dobara bulana ho to upar "Pehle aa chuke visitor" wali list me se chun lo, ya neeche uski purani entry par <b>Reinvite</b> dabao — saari detail apne aap bhar jayegi, bas date chun kar bhej do.' },
   { t:'Payslips', b:'Payslip tile → mahine wise apna payslip dekho/download karo. Payslip tab dikhta hai jab HR us mahine ka payroll finalize kar deta hai. Isme earnings (basic/HRA/allowance/OT) aur deductions (PF/ESI/PT/LWF/TDS/advance) sab breakup me hote hain.' },
   { t:'My Assets', b:'Everything the company has issued to you (laptop, phone, SIM, tools and so on) is listed here. If an entry is wrong, or an item you have already returned still shows, tell HR/Admin so the record can be corrected.' },
-  { t:'Voice Box (Grievance / Suggestion / Kaizen)', b:'Apni shikayat, sujhaav ya kaam behtar karne ka idea (kaizen) bhejne ke liye. Voice Box tile → type + message. Ye seedha reporting manager/HR ko jaata hai. Chaho to confidential (naam chhupa kar) bhi bhej sakte ho. Accept kiya gaya kaizen reward payroll me jud sakta hai.' },
+  { t:'Voice Box (Suggestion / Kaizen)', b:'Apna sujhaav ya kaam behtar karne ka idea (kaizen) bhejne ke liye. Voice Box tile → type + message. Ye seedha reporting manager/HR ko jaata hai. Accept kiya gaya kaizen reward payroll me jud sakta hai. Salary ya kisi aur cheez ki shikayat ke liye Raise Ticket (HR) use karo.' },
   { t:'Raise Ticket (HR ya Admin se kaam)', b:'Jo cheez kisi leave/attendance request me nahi aati, wo ticket se maango. Raise Ticket tile kholo → pehle chuno ki ticket <b>HR</b> ki hai (salary, hazri, PF/ESI, chhutti ka record, koi kagaz, ID card) ya <b>Admin</b> ki (canteen, washroom, safai, gaadi, bijli, marammat) → subject, poori detail, kitna zaroori hai, aur chaho to photo lagao. Ticket number turant mil jaata hai. Ticket sirf usi team ko dikhti hai jiski aapne chuni hai — HR wali HR ko, Admin wali Admin ko. Unka har remark aur aakhiri jawab isi tile me aapko dikhta rehta hai, saath me status: Open → kaam chal raha hai → ho gaya. Galat side chun gayi to ticket me hi remark aa jayega.' },
   { t:'Resign', b:'Naukri chhodni ho to Resign tile se resignation daalo (last working day + reason). Notice period company policy ke hisaab se lagega. Iske baad HR aapka Full & Final (F&F) shuru karta hai — pending salary, leave encashment, advance recovery, assets clearance, aur relieving/experience letter.' },
   { t:'Supervisor: Work Pass (Trial Worker)', b:'Naye trial worker ke liye (payroll me aane se pehle). Team page → Work Pass banao (naam + mobile + dept/line). Wo worker VMS/ViziTrack kiosk par roz IN/OUT karega aur uski daily attendance record hoti rahegi. Trial theek chale to "Employee Banao / Convert" request bhejo — HR approve karega tabhi wo regular employee ban kar payroll me aayega. Convert hote hi wo Trial Workers list se hat jaata hai.' },
@@ -1767,7 +1750,7 @@ var ESS_FAQ_EN = [
   { t:"Visitor Request (inviting a guest)", b:"If someone is visiting you from outside, register the entry in advance. Open the Visitor tile and enter the visitor's name, mobile, company, visit date and time, and the purpose. One request = one visitor. No approval is required — the entry goes live at the gate immediately and security identifies your guest by their mobile number (which is why a 10-digit mobile is mandatory). The guest's in and out times also appear on the same tile. Register the entry before the guest arrives; if plans change, cancel it from the same tile. To invite a visitor who has come before, pick them from the <b>Previous visitors</b> list at the top, or tap <b>Reinvite</b> on their earlier entry below — all details are filled in automatically, so you only pick a date and submit." },
   { t:"Payslips", b:"Open the Payslip tile to view or download your payslip month by month. A payslip appears once HR finalises that month's payroll. It carries the full breakup of earnings (basic, HRA, allowances, OT) and deductions (PF, ESI, PT, LWF, TDS, advance)." },
   { t:"My Assets", b:"Everything the company has issued to you — laptop, phone, SIM, tools and so on — is listed here. If you see a wrong entry, or an item you have already returned, tell HR or Admin so the record can be updated." },
-  { t:"Voice Box (Grievance / Suggestion / Kaizen)", b:"For raising a complaint, a suggestion, or an idea to improve the work (kaizen). Open the Voice Box tile and choose a type, then write your message. It goes directly to your reporting manager and HR. You may also send it confidentially, without your name. An accepted kaizen can earn a reward added to your payroll." },
+  { t:"Voice Box (Suggestion / Kaizen)", b:"For sending a suggestion or an idea to improve the work (kaizen). Open the Voice Box tile and choose a type, then write your message. It goes directly to your reporting manager and HR. An accepted kaizen can earn a reward added to your payroll. For a salary or any other complaint, use Raise Ticket (HR)." },
   { t:"Raise Ticket (something you need from HR or Admin)", b:"Use a ticket for anything that is not a leave or attendance request. Open the Raise Ticket tile, then first choose whether it is for <b>HR</b> (salary, attendance, PF/ESI, leave records, documents, ID card) or for <b>Admin</b> (canteen, washroom, housekeeping, transport, electricity, repairs), and fill in the subject, the full details, how urgent it is, and a photo if it helps. You get a ticket number immediately. The ticket is visible only to the team you chose — HR tickets to HR, Admin tickets to Admin. Every remark they add and their final answer appear in the same tile, along with the status: Open, then being worked on, then resolved." },
   { t:"Resign", b:"To leave the company, submit your resignation from the Resign tile (last working day and reason). The notice period applies as per company policy. HR then begins your Full & Final (F&F) settlement — pending salary, leave encashment, advance recovery, asset clearance, and the relieving and experience letters." },
   { t:"Supervisor: Work Pass (Trial Worker)", b:"For a new trial worker, before they are added to payroll. Go to the Team page and create a Work Pass (name, mobile and department or line). The worker punches IN/OUT daily at the VMS/ViziTrack kiosk and their daily attendance is recorded. If the trial goes well, send a <b>Convert to Employee</b> request — only once HR approves do they become a regular employee on payroll. On conversion they are removed from the Trial Workers list." },
@@ -3917,7 +3900,6 @@ var NX_EN = {
  "An expense cannot be dated in the future.": "Expenses with a future date are not allowed.",
  "Gate par intezaar": "Waiting at gate",
  "Gate pass request bheji ✓ — manager approve karega": "Gate pass request sent ✓ — pending manager approval",
- "Grievance — koi aur issue": "Grievance — any other issue",
  "Half Day (aadhe din tak late maaf)": "Half Day (up to half a day excused)",
  "Help / SOP — Har cheez ka tarika": "Help / SOP — How everything works",
  "IN time daalo (HH:MM, 24-hour):": "Enter IN time (HH:MM, 24-hour):",
@@ -3963,7 +3945,6 @@ var NX_EN = {
  "Request not found": "Request not found",
  "A valid 10-digit mobile number is required. The pass cannot be created without it.": "A valid 10-digit mobile number is required — the pass cannot be created without it",
  "Sahi UPI ID daalein (jaise name@okhdfcbank)": "Enter a valid UPI ID (e.g. name@okhdfcbank)",
- "Salary Grievance — paise/attendance galat": "Salary Grievance — incorrect pay or attendance",
  "Salary grievance submitted — HR will look into it": "Salary grievance submitted — HR will review it",
  "Seedhe aapko report karne wale log. Jiske neeche khud ki team hai, uspe dabao to uski list khul jayegi.": "People who report directly to you. Tap anyone who has a team of their own to expand their list.",
  "Short Leave (3 hrs late maaf)": "Short Leave (up to 3 hrs excused)",
@@ -4135,8 +4116,7 @@ var NX_HI = {
  "Gate par intezaar": "गेट पर इंतज़ार",
  "Gate pass / WFH": "गेट पास / WFH",
  "Gate pass request bheji ✓ — manager approve karega": "गेट पास का अनुरोध भेज दिया ✓ — मैनेजर की मंज़ूरी बाक़ी",
- "Grievance / Suggestion / Kaizen": "शिकायत / सुझाव / कायज़ेन",
- "Grievance — koi aur issue": "शिकायत — कोई और समस्या",
+ "Suggestion / Kaizen": "सुझाव / कायज़ेन",
  "HOTEL": "होटल",
  "Half Day": "आधा दिन",
  "Half Day (aadhe din tak late maaf)": "आधा दिन (आधे दिन तक की देरी माफ़)",
@@ -4282,7 +4262,6 @@ var NX_HI = {
  "A valid 10-digit mobile number is required. The pass cannot be created without it.": "सही 10 अंकों का मोबाइल नंबर ज़रूरी है — नंबर के बिना पास नहीं बनेगा",
  "Sahi UPI ID daalein (jaise name@okhdfcbank)": "सही UPI ID डालें (जैसे name@okhdfcbank)",
  "Salary Advance": "वेतन एडवांस",
- "Salary Grievance — paise/attendance galat": "वेतन की शिकायत — पैसे या हाज़िरी ग़लत",
  "Salary grievance submitted — HR will look into it": "वेतन की शिकायत भेज दी गई — HR जाँच करेगा",
  "Save UPI ID": "UPI ID सेव करें",
  "Schedule Changes": "शेड्यूल में बदलाव",
@@ -5343,20 +5322,13 @@ $('exBtn').addEventListener('click', async () => {
   finally{ btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Claim'; btn.disabled = false; }
 });
 
-/* ---------- Grievance / Suggestion / Kaizen ---------- */
+/* ---------- Suggestion / Kaizen ---------- */
 $('fbType').addEventListener('change', () => {
-  const t = $('fbType').value;
-  const isKz = t === 'KAIZEN';
-  const isSal = t === 'SALARY';
+  const isKz = $('fbType').value === 'KAIZEN';
   $('fbKaizenWrap').classList.toggle('hidden', !isKz);
-  if($('fbSalaryWrap')) $('fbSalaryWrap').classList.toggle('hidden', !isSal);
-  $('fbDetailsWrap').classList.toggle('hidden', isKz || isSal);   // salary/kaizen ke apne fields hain
-  $('fbSolWrap').classList.toggle('hidden', t === 'GRIEVANCE' || isKz || isSal);
-  // salary grievance me subject apne aap ban jaata hai
-  const subjRow = $('fbSubject') && $('fbSubject').closest('div');
+  $('fbDetailsWrap').classList.toggle('hidden', isKz);   // kaizen ke apne fields hain
+  $('fbSolWrap').classList.toggle('hidden', isKz);
   $('fbSubjLbl').innerText = isKz ? 'Kaizen Title' : 'Subject';
-  $('fbSubjLbl').style.display = isSal ? 'none' : '';
-  if($('fbSubject')) $('fbSubject').style.display = isSal ? 'none' : '';
 });
 try{ $('fbType').dispatchEvent(new Event('change')); }catch(e){}
 async function loadMyAssets(){
@@ -6054,38 +6026,6 @@ async function tkSubmit(){
 }
 if($('tkBtn')) $('tkBtn').addEventListener('click', tkSubmit);
 $('fbBtn').addEventListener('click', async () => {
-  // Salary Grievance — structured fields, GRIEVANCE type me bhejo taaki HR ki grievance list me dikhe
-  if($('fbType').value === 'SALARY'){
-    const month = $('sgMonth').value || '', amt = ($('sgAmount').value||'').trim(),
-          absC = ($('sgAbsentCount').value||'').trim(), absD = $('sgAbsentDays').value.trim(), note = $('sgNote').value.trim();
-    if(!month && !amt && !absC && !absD && !note) return notify('Please add some detail');
-    const subject = 'Salary Grievance' + (month ? ' — ' + month : '');
-    const details = [
-      month ? 'Month: ' + month : '',
-      amt  ? L('Short by: ₹', 'कम आए पैसे: ₹') + amt : '',
-      absC ? L('Wrong absents (days): ', 'ग़लत ग़ैरहाज़िरी (दिन): ') + absC : '',
-      absD ? L('Which days: ', 'कौन से दिन: ') + absD : '',
-      note ? 'Note: ' + note : ''
-    ].filter(Boolean).join('\n');
-    const b = $('fbBtn'); b.innerHTML = '<div class="loader-ring"></div> Submitting…'; b.disabled = true;
-    try{
-      const { data, error } = await sb.rpc('ess_submit_feedback', {
-        p_code: CODE, p_phone: PHONE, p_type: 'GRIEVANCE', p_subject: subject,
-        p_details: details, p_solutions: '', p_kz_problem: null, p_kz_solution: null,
-        p_kz_benefits: null, p_kz_attachment: null, p_kz_remarks: null });
-      if(error) throw error;
-      if(data && data.error) return notify(data.error);
-      notify('Salary grievance submitted — HR will look into it');
-      // Grievance -> reporting manager ko bhi notify
-      essSendApprovalEmail('grievance', (data&&data.id)||'', 'Salary Grievance — ' + ((D.employee&&D.employee.Name)||CODE), [
-        ['Employee', (D.employee&&D.employee.Name)||CODE], ['Type', 'Salary Grievance'], ['Details', details.replace(/\n/g,' | ')]
-      ]);
-      $('sgMonth').value=''; $('sgAmount').value=''; $('sgAbsentCount').value=''; $('sgAbsentDays').value=''; $('sgNote').value='';
-      loadFeedback();
-    }catch(err){ notify(err.message); }
-    finally{ b.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit'; b.disabled = false; }
-    return;
-  }
   if(!$('fbSubject').value.trim()) return notify('Enter a subject');
   const btn = $('fbBtn');
   btn.innerHTML = '<div class="loader-ring"></div> Submitting…'; btn.disabled = true;
@@ -6107,7 +6047,7 @@ $('fbBtn').addEventListener('click', async () => {
       p_code: CODE, p_phone: PHONE, p_type: $('fbType').value,
       p_subject: $('fbSubject').value,
       p_details: isKz ? '' : $('fbDetails').value,
-      p_solutions: (isKz || $('fbType').value === 'GRIEVANCE') ? '' : $('fbSolutions').value,
+      p_solutions: isKz ? '' : $('fbSolutions').value,
       p_kz_problem: isKz ? $('kzProblem').value : null,
       p_kz_solution: isKz ? $('kzSolution').value : null,
       p_kz_benefits: isKz ? benefits : null,
@@ -6117,10 +6057,10 @@ $('fbBtn').addEventListener('click', async () => {
     if(error) throw error;
     if(data && data.error) return notify(data.error);
     notify(isKz ? 'Kaizen submitted — reward on approval!' : 'Submitted — HR will review it');
-    // Grievance / Suggestion -> reporting manager ko bhi notify (Kaizen chhod ke)
+    // Suggestion -> reporting manager ko bhi notify (Kaizen chhod ke)
     if(!isKz){
       essSendApprovalEmail($('fbType').value.toLowerCase(), (data&&data.id)||'',
-        ($('fbType').value === 'SUGGESTION' ? 'Suggestion' : 'Grievance') + ' — ' + ((D.employee&&D.employee.Name)||CODE), [
+        'Suggestion — ' + ((D.employee&&D.employee.Name)||CODE), [
         ['Employee', (D.employee&&D.employee.Name)||CODE], ['Type', $('fbType').value], ['Subject', $('fbSubject').value||'—']
       ]);
     }
