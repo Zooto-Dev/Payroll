@@ -74,12 +74,26 @@ function loadConfig(){
   });
 }
 
+// Gmail/scanner wrappers kabhi-kabhi query ko %-encoded chhod dete hain
+// ("kind%3Dleaves%26id%3D406...") — isliye zaroorat par decode karke dobara padho.
+function readParams(){
+  let s = String(location.search || '').replace(/^\?/, '');
+  for(let i = 0; i < 3; i++){
+    const q = new URLSearchParams(s.replace(/&amp;/gi, '&'));
+    if(q.get('kind') && q.get('id') && q.get('tok')) return q;
+    if(!/%(3D|26|3F)/i.test(s)) return q;
+    try{ s = decodeURIComponent(s); }catch(e){ return q; }
+  }
+  return new URLSearchParams(s);
+}
+
 (async () => {
-  const q = new URLSearchParams(location.search);
+  const q = readParams();
   const kind = q.get('kind') || '', id = q.get('id') || '',
         decision = (q.get('decision') || '').toLowerCase(), tok = q.get('tok') || '';
   if(!kind || !id || !tok || (decision !== 'approve' && decision !== 'reject')){
-    return show('warn','⚠️','Invalid Link','This approval link is incomplete. Please use the buttons in the latest email, or decide from the Nexus HR dashboard.');
+    return show('warn','⚠️','Invalid Link','This approval link is incomplete. Please use the buttons in the latest email, or decide from the Nexus HR dashboard.' +
+      '<br><span style="font-size:10px;color:#475569;word-break:break-all">Detail: ' + esc(String(location.search).slice(0,140) || '(no parameters)') + '</span>');
   }
   try{
     const cfg = await loadConfig();
