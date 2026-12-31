@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nexus — Approval</title>
+<!--
+  Email Approve/Reject landing page.
+  GAS sirf mail bhejta hai; decision yahan se hota hai:
+  URL params (kind, id, decision, tok) -> Supabase RPC nx_email_decide.
+  Token mail bhejte waqt GAS ne email_decide_tokens me daala tha — bina
+  sahi token ke RPC kuch nahi karta. Supabase URL/key runtime par GAS
+  config endpoint se aati hai (kiosk/ESS jaisa hi pattern), source me nahi.
+-->
+<style>
+  :root{color-scheme:dark}
+  body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#0b1220;color:#fff;
+       display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px}
+  .card{background:#111a2e;border-radius:18px;padding:34px 28px;max-width:420px;width:100%;
+        text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+  .ic{font-size:52px;margin-bottom:12px;line-height:1}
+  h1{font-size:20px;margin:0 0 8px}
+  p{color:#93c5fd;font-size:14px;line-height:1.6;margin:0}
+  .sub{color:#64748b;font-size:11px;margin-top:18px}
+  .ring{width:46px;height:46px;border:4px solid #1e293b;border-top-color:#3b82f6;border-radius:50%;
+        margin:0 auto 16px;animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .ok h1{color:#22c55e}.rej h1{color:#f87171}.warn h1{color:#fbbf24}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="ring"></div>
+  <h1 id="ttl">Saving your decision…</h1>
+  <p id="msg">Please wait a moment.</p>
+  <p class="sub">Zooto Fashion Pvt Ltd — Nexus HR</p>
+</div>
+<script>
+const NX_CONFIG_URL = 'https://script.google.com/macros/s/AKfycbyLyxuzYzGZ1odibF_-ORvn314hFY_zKg4595HpDZrhMObhqbcAh_LIw60sTc4b_dPI/exec';
+
+function show(cls, icon, title, msg){
+  const c = document.getElementById('card');
+  c.className = 'card ' + cls;
+  c.innerHTML = '<div class="ic">' + icon + '</div><h1>' + title + '</h1><p>' + msg + '</p>' +
+    '<p class="sub">Zooto Fashion Pvt Ltd — Nexus HR</p>';
+}
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+function loadConfig(){
+  return new Promise((resolve, reject) => {
+    let cached = null; try{ cached = JSON.parse(localStorage.getItem('nx_cfg') || 'null'); }catch(e){}
+    let settled = false;
+    const cb = 'nxCfg' + Math.floor(Math.random() * 1e6);
+    const timer = setTimeout(() => {
+      if(settled) return; settled = true; delete window[cb];
+      if(cached && cached.url) resolve(cached);
+      else reject(new Error('Could not reach the config service. Please try again, or decide from the Nexus HR dashboard.'));
+    }, 8000);
+    window[cb] = data => {
+      if(settled) return; settled = true; clearTimeout(timer); delete window[cb];
+      if(data && data.url && data.key){
+        try{ localStorage.setItem('nx_cfg', JSON.stringify(data)); }catch(e){}
+        resolve(data);
+      } else if(cached && cached.url) resolve(cached);
+      else reject(new Error('Configuration not available. Please decide from the Nexus HR dashboard.'));
+    };
+    const s = document.createElement('script');
+    s.src = NX_CONFIG_URL + '?callback=' + cb + '&t=' + Date.now();
+    s.onerror = () => { if(settled) return; settled = true; clearTimeout(timer); delete window[cb];
+      if(cached && cached.url) resolve(cached);
+      else reject(new Error('Could not reach the config service. Please check your internet connection and try again.')); };
+    document.head.appendChild(s);
+  });
+}
+
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const kind = q.get('kind') || '', id = q.get('id') || '',
+        decision = (q.get('decision') || '').toLowerCase(), tok = q.get('tok') || '';
+  if(!kind || !id || !tok || (decision !== 'approve' && decision !== 'reject')){
+    return show('warn','⚠️','Invalid Link','This approval link is incomplete. Please use the buttons in the latest email, or decide from the Nexus HR dashboard.');
+  }
+  try{
+    const cfg = await loadConfig();
+    const res = await fetch(cfg.url + '/rest/v1/rpc/nx_email_decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + cfg.key },
+      body: JSON.stringify({ p_token: tok, p_kind: kind, p_id: id, p_decision: decision })
+    });
+    if(!res.ok) throw new Error('Server error (' + res.status + '). Please try again.');
+    const j = await res.json();
+    if(j && j.error) return show('warn','⚠️','Could Not Save', esc(j.error));
+    if(j && j.already) return show('warn','⚠️','Already Decided',
+      esc(j.summary || 'This request') + ' was already decided earlier (' + esc(j.already === true ? j.status : j.already) + '). No change was made.');
+    if(j && j.ok) return decision === 'approve'
+      ? show('ok','✅','Approved', esc(j.summary || 'The request') + ' has been APPROVED and saved in Nexus.')
+      : show('rej','❌','Rejected', esc(j.summary || 'The request') + ' has been REJECTED and saved in Nexus.');
+    show('warn','⚠️','Unexpected Response','The decision may not have been saved. Please verify in the Nexus HR dashboard.');
+  }catch(err){
+    show('warn','⚠️','Something Went Wrong', esc(err.message || err) );
+  }
+})();
+</script>
+</body>
+</html>
